@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Renders the official Commera vector mark (`context/assets/commera-mark.svg`).
+/// Renders the official Commera vector mark (`docs/assets/commera-mark.svg`).
 struct CommeraMarkView: View {
     var size: Double = 28
 

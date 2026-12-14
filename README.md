@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="context/assets/commera-mark.svg" alt="Commera" width="64" height="64" />
+  <img src="docs/assets/commera-mark.svg" alt="Commera" width="64" height="64" />
   <h1>Commera Mobile</h1>
   <p>
     <strong>Native mobile merchant app for <a href="https://github.com/bwhtech/commera">Commera</a></strong><br />
@@ -119,8 +119,10 @@ commera_mobile/
 ├── packages/
 │   ├── contracts/                    # Commera v2 JSON schemas, fixtures & design tokens
 │   └── shared/                       # Optional Kotlin Multiplatform (KMP) slot
-├── docs/screenshots/                 # Framed iOS Simulator showcase screenshots
-└── context/                          # Research, interactive HTML prototype, API docs & SVGs
+├── docs/
+│   ├── architecture/                 # Architecture, design direction & API contract docs
+│   ├── assets/                       # Brand mark vector SVG
+│   └── screenshots/                  # Framed iOS Simulator showcase screenshots
 ```
 
 ### Core Design Choices
