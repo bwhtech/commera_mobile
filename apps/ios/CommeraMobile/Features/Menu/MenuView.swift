@@ -35,6 +35,7 @@ struct MenuView: View {
                 storeCard
                 notificationsCard
                 operationsCard
+                AppearanceCardView()
                 dashboardSection
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)
