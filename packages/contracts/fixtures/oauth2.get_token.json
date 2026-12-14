@@ -1,0 +1,7 @@
+{
+  "access_token": "commera_access_token_fixture_v1",
+  "refresh_token": "commera_refresh_token_fixture_v1",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "all openid"
+}

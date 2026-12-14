@@ -1,0 +1,13 @@
+{
+  "name": "@commera/ios",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "swift test --package-path Packages/CommeraCore",
+    "build": "xcodebuild -project CommeraMobile.xcodeproj -scheme CommeraMobile -configuration Debug -destination \"${IOS_DESTINATION:-generic/platform=iOS Simulator}\" -derivedDataPath .derivedData build",
+    "clean": "rm -rf .derivedData Packages/CommeraCore/.build"
+  },
+  "devDependencies": {
+    "@commera/contracts": "workspace:*"
+  }
+}

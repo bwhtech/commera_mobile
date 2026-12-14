@@ -1,0 +1,26 @@
+{
+  "messages": [
+    {
+      "type": "title",
+      "payload": {
+        "text": "Discounts"
+      }
+    },
+    {
+      "type": "toast",
+      "payload": {
+        "message": "Discount code saved"
+      }
+    },
+    {
+      "type": "back",
+      "payload": {}
+    },
+    {
+      "type": "scanner",
+      "payload": {
+        "callback_id": "scan_req_01"
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+import Foundation
+
+/// Domain errors raised by catalog repositories.
+public enum CatalogRepositoryError: Error, Sendable, Equatable {
+    case listingNotFound(String)
+    case skuNotFound(String)
+    case invalidPrice
+    case invalidQuantity
+    /// Commera only records stock receipts; it cannot lower stock through the merchant API.
+    case stockDecreaseNotSupported
+    case publishBlocked([String])
+
+    public var userMessage: String {
+        switch self {
+        case .listingNotFound: "This product could not be found."
+        case .skuNotFound(let code): "No product matches \(code)."
+        case .invalidPrice: "Enter a price above zero."
+        case .invalidQuantity: "Enter a quantity above zero."
+        case .stockDecreaseNotSupported: "Stock can only be increased from the app. Use Stock count on the web dashboard to lower it."
+        case .publishBlocked(let blockers): "Cannot publish yet: \(blockers.formatted())."
+        }
+    }
+}

@@ -1,0 +1,46 @@
+{
+  "data": [
+    {
+      "item_code": "8901003113",
+      "product": "ITEM-DUTCH-OVEN",
+      "product_name": "Dutch Oven",
+      "option": "Onyx",
+      "variant": "SAV-DUTCH-OVEN-ONYX",
+      "size": "26 cm",
+      "image": "/files/dutch-oven-onyx.jpg",
+      "stock": 0,
+      "committed": 1,
+      "is_published": 1,
+      "low_stock_level": 5,
+      "availability": "out"
+    },
+    {
+      "item_code": "8901003111",
+      "product": "ITEM-DUTCH-OVEN",
+      "product_name": "Dutch Oven",
+      "option": "Tomato",
+      "variant": "SAV-DUTCH-OVEN-TOMATO",
+      "size": "26 cm",
+      "image": "/files/dutch-oven-tomato.jpg",
+      "stock": 3,
+      "committed": 0,
+      "is_published": 1,
+      "low_stock_level": 5,
+      "availability": "low"
+    },
+    {
+      "item_code": "8901003110",
+      "product": "ITEM-DUTCH-OVEN",
+      "product_name": "Dutch Oven",
+      "option": "Tomato",
+      "variant": "SAV-DUTCH-OVEN-TOMATO",
+      "size": "22 cm",
+      "image": "/files/dutch-oven-tomato.jpg",
+      "stock": 12,
+      "committed": 2,
+      "is_published": 1,
+      "low_stock_level": 5,
+      "availability": "in_stock"
+    }
+  ]
+}

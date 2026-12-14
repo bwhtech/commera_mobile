@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://commera.app/schemas/commera-v2-envelope.schema.json",
+  "title": "Commera API v2 Envelope",
+  "description": "Frappe /api/v2/method/commera.api.admin.* response and error wire envelopes.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "data": {}
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["errors"],
+      "properties": {
+        "errors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["type", "message"],
+            "properties": {
+              "type": { "type": "string", "minLength": 1 },
+              "message": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

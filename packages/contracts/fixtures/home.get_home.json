@@ -1,0 +1,35 @@
+{
+  "data": {
+    "published": true,
+    "can_publish": true,
+    "store_name": "Hearth & Kiln",
+    "store_category": "Home & Kitchen",
+    "country": "United States",
+    "primary_color": "#ef6c13",
+    "theme": "default",
+    "cod_enabled": true,
+    "preview": {
+      "url": "https://hearthandkiln.commera.store"
+    },
+    "tasks": [
+      {
+        "id": "orders_to_ship",
+        "title": "Orders to ship",
+        "completed": false,
+        "count": 6
+      },
+      {
+        "id": "unpaid_orders",
+        "title": "Unpaid orders",
+        "completed": false,
+        "count": 2
+      },
+      {
+        "id": "low_stock",
+        "title": "Low stock items",
+        "completed": false,
+        "count": 5
+      }
+    ]
+  }
+}

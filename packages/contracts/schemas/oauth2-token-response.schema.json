@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://commera.app/schemas/oauth2-token-response.schema.json",
+  "title": "Frappe OAuth 2 Token Response",
+  "description": "Response payload from POST /api/method/frappe.integrations.oauth2.get_token",
+  "type": "object",
+  "required": ["access_token", "token_type", "expires_in"],
+  "properties": {
+    "access_token": { "type": "string", "minLength": 1 },
+    "refresh_token": { "type": "string", "minLength": 1 },
+    "token_type": { "type": "string", "const": "Bearer" },
+    "expires_in": { "type": "integer", "minimum": 1 },
+    "scope": { "type": "string" }
+  }
+}

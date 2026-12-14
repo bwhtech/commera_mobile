@@ -1,0 +1,42 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "bootstrapSubtitle" : {
+      "comment" : "Placeholder subtitle confirming CommeraCore is linked; %@ is the Commera v2 endpoint method path.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الهيكل الأساسي جاهز. نقطة الاتصال: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skeleton ready. Core endpoint: %@"
+          }
+        }
+      }
+    },
+    "bootstrapTitle" : {
+      "comment" : "App name shown on the initial bootstrap placeholder screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كوميرا موبايل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commera Mobile"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.1"
+}

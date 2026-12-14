@@ -1,0 +1,66 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": [
+    "XCODE_VERSION",
+    "DEVELOPER_DIR",
+    "JAVA_HOME",
+    "ANDROID_HOME",
+    "ANDROID_SDK_ROOT"
+  ],
+  "tasks": {
+    "validate": {
+      "inputs": [
+        "schemas/**/*.json",
+        "fixtures/**/*.json",
+        "tokens/**/*.json",
+        "scripts/**/*"
+      ],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^test"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../packages/contracts/fixtures/**/*.json",
+        "../../packages/contracts/tokens/**/*.json",
+        "Packages/CommeraCore/Package.swift",
+        "Packages/CommeraCore/Sources/**/*.swift",
+        "Packages/CommeraCore/Tests/**/*.swift",
+        "schemas/**/*.json",
+        "fixtures/**/*.json",
+        "tokens/**/*.json",
+        "scripts/**/*"
+      ],
+      "env": [
+        "XCODE_VERSION",
+        "DEVELOPER_DIR",
+        "JAVA_HOME"
+      ],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^test", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "CommeraMobile/**/*",
+        "CommeraMobile.xcodeproj/project.pbxproj",
+        "CommeraMobile.xcodeproj/xcshareddata/**/*",
+        "Packages/CommeraCore/Package.swift",
+        "Packages/CommeraCore/Sources/**/*.swift",
+        "../../packages/contracts/tokens/**/*.json",
+        "../../packages/contracts/fixtures/**/*.json"
+      ],
+      "env": [
+        "XCODE_VERSION",
+        "DEVELOPER_DIR",
+        "IOS_DESTINATION",
+        "JAVA_HOME",
+        "ANDROID_HOME"
+      ],
+      "outputs": [
+        ".derivedData/Build/Products/**",
+        "app/build/outputs/**"
+      ]
+    }
+  }
+}

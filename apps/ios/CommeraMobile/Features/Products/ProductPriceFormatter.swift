@@ -1,0 +1,9 @@
+import Foundation
+
+/// Short storefront money (prototype `shortMoney`): `$128` for whole amounts, `$12.50` otherwise.
+enum ProductPriceFormatter {
+    static func string(_ amount: Double, currency: String) -> String {
+        let isWhole = amount.rounded() == amount
+        return amount.formatted(.currency(code: currency).precision(.fractionLength(isWhole ? 0 : 2)))
+    }
+}

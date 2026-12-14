@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "name": "SAL-ORD-2026-00104",
+      "customer_name": "Olivia Bennett",
+      "creation": "2026-12-14T09:38:00Z",
+      "grand_total": 176.0,
+      "currency": "USD",
+      "item_count": 3,
+      "payment_state": "paid",
+      "fulfilment_stage": "to_fulfil"
+    },
+    {
+      "name": "SAL-ORD-2026-00103",
+      "customer_name": "James Wilson",
+      "creation": "2026-12-14T08:34:00Z",
+      "grand_total": 152.0,
+      "currency": "USD",
+      "item_count": 2,
+      "payment_state": "cod",
+      "fulfilment_stage": "awaiting_payment"
+    },
+    {
+      "name": "SAL-ORD-2026-00102",
+      "customer_name": "Amelia Chen",
+      "creation": "2026-12-14T08:57:00Z",
+      "grand_total": 82.0,
+      "currency": "USD",
+      "item_count": 2,
+      "payment_state": "paid",
+      "fulfilment_stage": "shipped"
+    }
+  ]
+}

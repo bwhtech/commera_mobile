@@ -1,0 +1,12 @@
+{
+  "data": {
+    "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "platform": "ios",
+    "environment": "sandbox",
+    "preferences": {
+      "new_orders": true,
+      "low_stock": true,
+      "payouts": true
+    }
+  }
+}

@@ -1,0 +1,48 @@
+import CommeraCore
+import SwiftUI
+
+/// One ordered line: rounded thumbnail, bold title, muted `Variant · Qty N`, trailing amount.
+struct OrderLineItemRowView: View {
+    let item: OrderLineItem
+    let currency: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            AuthenticatedImageView(path: item.imagePath, swatchHex: item.swatchHex, cornerRadius: 12)
+                .frame(width: 52, height: 52)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(.headline)
+                    .foregroundStyle(CommeraTheme.Colors.ink)
+
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(CommeraTheme.Colors.sub)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+            }
+
+            Spacer(minLength: CommeraTheme.Spacing.sm)
+
+            Text(item.amount, format: .currency(code: currency))
+                .font(.body)
+                .monospacedDigit()
+                .foregroundStyle(CommeraTheme.Colors.ink)
+        }
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var subtitle: String {
+        let quantity = String(localized: "Qty \(item.quantity)")
+        guard let variant = item.variantLabel else { return quantity }
+        return "\(variant) · \(quantity)"
+    }
+}
+
+#Preview {
+    OrderLineItemRowView(item: OrderPreviewData.detail.items[0], currency: "USD")
+        .padding()
+        .environment(AppSessionStore())
+}

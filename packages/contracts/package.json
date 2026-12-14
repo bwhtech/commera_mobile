@@ -1,0 +1,10 @@
+{
+  "name": "@commera/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validate": "node --test scripts/validate.test.mjs",
+    "test": "node --test scripts/validate.test.mjs"
+  }
+}

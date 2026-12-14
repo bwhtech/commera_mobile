@@ -1,0 +1,77 @@
+{
+  "data": {
+    "store_name": "Forma Home",
+    "currency": "USD",
+    "range": "today",
+    "axis_labels": ["12 AM", "3 AM", "6 AM", "9 AM"],
+    "metrics": [
+      {
+        "kind": "total_sales",
+        "label": "Total sales",
+        "value": 4286.5,
+        "formatted_value": "$4,286.50",
+        "delta_percent": 18.6,
+        "series": [7, 10, 9, 24, 30, 26, 22, 32, 48, 49, 44, 55, 72, 70, 62, 69, 83, 81, 75, 92, 98],
+        "prior_series": [9, 15, 12, 17, 14, 31, 34, 32, 28, 34, 52, 48, 54, 46, 47, 63, 59, 61, 72, 64, 69]
+      },
+      {
+        "kind": "orders",
+        "label": "Orders",
+        "value": 38,
+        "formatted_value": "38",
+        "delta_percent": 12.0,
+        "series": [4, 6, 8, 12, 16, 15, 19, 22, 24, 29, 31, 35, 34, 39, 41, 46, 52, 58, 61, 66, 72],
+        "prior_series": [5, 7, 6, 10, 14, 15, 16, 19, 21, 25, 27, 29, 31, 34, 36, 40, 44, 48, 50, 55, 62]
+      },
+      {
+        "kind": "sessions",
+        "label": "Sessions",
+        "value": 1248,
+        "formatted_value": "1,248",
+        "delta_percent": 8.4,
+        "series": [14, 18, 22, 27, 34, 39, 41, 48, 52, 57, 63, 66, 70, 74, 78, 82, 85, 88, 91, 94, 96],
+        "prior_series": [12, 16, 19, 24, 29, 33, 37, 42, 47, 50, 55, 59, 61, 65, 68, 72, 76, 80, 82, 85, 88]
+      },
+      {
+        "kind": "conversion",
+        "label": "Conversion",
+        "value": 3.05,
+        "formatted_value": "3.05%",
+        "delta_percent": 3.2,
+        "series": [28, 30, 29, 31, 33, 32, 30, 34, 36, 35, 34, 37, 39, 38, 37, 40, 42, 41, 40, 43, 45],
+        "prior_series": [26, 27, 28, 29, 30, 29, 28, 31, 32, 33, 31, 34, 35, 34, 33, 36, 38, 37, 36, 39, 41]
+      }
+    ],
+    "attention": {
+      "orders_to_ship": 6,
+      "unpaid_orders": 2,
+      "low_stock": 5
+    },
+    "top_products": [
+      {
+        "id": "SAV-DUTCH-OVEN-TOMATO",
+        "title": "Dutch Oven",
+        "option_label": "Tomato",
+        "units_sold": 12,
+        "revenue": 1536.0,
+        "swatch_hex": "#c94a32"
+      },
+      {
+        "id": "SAV-COFFEE-POT-SAND",
+        "title": "Coffee Pot",
+        "option_label": "Sand",
+        "units_sold": 9,
+        "revenue": 612.0,
+        "swatch_hex": "#d4c1a3"
+      },
+      {
+        "id": "SAV-ENAMEL-CUP-JADE",
+        "title": "Enamel Cup",
+        "option_label": "Jade",
+        "units_sold": 8,
+        "revenue": 192.0,
+        "swatch_hex": "#4f8a74"
+      }
+    ]
+  }
+}

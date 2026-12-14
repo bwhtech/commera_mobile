@@ -1,0 +1,48 @@
+# Dependencies & Turborepo
+node_modules/
+.turbo/
+
+# macOS
+.DS_Store
+
+# Xcode & SwiftPM
+apps/ios/.derivedData/
+.derivedData/
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Android & Gradle
+apps/android/.gradle/
+apps/android/build/
+apps/android/*/build/
+apps/android/local.properties
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Kotlin Multiplatform (optional future packages/shared)
+packages/shared/.gradle/
+packages/shared/build/
+packages/shared/.kotlin/
+
+# Local secrets & env files
+.env
+.env.local
+.env.*.local
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore

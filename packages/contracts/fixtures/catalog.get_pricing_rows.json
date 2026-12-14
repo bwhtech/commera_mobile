@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "name": "SAV-DUTCH-OVEN-TOMATO",
+      "title": "Dutch Oven",
+      "subtitle": "Tomato",
+      "sku": "DO-TOM",
+      "image": "/files/dutch-oven-tomato.jpg",
+      "default_rate": 148.0,
+      "sale_rate": 128.0,
+      "size_count": 2
+    },
+    {
+      "name": "SAV-DUTCH-OVEN-ONYX",
+      "title": "Dutch Oven",
+      "subtitle": "Onyx",
+      "sku": "DO-ONX",
+      "image": "/files/dutch-oven-onyx.jpg",
+      "default_rate": 136.0,
+      "sale_rate": 136.0,
+      "size_count": 2
+    },
+    {
+      "name": "SAV-DELFT-JUG-STANDARD",
+      "title": "Delft Jug",
+      "subtitle": "Standard",
+      "sku": "DJ-STD",
+      "image": "/files/delft-jug.jpg",
+      "default_rate": 58.0,
+      "sale_rate": 58.0,
+      "size_count": 1
+    }
+  ]
+}
