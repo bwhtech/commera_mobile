@@ -71,6 +71,29 @@ struct LiveRepositoriesTests {
         #expect(posts[0].body["items"] == .array([.object(["so_detail": "SO-ITEM-001", "qty": 1])]))
     }
 
+    @Test("Mark package delivered posts delivery_note and optional COD collection")
+    func marksPackageDelivered() async throws {
+        let client = RecordingAPIClient(responses: [
+            "fulfilment.mark_package_delivered": Data(#"{"data":{"delivery_note":"MAT-DN-2026-00010","status":"delivered"}}"#.utf8),
+            "orders.get_order": LiveAdminJSON.getOrder
+        ])
+        let repository = LiveOrdersRepository(client: client)
+
+        _ = try await repository.markPackageDelivered(
+            orderID: "SAL-ORD-2026-00011",
+            deliveryNote: "MAT-DN-2026-00010",
+            collected: .upi,
+            amount: 1299.5
+        )
+
+        let posts = await client.posts
+        #expect(posts.map(\.methodPath) == ["fulfilment.mark_package_delivered"])
+        #expect(posts[0].body["sales_order"] == "SAL-ORD-2026-00011")
+        #expect(posts[0].body["delivery_note"] == "MAT-DN-2026-00010")
+        #expect(posts[0].body["collected"] == "upi")
+        #expect(posts[0].body["amount"]?.doubleValue == 1299.5)
+    }
+
     @Test("Stock adjustments post positive receipts and refuse decreases")
     func adjustsStock() async throws {
         let client = RecordingAPIClient(responses: [

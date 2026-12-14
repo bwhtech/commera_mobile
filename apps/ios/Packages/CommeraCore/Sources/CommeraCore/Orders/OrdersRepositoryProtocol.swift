@@ -18,6 +18,14 @@ public protocol OrdersRepositoryProtocol: Sendable {
         trackingURL: String?,
         items: [OrderShipmentPick]?
     ) async throws -> OrderDetail
+
+    /// Marks a shipped package as delivered, optionally recording COD collection on delivery.
+    func markPackageDelivered(
+        orderID: String,
+        deliveryNote: String,
+        collected: DeliveryCollectionOption,
+        amount: Double?
+    ) async throws -> OrderDetail
 }
 
 public extension OrdersRepositoryProtocol {
@@ -33,6 +41,20 @@ public extension OrdersRepositoryProtocol {
             trackingNumber: trackingNumber,
             trackingURL: trackingURL,
             items: nil
+        )
+    }
+
+    func markPackageDelivered(
+        orderID: String,
+        deliveryNote: String,
+        collected: DeliveryCollectionOption = .notCollected,
+        amount: Double? = nil
+    ) async throws -> OrderDetail {
+        try await markPackageDelivered(
+            orderID: orderID,
+            deliveryNote: deliveryNote,
+            collected: collected,
+            amount: amount
         )
     }
 }

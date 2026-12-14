@@ -16,7 +16,7 @@ enum OrderPreviewData {
         isPaid: true,
         paymentLabel: "Paid",
         fulfilmentStateKey: "to_fulfil",
-        fulfilmentLabel: "Unfulfilled",
+        fulfilmentLabel: "To ship",
         tabStatus: .toShip,
         shippingAddressLines: [
             "Olivia Bennett",

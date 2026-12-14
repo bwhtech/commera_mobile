@@ -1,8 +1,9 @@
 import CommeraCore
 import SwiftUI
 
-/// Payment + fulfilment pills shared by the Orders list, order detail and Ship order screens:
-/// `● Paid` (green) or `● Unpaid` (gray), then `○ Unfulfilled` (gold) or `● Shipped` / `● Closed` (blue).
+/// Payment + fulfilment pills shared by the Orders list, order detail and Ship order screens,
+/// aligned with Commera desktop status wording (`To ship`, `Packing`, `Partly shipped`, `Shipped`,
+/// `Delivered`, `Cancelled`, `Returned`).
 struct OrderStatusPillsView: View {
     let isPaid: Bool
     let paymentLabel: String
@@ -19,29 +20,37 @@ struct OrderStatusPillsView: View {
 
     private var fulfilmentText: String {
         switch fulfilmentStateKey {
-        case "partly_fulfilled": return "Partly shipped"
-        case "processing": return "Packing"
-        case "delivered": return "Delivered"
-        case "shipped": return "Shipped"
+        case "confirmation_pending": return "Confirmation pending"
+        case "partly_fulfilled", "partially_fulfilled": return "Partly shipped"
+        case "processing", "in_progress": return "Packing"
+        case "delivered", "closed": return "Delivered"
+        case "shipped", "fulfilled": return "Shipped"
         case "cancelled": return "Cancelled"
         case "returned": return "Returned"
+        case "to_fulfil", "unfulfilled", "awaiting_payment": return "To ship"
         default:
             switch tabStatus {
             case .shipped: return "Shipped"
-            case .closed: return "Closed"
-            default: return "Unfulfilled"
+            case .closed: return "Delivered"
+            default: return "To ship"
             }
         }
     }
 
     private var fulfilmentTone: StatusPillTone {
         switch fulfilmentStateKey {
-        case "delivered": return .green
-        case "shipped", "processing": return .blue
-        case "cancelled", "returned": return .red
-        case "partly_fulfilled": return .gold
+        case "delivered", "closed": return .green
+        case "shipped", "fulfilled", "processing", "in_progress": return .blue
+        case "cancelled": return .red
+        case "returned": return .gray
+        case "partly_fulfilled", "partially_fulfilled", "confirmation_pending", "to_fulfil", "unfulfilled", "awaiting_payment":
+            return .gold
         default:
-            return tabStatus == .shipped || tabStatus == .closed ? .blue : .gold
+            switch tabStatus {
+            case .shipped: return .blue
+            case .closed: return .green
+            default: return .gold
+            }
         }
     }
 }

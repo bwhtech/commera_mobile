@@ -96,6 +96,10 @@ public struct OrderPackage: Decodable, Sendable, Equatable, Hashable, Identifiab
         status != "in_progress"
     }
 
+    public var canMarkDelivered: Bool {
+        status == "fulfilled" && !isHeld
+    }
+
     public var unitCount: Int {
         lines.reduce(0) { $0 + $1.quantity }
     }

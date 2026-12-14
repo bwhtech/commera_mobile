@@ -1,3 +1,8 @@
+> [!CAUTION]
+> **Highly Experimental — Do Not Use in Production**
+>
+> Commera Mobile is in early active development and changes very rapidly. APIs, screens, storage schemas, and architecture may change or break without notice. **Please do not use this app for production store operations.**
+
 <div align="center">
   <img src="docs/assets/commera-mark.svg" alt="Commera" width="64" height="64" />
   <h1>Commera Mobile</h1>
@@ -6,6 +11,7 @@
     Built with SwiftUI for iOS (with Jetpack Compose Android planned) — run your store, ship multi-package orders, edit prices, and restock by barcode right from your pocket.
   </p>
   <p>
+    <img src="https://img.shields.io/badge/Status-Highly%20Experimental-DC2626" alt="Status: Highly Experimental" />
     <img src="https://img.shields.io/badge/iOS-18%2B-000000?logo=apple&logoColor=white" alt="iOS 18+" />
     <img src="https://img.shields.io/badge/SwiftUI-Swift%206-F57519?logo=swift&logoColor=white" alt="SwiftUI Swift 6" />
     <img src="https://img.shields.io/badge/Auth-Frappe%20OAuth%202%20%2B%20PKCE-111111" alt="Frappe OAuth 2 + PKCE" />

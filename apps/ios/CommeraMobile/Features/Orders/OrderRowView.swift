@@ -73,7 +73,7 @@ struct OrderRowView: View {
             isPaid: true,
             paymentLabel: "Paid",
             fulfilmentStateKey: "to_fulfil",
-            fulfilmentLabel: "Unfulfilled",
+            fulfilmentLabel: "To ship",
             tabStatus: .toShip
         ),
         caption: "9:38 AM"

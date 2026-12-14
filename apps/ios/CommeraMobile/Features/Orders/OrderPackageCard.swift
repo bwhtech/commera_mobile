@@ -9,6 +9,8 @@ struct OrderPackageCard: View {
     let orderItems: [OrderLineItem]
     let currency: String
     var fallbackToAllItems = false
+    var isMarkingDelivered = false
+    var onMarkDelivered: (() -> Void)? = nil
 
     var body: some View {
         let resolvedItems = packageItems
@@ -62,6 +64,34 @@ struct OrderPackageCard: View {
                     }
                     OrderLineItemRowView(item: item, currency: currency)
                 }
+            }
+
+            if package.canMarkDelivered, let onMarkDelivered {
+                OrderHairlineDivider()
+
+                Button(action: onMarkDelivered) {
+                    HStack(spacing: 8) {
+                        if isMarkingDelivered {
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(CommeraTheme.Colors.brand)
+                        } else {
+                            Image(.commeraIconPackageCheck)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 17, height: 17)
+                                .accessibilityHidden(true)
+                        }
+                        Text("Mark as delivered")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(CommeraTheme.Colors.brand)
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(isMarkingDelivered)
+                .padding(.top, 2)
             }
         }
     }

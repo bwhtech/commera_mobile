@@ -7,7 +7,9 @@ node_modules/
 
 # Xcode & SwiftPM
 apps/ios/.derivedData/
+apps/ios/.derivedData-device/
 .derivedData/
+.derivedData-device/
 .build/
 .swiftpm/
 *.xcodeproj/xcuserdata/

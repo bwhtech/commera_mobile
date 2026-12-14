@@ -43,12 +43,12 @@ struct DemoOrderRecord: Sendable, Equatable {
         }
     }
 
-    /// Prototype fulfilment pill: "Unfulfilled" until the order leaves, then its status.
+    /// Desktop-aligned fulfilment pill: "To ship", "Partly shipped", "Shipped", or "Delivered".
     var fulfilmentLabel: String {
         switch status {
         case .shipped: "Shipped"
-        case .closed: "Closed"
-        default: isPartiallyShipped ? "Partly shipped" : "Unfulfilled"
+        case .closed: "Delivered"
+        default: isPartiallyShipped ? "Partly shipped" : "To ship"
         }
     }
 

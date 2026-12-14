@@ -152,5 +152,20 @@ struct DemoOrdersRepositoryTests {
         #expect(completed.tabStatus == .shipped)
         #expect(completed.packages.count == 2)
         #expect(completed.packages[1].packageNumber == 2)
+
+        let pkg1Delivered = try await repository.markPackageDelivered(
+            orderID: "1048",
+            deliveryNote: completed.packages[0].deliveryNote
+        )
+        #expect(pkg1Delivered.packages[0].status == "delivered")
+        #expect(pkg1Delivered.tabStatus == .shipped)
+
+        let allDelivered = try await repository.markPackageDelivered(
+            orderID: "1048",
+            deliveryNote: completed.packages[1].deliveryNote
+        )
+        #expect(allDelivered.packages[1].status == "delivered")
+        #expect(allDelivered.tabStatus == .closed)
+        #expect(allDelivered.fulfilmentLabel == "Delivered")
     }
 }

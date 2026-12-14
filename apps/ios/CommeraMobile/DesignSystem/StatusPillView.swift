@@ -31,7 +31,7 @@ struct StatusPillView: View {
 #Preview {
     VStack(alignment: .leading, spacing: 8) {
         StatusPillView(text: "Paid", tone: .green)
-        StatusPillView(text: "Unfulfilled", tone: .gold)
+        StatusPillView(text: "To ship", tone: .gold)
         StatusPillView(text: "Shipped", tone: .blue)
         StatusPillView(text: "Sold out", tone: .red)
         StatusPillView(text: "Unpaid", tone: .gray)

@@ -18,6 +18,8 @@ struct OrderDetailView: View {
     @State private var errorMessage: String?
     @State private var toastMessage: String?
     @State private var isShowingMarkPaidSheet = false
+    @State private var packageToDeliver: OrderPackage?
+    @State private var deliveringPackageID: String?
     @State private var isConfirming = false
     @State private var reloadToken = 0
 
@@ -47,7 +49,8 @@ struct OrderDetailView: View {
                     let buttonTitle = action == .ship && !order.packages.isEmpty
                         ? String(localized: "Ship remaining")
                         : action.title
-                    OrderPrimaryButton(title: buttonTitle, isLoading: isConfirming) {
+                    let buttonBusy = isConfirming || deliveringPackageID != nil
+                    OrderPrimaryButton(title: buttonTitle, isLoading: buttonBusy) {
                         perform(action, for: order)
                     }
                 }
@@ -57,6 +60,17 @@ struct OrderDetailView: View {
             if let order {
                 MarkPaidSheet(order: order, repository: sessionStore.makeOrdersRepository()) { updated in
                     didUpdate(updated, message: "Payment recorded")
+                }
+            }
+        }
+        .sheet(item: $packageToDeliver) { package in
+            if let order {
+                MarkDeliveredSheet(
+                    order: order,
+                    package: package,
+                    repository: sessionStore.makeOrdersRepository()
+                ) { updated in
+                    didUpdate(updated, message: "Package \(package.packageNumber) marked as delivered")
                 }
             }
         }
@@ -76,7 +90,7 @@ struct OrderDetailView: View {
                         items: order.items,
                         currency: order.currency,
                         total: order.grandTotal,
-                        statusText: order.fulfilmentStateKey == "cancelled" ? "Cancelled" : "Unfulfilled",
+                        statusText: order.fulfilmentStateKey == "cancelled" ? "Cancelled" : "To ship",
                         statusTone: order.fulfilmentStateKey == "cancelled" ? .red : .gold
                     )
                 } else {
@@ -88,7 +102,7 @@ struct OrderDetailView: View {
                             title: String(localized: "To ship (\(remainingUnits))"),
                             items: remainingItems,
                             currency: order.currency,
-                            statusText: "Unfulfilled",
+                            statusText: "To ship",
                             statusTone: .gold
                         )
                     }
@@ -98,7 +112,11 @@ struct OrderDetailView: View {
                             package: package,
                             orderItems: order.items,
                             currency: order.currency,
-                            fallbackToAllItems: order.packages.count == 1 && remainingItems.isEmpty
+                            fallbackToAllItems: order.packages.count == 1 && remainingItems.isEmpty,
+                            isMarkingDelivered: deliveringPackageID == package.deliveryNote,
+                            onMarkDelivered: package.canMarkDelivered ? {
+                                triggerMarkDelivered(package, for: order)
+                            } : nil
                         )
                     }
 
@@ -175,8 +193,32 @@ struct OrderDetailView: View {
             isShowingMarkPaidSheet = true
         case .ship:
             onShipOrder(order)
+        case .markDelivered(let package):
+            triggerMarkDelivered(package, for: order)
         case .done:
             dismiss()
+        }
+    }
+
+    private func triggerMarkDelivered(_ package: OrderPackage, for order: OrderDetail) {
+        if order.isCOD && order.amountDue > 0 {
+            packageToDeliver = package
+        } else {
+            Task { await markDelivered(package, for: order) }
+        }
+    }
+
+    private func markDelivered(_ package: OrderPackage, for order: OrderDetail) async {
+        deliveringPackageID = package.deliveryNote
+        defer { deliveringPackageID = nil }
+        do {
+            let updated = try await sessionStore.makeOrdersRepository().markPackageDelivered(
+                orderID: order.name,
+                deliveryNote: package.deliveryNote
+            )
+            didUpdate(updated, message: "Package \(package.packageNumber) marked as delivered")
+        } catch {
+            toastMessage = OrdersErrorMessage.message(for: error)
         }
     }
 

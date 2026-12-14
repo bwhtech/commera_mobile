@@ -117,4 +117,25 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
 
         return try await fetchOrder(id: id)
     }
+
+    public func markPackageDelivered(
+        orderID: String,
+        deliveryNote: String,
+        collected: DeliveryCollectionOption = .notCollected,
+        amount: Double? = nil
+    ) async throws -> OrderDetail {
+        var parameters: [String: CommeraJSONValue] = [
+            "sales_order": .string(orderID),
+            "delivery_note": .string(deliveryNote),
+            "collected": .string(collected.rawValue)
+        ]
+        if collected.recordsPayment, let amount {
+            guard amount > 0 else {
+                throw OrdersRepositoryError.invalidAmount
+            }
+            parameters["amount"] = .double(amount)
+        }
+        _ = try await client.post(.markPackageDelivered, parameters: parameters, as: CommeraJSONValue.self)
+        return try await fetchOrder(id: orderID)
+    }
 }

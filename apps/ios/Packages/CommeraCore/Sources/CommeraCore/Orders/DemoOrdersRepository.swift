@@ -156,6 +156,47 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
         return makeDetail(records[index])
     }
 
+    public func markPackageDelivered(
+        orderID: String,
+        deliveryNote: String,
+        collected: DeliveryCollectionOption = .notCollected,
+        amount: Double? = nil
+    ) async throws -> OrderDetail {
+        let index = try recordIndex(id: orderID)
+        guard let pkgIndex = records[index].packages.firstIndex(where: { $0.deliveryNote == deliveryNote }) else {
+            throw OrdersRepositoryError.missingDeliveryNote
+        }
+
+        let existing = records[index].packages[pkgIndex]
+        records[index].packages[pkgIndex] = OrderPackage(
+            deliveryNote: existing.deliveryNote,
+            packageNumber: existing.packageNumber,
+            status: "delivered",
+            isHeld: false,
+            lines: existing.lines,
+            courier: existing.courier,
+            trackingNumber: existing.trackingNumber,
+            trackingURL: existing.trackingURL,
+            fulfilledAt: existing.fulfilledAt,
+            deliveredAt: Date()
+        )
+
+        if collected.recordsPayment {
+            let due = max(0, records[index].total - records[index].paidAmount)
+            let applied = amount ?? due
+            guard applied > 0 else { throw OrdersRepositoryError.invalidAmount }
+            records[index].paidAmount = min(records[index].total, records[index].paidAmount + applied)
+        }
+
+        let hasRemainingItems = records[index].lines.contains { $0.deliveredQuantity < $0.quantity }
+        let allPackagesDelivered = !records[index].packages.isEmpty
+            && records[index].packages.allSatisfy { $0.status == "delivered" }
+        if !hasRemainingItems && allPackagesDelivered {
+            records[index].status = .closed
+        }
+        return makeDetail(records[index])
+    }
+
     // MARK: Mapping
 
     private func makeListItem(_ record: DemoOrderRecord) -> OrderListItem {
