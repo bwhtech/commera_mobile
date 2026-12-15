@@ -46,7 +46,7 @@ struct ScanInventoryView: View {
                 }
                 .padding(.top, 60)
             } else {
-                CommeraLoadingView(title: "Loading inventory", subtitle: "Fetching barcodes and stock...")
+                CommeraLoadingView(title: "Loading inventory")
                     .padding(.top, 60)
             }
         }

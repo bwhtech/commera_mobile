@@ -31,7 +31,7 @@ struct EditProductView: View {
                     }
                     .padding(.top, 60)
                 } else {
-                    CommeraLoadingView(title: "Loading product", subtitle: "Fetching sizes and stock...")
+                    CommeraLoadingView(title: "Loading product", illustration: .catalogShuffle)
                         .padding(.top, 60)
                 }
             }

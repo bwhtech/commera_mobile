@@ -92,7 +92,7 @@ struct ProductsView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.isLoading, !viewModel.hasLoaded {
-            CommeraLoadingView(title: "Loading catalog", subtitle: "Syncing listings and stock levels...")
+            CommeraLoadingView(title: "Loading catalog", illustration: .catalogShuffle)
                 .padding(.top, 40)
         } else if let errorMessage = viewModel.errorMessage, !viewModel.hasLoaded {
             ContentUnavailableView {

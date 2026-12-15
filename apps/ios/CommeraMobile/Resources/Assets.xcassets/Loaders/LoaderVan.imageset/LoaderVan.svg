@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="-6" y1="-14" x2="6" y2="15">
+      <stop offset="0" stop-color="#565a67"/>
+      <stop offset="1" stop-color="#262839"/>
+    </linearGradient>
+    <linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="70" y1="40" x2="90" y2="120">
+      <stop offset="0" stop-color="#fff6c9"/>
+      <stop offset="1" stop-color="#ffdc84"/>
+    </linearGradient>
+    <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="62">
+      <stop offset="0" stop-color="#ffb13c"/>
+      <stop offset="0.5" stop-color="#ff881d"/>
+      <stop offset="1" stop-color="#f2640c"/>
+    </linearGradient>
+    <linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="137" y1="57" x2="150" y2="140">
+      <stop offset="0" stop-color="#fff9d6"/>
+      <stop offset="0.5" stop-color="#fff3ce"/>
+      <stop offset="1" stop-color="#ffce76"/>
+    </linearGradient>
+    <linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="100" y1="74" x2="104" y2="143">
+      <stop offset="0" stop-color="#ffedb3"/>
+      <stop offset="1" stop-color="#ffc45b"/>
+    </linearGradient>
+    <linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="114" y1="80" x2="104" y2="107">
+      <stop offset="0" stop-color="#6295a1"/>
+      <stop offset="1" stop-color="#275060"/>
+    </linearGradient>
+    <linearGradient id="g6" gradientUnits="userSpaceOnUse" x1="142" y1="69" x2="152" y2="109">
+      <stop offset="0" stop-color="#5794a2"/>
+      <stop offset="0.5" stop-color="#234659"/>
+      <stop offset="1" stop-color="#183142"/>
+    </linearGradient>
+  </defs>
+  <g transform="matrix(1 0 0 1 149 133)">
+    <ellipse cx="6" cy="-2" rx="13" ry="15" fill="#242635"/>
+    <ellipse cx="0" cy="0" rx="13.5" ry="15.5" fill="url(#g0)"/>
+    <ellipse cx="0.5" cy="0" rx="8" ry="9" fill="#161e29"/>
+    <ellipse cx="0" cy="0" rx="7.2" ry="8" fill="#fff2cf"/>
+    <ellipse cx="0" cy="0" rx="3.5" ry="4" fill="#f98a21"/>
+    <g transform="translate(0 0)">
+      <path d="M0 -11L3 -11" fill="none" stroke="#ffffff" stroke-opacity="0.42" stroke-width="1.6"/>
+    </g>
+  </g>
+  <path d="M38 104 L93 86 L168 111 164 132 121 153 42 131Z" fill="#443033"/>
+  <path d="M37 67 Q37 59 45 56 L82 41 Q86 39 92 41 L134 53 Q140 55 140 61 L140 103 L95 126 37 109Z" fill="url(#g1)"/>
+  <g transform="matrix(1 0.29 0 1 36 57)">
+    <rect x="0" y="0" width="61" height="60" rx="7" fill="url(#g2)"/>
+    <path d="M4 9Q4 3 11 3 H53" fill="none" stroke="#ffc66a" stroke-width="2.3"/>
+    <rect x="0" y="50" width="61" height="7" rx="3" fill="#d9530d"/>
+    <g transform="translate(29 26) scale(1.74 1.74)">
+      <path d="M-9 -7Q-6 -7 -5.6 -5L-4.5 3Q-4.3 5 -2.5 5H4Q5.7 5 6.3 3.5L8.4 -3H-5.2" fill="none" stroke="#fff9e6" stroke-width="2"/>
+      <ellipse cx="-2.7" cy="8.2" rx="1.45" ry="1.45" fill="#fff9e6"/>
+      <ellipse cx="4.2" cy="8.2" rx="1.45" ry="1.45" fill="#fff9e6"/>
+    </g>
+  </g>
+  <path d="M94 79 Q94 73 100 70 L134 56 Q138 54 143 56 L153 59 Q158 61 160 67 L172 96 Q175 101 175 109 L175 122 Q175 128 169 131 L133 148 Q129 150 123 148 L95 140Z" fill="url(#g3)"/>
+  <path d="M93 79 Q93 71 101 73 L115 77 Q121 79 123 86 L134 113 L134 143 Q134 151 126 149 L93 139Z" fill="url(#g4)"/>
+  <path d="M98 84 Q98 79 103 80 L113 83 Q116 84 117 88 L125 107 Q126 111 122 110 L102 104 Q98 103 98 99Z" fill="url(#g5)"/>
+  <path d="M109 85l-7 9" fill="none" stroke="#ffffff" stroke-opacity="0.302" stroke-width="3.7"/>
+  <path d="M124 85 Q122 80 128 77 L151 67 Q156 65 158 70 L169 95 Q171 100 166 102 L140 114 Q134 117 132 111Z" fill="url(#g6)"/>
+  <path d="M129 82 L151 72" fill="none" stroke="#c1f5ff" stroke-opacity="0.4" stroke-width="2.7"/>
+  <g transform="matrix(1 -0.44 0 1 148 91)">
+    <g transform="translate(0 5) scale(3.2 3.2)">
+      <path d="M-1 0 C-.7 1.02 .7 1.02 1 0" fill="none" stroke="#fffef6" stroke-width="0.53"/>
+    </g>
+  </g>
+  <path d="M94 115L132 126L174 106 V123 Q174 129 168 132 L135 148 Q130 151 125 149 L121 147 Q120 126 103 123 L94 122Z" fill="#ff7b10"/>
+  <path d="M126 143Q132 145 137 142L171 126" fill="none" stroke="#b44918" stroke-width="6"/>
+  <path d="M124 141Q132 144 138 141L172 125" fill="none" stroke="#ffebb2" stroke-width="5"/>
+  <g transform="matrix(1 -0.44 0 1 133 129)">
+    <rect x="1" y="-2" width="9" height="8" rx="3" fill="#fff9d4"/>
+    <rect x="30" y="-2" width="8" height="8" rx="3" fill="#fff9d4"/>
+    <path d="M15 4H25" fill="none" stroke="#a84011" stroke-width="3"/>
+  </g>
+  <path d="M100 110l5 1.5" fill="none" stroke="#c3611d" stroke-width="2.6"/>
+  <g transform="matrix(1 0.29 0 1 55 55)">
+    <rect x="0" y="0" width="38" height="4" rx="2" fill="#783e1e"/>
+  </g>
+</svg>

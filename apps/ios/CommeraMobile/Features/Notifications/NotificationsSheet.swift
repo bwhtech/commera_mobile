@@ -23,7 +23,7 @@ struct NotificationsSheet: View {
                 }
 
                 if viewModel.notifications.isEmpty && !viewModel.hasLoaded {
-                    CommeraLoadingView(title: "Loading notifications", boxSize: 72)
+                    CommeraLoadingView(title: "Loading notifications", size: 72)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(viewModel.notifications) { notification in

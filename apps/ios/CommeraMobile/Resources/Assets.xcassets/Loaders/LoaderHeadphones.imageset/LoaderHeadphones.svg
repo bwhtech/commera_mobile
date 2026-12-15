@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="132" viewBox="0 0 110 132" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="-63" x2="0" y2="61">
+      <stop offset="0" stop-color="#fffefd"/>
+      <stop offset="0.5" stop-color="#fffefc"/>
+      <stop offset="1" stop-color="#fff8ee"/>
+    </linearGradient>
+    <linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="-56" x2="0" y2="27">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#e4e1ff"/>
+    </linearGradient>
+    <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="-16" x2="0" y2="13">
+      <stop offset="0" stop-color="#5b597e"/>
+      <stop offset="1" stop-color="#373453"/>
+    </linearGradient>
+    <linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="-4" y1="0" x2="13" y2="0">
+      <stop offset="0" stop-color="#6552d7"/>
+      <stop offset="0.5" stop-color="#ab9bff"/>
+      <stop offset="1" stop-color="#7764ef"/>
+    </linearGradient>
+    <linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="0" y1="-16" x2="0" y2="13">
+      <stop offset="0" stop-color="#5b597e"/>
+      <stop offset="1" stop-color="#373453"/>
+    </linearGradient>
+    <linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="-4" y1="0" x2="13" y2="0">
+      <stop offset="0" stop-color="#6552d7"/>
+      <stop offset="0.5" stop-color="#ab9bff"/>
+      <stop offset="1" stop-color="#7764ef"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(53 65)">
+    <rect x="-49" y="-60" width="104" height="124" rx="14" fill="#8379e4"/>
+    <rect x="-52" y="-63" width="104" height="124" rx="14" fill="url(#g0)" stroke="#62441e" stroke-opacity="0.133" stroke-width="1"/>
+    <rect x="-45" y="-56" width="90" height="83" rx="10" fill="url(#g1)"/>
+    <ellipse cx="0" cy="12" rx="28" ry="5" fill="#632b14" fill-opacity="0.098"/>
+    <g transform="translate(0 -15) scale(0.94 0.94)">
+      <path d="M-32 6 C-36 -44 36 -44 32 6" fill="none" stroke="#393569" stroke-width="10"/>
+      <path d="M-32 0 C-31 -41 31 -41 32 0" fill="none" stroke="#7260eb" stroke-width="10"/>
+      <path d="M-29 -13 Q-21 -30 -2 -30" fill="none" stroke="#c8c1ff" stroke-width="3"/>
+      <g transform="translate(-27 12) rotate(10.313) scale(-1 1)">
+        <rect x="-12" y="-18" width="16" height="35" rx="7" fill="#272546"/>
+        <rect x="-12" y="-17" width="10" height="32" rx="5" fill="url(#g2)"/>
+        <rect x="-4" y="-17" width="17" height="32" rx="8" fill="url(#g3)"/>
+        <path d="M2 -12 L2 -6" fill="none" stroke="#e0dbff" stroke-width="2.8"/>
+      </g>
+      <g transform="translate(27 12) rotate(-10.313)">
+        <rect x="-12" y="-18" width="16" height="35" rx="7" fill="#272546"/>
+        <rect x="-12" y="-17" width="10" height="32" rx="5" fill="url(#g4)"/>
+        <rect x="-4" y="-17" width="17" height="32" rx="8" fill="url(#g5)"/>
+        <path d="M2 -12 L2 -6" fill="none" stroke="#e0dbff" stroke-width="2.8"/>
+      </g>
+      <rect x="-9.2" y="-0.962" width="4.4" height="11.925" rx="2.2" fill="#7363df"/>
+      <rect x="-2.2" y="-3.484" width="4.4" height="16.967" rx="2.2" fill="#7363df"/>
+      <rect x="4.8" y="2.432" width="4.4" height="5.136" rx="2.2" fill="#7363df"/>
+    </g>
+    <rect x="-40" y="36" width="43" height="6" rx="3" fill="#4a3b35"/>
+    <rect x="-40" y="47" width="27" height="4" rx="2" fill="#c6bcb7"/>
+    <ellipse cx="32" cy="43" rx="8" ry="8" fill="#7970e0"/>
+    <ellipse cx="30" cy="40" rx="2" ry="1.6" fill="#ffffff" fill-opacity="0.549"/>
+  </g>
+</svg>

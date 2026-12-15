@@ -47,11 +47,8 @@ struct HomeView: View {
                 } else if let errorText = sessionStore.metricsErrorMessage {
                     errorState(errorText)
                 } else {
-                    CommeraLoadingView(
-                        title: "Loading store metrics",
-                        subtitle: "Connecting to \(sessionStore.activeStore?.storeName ?? "your store")..."
-                    )
-                    .padding(.top, 48)
+                    CommeraLoadingView(title: "Loading store metrics")
+                        .padding(.top, 48)
                 }
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)

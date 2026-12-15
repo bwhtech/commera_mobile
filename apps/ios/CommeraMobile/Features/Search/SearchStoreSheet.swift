@@ -61,7 +61,7 @@ struct SearchStoreSheet: View {
         NavigationStack {
             Group {
                 if isLoading && orders.isEmpty && listings.isEmpty {
-                    CommeraLoadingView(title: "Loading store index", boxSize: 92)
+                    CommeraLoadingView(title: "Loading store index", size: 92)
                 } else if matchingOrders.isEmpty && matchingListings.isEmpty && matchingDestinations.isEmpty {
                     ContentUnavailableView.search
                 } else {

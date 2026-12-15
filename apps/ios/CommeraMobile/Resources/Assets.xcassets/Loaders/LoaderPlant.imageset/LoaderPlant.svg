@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="132" viewBox="0 0 110 132" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="g0" gradientUnits="userSpaceOnUse" x1="0" y1="-63" x2="0" y2="61">
+      <stop offset="0" stop-color="#fffefd"/>
+      <stop offset="0.5" stop-color="#fffefc"/>
+      <stop offset="1" stop-color="#fff8ee"/>
+    </linearGradient>
+    <linearGradient id="g1" gradientUnits="userSpaceOnUse" x1="0" y1="-56" x2="0" y2="27">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#caf8e8"/>
+    </linearGradient>
+    <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="5" y1="0" x2="24" y2="-22">
+      <stop offset="0" stop-color="#078361"/>
+      <stop offset="0.5" stop-color="#30c581"/>
+      <stop offset="1" stop-color="#8fe86d"/>
+    </linearGradient>
+    <linearGradient id="g3" gradientUnits="userSpaceOnUse" x1="5" y1="0" x2="24" y2="-22">
+      <stop offset="0" stop-color="#078361"/>
+      <stop offset="0.5" stop-color="#30c581"/>
+      <stop offset="1" stop-color="#8fe86d"/>
+    </linearGradient>
+    <linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="-21" y1="0" x2="21" y2="0">
+      <stop offset="0" stop-color="#159e8f"/>
+      <stop offset="0.333" stop-color="#6ce4c3"/>
+      <stop offset="0.667" stop-color="#29bd9d"/>
+      <stop offset="1" stop-color="#138b80"/>
+    </linearGradient>
+    <linearGradient id="g5" gradientUnits="userSpaceOnUse" x1="0" y1="-3" x2="0" y2="8">
+      <stop offset="0" stop-color="#adffde"/>
+      <stop offset="0.5" stop-color="#48d7b4"/>
+      <stop offset="1" stop-color="#17a389"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(53 65)">
+    <rect x="-49" y="-60" width="104" height="124" rx="14" fill="#24b495"/>
+    <rect x="-52" y="-63" width="104" height="124" rx="14" fill="url(#g0)" stroke="#62441e" stroke-opacity="0.133" stroke-width="1"/>
+    <rect x="-45" y="-56" width="90" height="83" rx="10" fill="url(#g1)"/>
+    <ellipse cx="0" cy="12" rx="28" ry="5" fill="#632b14" fill-opacity="0.098"/>
+    <g transform="translate(0 -15) scale(0.94 0.94)">
+      <g transform="translate(0 3) rotate(1.793)">
+        <path d="M0 -4 C-17 -17 -6 -33 3 -37 C14 -27 16 -13 0 -4" fill="#149467"/>
+        <path d="M0 1 Q-1 -15 3 -28" fill="none" stroke="#6ae5a1" stroke-width="2.4"/>
+        <g transform="translate(0 -1) rotate(-4.262) scale(-1 1)">
+          <path d="M0 1 Q-1 -23 32 -24 Q31 -1 0 1" fill="url(#g2)"/>
+          <path d="M0 0 Q12 -12 22 -17" fill="none" stroke="#0c9967" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -1) rotate(4.262)">
+          <path d="M0 1 Q-1 -23 32 -24 Q31 -1 0 1" fill="url(#g3)"/>
+          <path d="M0 0 Q12 -12 22 -17" fill="none" stroke="#0c9967" stroke-width="2.3"/>
+        </g>
+      </g>
+      <path d="M-23 3 L-18 25 Q-17 32 0 32 Q17 32 18 25 L23 3Z" fill="url(#g4)"/>
+      <rect x="-26" y="-3" width="52" height="11" rx="5" fill="url(#g5)"/>
+      <path d="M-20 0H-9" fill="none" stroke="#dcffef" stroke-width="2.5"/>
+      <g transform="translate(-10 17) scale(3.3 3.3)">
+        <ellipse cx="0" cy="0" rx="0.88" ry="1.23" fill="#392720"/>
+        <ellipse cx="-0.23" cy="-0.47" rx="0.265" ry="0.29" fill="#fff"/>
+      </g>
+      <g transform="translate(10 17) scale(3.3 3.3)">
+        <ellipse cx="0" cy="0" rx="0.88" ry="1.23" fill="#392720"/>
+        <ellipse cx="-0.23" cy="-0.47" rx="0.265" ry="0.29" fill="#fff"/>
+      </g>
+      <g transform="translate(0 20) scale(3.3 3.3)">
+        <path d="M-1 0 C-.7 1.02 .7 1.02 1 0" fill="none" stroke="#392720" stroke-width="0.53"/>
+      </g>
+    </g>
+    <rect x="-40" y="36" width="43" height="6" rx="3" fill="#4a3b35"/>
+    <rect x="-40" y="47" width="27" height="4" rx="2" fill="#c6bcb7"/>
+    <ellipse cx="32" cy="43" rx="8" ry="8" fill="#1cba95"/>
+    <ellipse cx="30" cy="40" rx="2" ry="1.6" fill="#ffffff" fill-opacity="0.549"/>
+  </g>
+</svg>
