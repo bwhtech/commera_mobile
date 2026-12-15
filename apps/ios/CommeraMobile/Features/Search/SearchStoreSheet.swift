@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// Global store search sheet launched from the detached Search button on the floating bottom bar.
-/// Searches live/demo orders, storefront product listings, and long-tail dashboard destinations.
+/// Searches orders, storefront product listings, and long-tail dashboard destinations.
 struct SearchStoreSheet: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.dismiss) private var dismiss

@@ -31,7 +31,7 @@
 - **Multi-Package Order Fulfillment** — Filterable Orders queue (`All`, `To ship`, `Unpaid`, `Shipped`, `Closed`), sort & payment filters, **desktop-parity Order Details** grouping remaining items (`To ship`) separately from shipped packages (`Package 1`, `Package 2`, … with status pills & carrier tracking), plus **multi-shipment item & quantity selection** wired to `fulfilment.fulfil_items`.
 - **1-Tap Product Editing & Low-Stock Queue** — Switch between Grid, List, and flat Low-stock SKU queue; edit price (shared across sizes), toggle publish state, adjust per-size stock, or bulk-receive with **Add to all**.
 - **Barcode Stock Scanner** — Scan product barcodes (or enter manually) to switch between **Set exact** and **Add (+)** stock modes with a live on-hand preview and 1-tap link to the product editor.
-- **Multi-Store Frappe OAuth 2 + PKCE** — Connect one or more Frappe/Commera sites via ephemeral `ASWebAuthenticationSession` with per-origin Keychain token storage, proactive token refresh, and API Key/Secret fallback — plus built-in offline demo stores.
+- **Multi-Store Frappe OAuth 2 + PKCE** — Connect one or more Frappe/Commera sites via ephemeral `ASWebAuthenticationSession` with per-origin Keychain token storage, proactive token refresh, and API Key/Secret fallback.
 - **Hybrid WebView Bridge** — Native speed for daily merchant workflows, seamless authenticated WebView handoff for long-tail dashboard pages (Customers, Discounts, Full Analytics, Store Settings).
 
 ---
@@ -176,7 +176,7 @@ Select the **CommeraMobile** scheme and any **iOS 18+ Simulator** (e.g., iPhone 
    - **Redirect URI:** `commera.mobile://oauth`
    - **Scopes:** `all openid`
    - **Allowed Roles:** `Commera Admin`, `System Manager`
-2. In the app, tap the store switcher on **Home** (or **Menu → Connect Frappe store**).
+2. On first launch, the app opens **Sign in**. To add another site, use the store switcher on **Home** or **Menu → Connect Frappe store**.
 3. Enter your store URL (`https://your-store.example.com`) and the OAuth **Client ID** (or switch to **API Key** mode for local development).
 
 ---

@@ -230,12 +230,6 @@ struct StoreSignInView: View {
                     .padding(CommeraTheme.Spacing.lg)
                     .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: CommeraTheme.Radii.card))
                 }
-
-                if !isModal {
-                    Button("Preview demo stores instead", systemImage: "sparkles", action: loadDemoStores)
-                        .font(.subheadline.bold())
-                        .padding(.horizontal, CommeraTheme.Spacing.xs)
-                }
             }
             .padding(CommeraTheme.Spacing.lg)
         }
@@ -312,15 +306,6 @@ struct StoreSignInView: View {
                 if isModal {
                     dismiss()
                 }
-            }
-        }
-    }
-
-    private func loadDemoStores() {
-        Task {
-            await sessionStore.addDemoStoresIfNeeded()
-            if isModal {
-                dismiss()
             }
         }
     }

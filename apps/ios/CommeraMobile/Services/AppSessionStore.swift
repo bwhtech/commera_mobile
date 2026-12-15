@@ -23,65 +23,35 @@ final class AppSessionStore {
     private let accountStore: any StoreAccountStoreProtocol
     private let oauthClient: FrappeOAuthClient
     private let discoveryClient: FrappeSiteDiscoveryClient
-    private let demoMetricsRepository: DemoMetricsRepository
-    /// Demo repositories are cached per store so mutations survive navigation between screens.
-    @ObservationIgnored private var demoOrdersRepositories: [String: DemoOrdersRepository] = [:]
-    @ObservationIgnored private var demoCatalogRepositories: [String: DemoCatalogRepository] = [:]
 
     init(
         accountStore: any StoreAccountStoreProtocol = UserDefaultsStoreAccountStore(),
         credentialStore: KeychainTokenStore = KeychainTokenStore(),
-        discoveryClient: FrappeSiteDiscoveryClient = FrappeSiteDiscoveryClient(),
-        demoMetricsRepository: DemoMetricsRepository = DemoMetricsRepository()
+        discoveryClient: FrappeSiteDiscoveryClient = FrappeSiteDiscoveryClient()
     ) {
         self.accountStore = accountStore
         self.credentialStore = credentialStore
         self.oauthClient = FrappeOAuthClient(tokenStore: credentialStore)
         self.discoveryClient = discoveryClient
-        self.demoMetricsRepository = demoMetricsRepository
 
-        let saved = accountStore.loadAccounts()
-        if saved.isEmpty {
-            let initialStores = [StoreAccount.formaHomeDemo, StoreAccount.hearthAndKilnDemo]
-            self.stores = initialStores
-            self.activeStore = initialStores.first
-            accountStore.saveAccounts(initialStores)
-            accountStore.saveActiveSiteOrigin(initialStores.first?.siteOrigin)
-        } else {
-            self.stores = saved
-            let activeOrigin = accountStore.loadActiveSiteOrigin()
-            self.activeStore = saved.first { $0.siteOrigin == activeOrigin } ?? saved.first
-        }
+        let restored = accountStore.restoreLiveAccounts()
+        stores = restored.stores
+        activeStore = restored.activeStore
     }
 
     // MARK: Shared repository factories
 
-    /// Orders data for the active store: the live Commera backend, or the shared in-memory prototype store.
-    func makeOrdersRepository() -> any OrdersRepositoryProtocol {
-        let store = activeStore ?? .formaHomeDemo
-        guard !store.isDemo else {
-            if let cached = demoOrdersRepositories[store.siteOrigin] {
-                return cached
-            }
-            let repository = DemoOrdersRepository()
-            demoOrdersRepositories[store.siteOrigin] = repository
-            return repository
-        }
-        return LiveOrdersRepository(client: makeAPIClient(for: store))
+    private var activeClient: any CommeraAPIClientProtocol {
+        guard let activeStore else { return SignedOutClient() }
+        return makeAPIClient(for: activeStore)
     }
 
-    /// Products and inventory data for the active store: live Commera, or the shared prototype catalogue.
+    func makeOrdersRepository() -> any OrdersRepositoryProtocol {
+        LiveOrdersRepository(client: activeClient)
+    }
+
     func makeCatalogRepository() -> any CatalogRepositoryProtocol {
-        let store = activeStore ?? .formaHomeDemo
-        guard !store.isDemo else {
-            if let cached = demoCatalogRepositories[store.siteOrigin] {
-                return cached
-            }
-            let repository = DemoCatalogRepository()
-            demoCatalogRepositories[store.siteOrigin] = repository
-            return repository
-        }
-        return LiveCatalogRepository(client: makeAPIClient(for: store), currency: store.currencyCode)
+        LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
     }
 
     /// Authenticated Commera API client scoped to one store's exact origin.
@@ -91,9 +61,9 @@ final class AppSessionStore {
 
     /// Request for a Frappe file path (`/files/...`, `/private/files/...`) or absolute image URL.
     /// Same-origin requests carry the active store's Authorization header; other origins never do.
-    /// Returns `nil` for an empty path, or a relative path while a demo store is active.
+    /// Returns `nil` for an empty path, or a relative path without a connected store.
     func makeAuthorizedImageURLRequest(for path: String) async -> URLRequest? {
-        guard let store = activeStore, !store.isDemo, let baseURL = store.siteURL else {
+        guard let store = activeStore, let baseURL = store.siteURL else {
             guard let url = URL(string: path), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
                 return nil
             }
@@ -176,14 +146,10 @@ final class AppSessionStore {
         defer { isLoadingMetrics = false }
 
         do {
-            if store.isDemo {
-                homeMetrics = try await demoMetricsRepository.fetchMetrics(for: store, range: selectedRange)
-            } else {
-                let repository = LiveMetricsRepository(clientFactory: makeClientFactory())
-                let payload = try await repository.fetchMetrics(for: store, range: selectedRange)
-                homeMetrics = payload
-                syncStoreMetadataIfNeeded(store: store, payload: payload)
-            }
+            let repository = LiveMetricsRepository(clientFactory: makeClientFactory())
+            let payload = try await repository.fetchMetrics(for: store, range: selectedRange)
+            homeMetrics = payload
+            syncStoreMetadataIfNeeded(store: store, payload: payload)
         } catch CommeraAPIError.unauthorized {
             metricsErrorMessage = "Session expired for \(store.storeName). Sign in again from the store switcher."
         } catch let CommeraAPIError.serverErrors(_, errors) {
@@ -203,19 +169,6 @@ final class AppSessionStore {
 
     func selectRange(_ range: MetricsRange) async {
         selectedRange = range
-        await loadMetrics()
-    }
-
-    func addDemoStoresIfNeeded() async {
-        for demo in [StoreAccount.formaHomeDemo, StoreAccount.hearthAndKilnDemo]
-        where !stores.contains(where: { $0.siteOrigin == demo.siteOrigin }) {
-            stores.append(demo)
-        }
-        accountStore.saveAccounts(stores)
-        if activeStore == nil {
-            activeStore = stores.first
-            accountStore.saveActiveSiteOrigin(activeStore?.siteOrigin)
-        }
         await loadMetrics()
     }
 
@@ -384,7 +337,6 @@ final class AppSessionStore {
                 clientID: clientID,
                 currencyCode: overview?.currency ?? "USD",
                 locationName: home.country ?? "Commera store",
-                isDemo: false,
                 authMode: authMode
             )
 
@@ -424,7 +376,6 @@ final class AppSessionStore {
             clientID: store.clientID,
             currencyCode: payload.currency,
             locationName: store.locationName,
-            isDemo: store.isDemo,
             authMode: store.authMode,
             lastSignedInAt: store.lastSignedInAt
         )

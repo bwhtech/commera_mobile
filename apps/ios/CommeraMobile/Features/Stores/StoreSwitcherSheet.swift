@@ -25,21 +25,12 @@ struct StoreSwitcherSheet: View {
                                             .font(.body.bold())
                                             .foregroundStyle(CommeraTheme.Colors.ink)
 
-                                        if store.isDemo {
-                                            Text("Demo")
-                                                .font(.caption.bold())
-                                                .foregroundStyle(CommeraTheme.Colors.brand)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(CommeraTheme.Colors.tint, in: .capsule)
-                                        } else {
-                                            Text("Live")
-                                                .font(.caption.bold())
-                                                .foregroundStyle(CommeraTheme.Colors.good)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(CommeraTheme.Colors.mint, in: .capsule)
-                                        }
+                                        Text("Live")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(CommeraTheme.Colors.good)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(CommeraTheme.Colors.mint, in: .capsule)
                                     }
 
                                     Text(store.hostDisplay)

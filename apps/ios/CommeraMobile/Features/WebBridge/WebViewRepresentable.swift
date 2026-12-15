@@ -45,7 +45,7 @@ struct WebViewRepresentable: UIViewRepresentable {
     }
 
     private func loadContent(into webView: WKWebView) {
-        if destination.isBridgeDemo || (store?.isDemo ?? true) {
+        if destination.isBridgeDemo {
             webView.loadHTMLString(Self.bridgeDemoHTML(destination: destination, store: store), baseURL: nil)
             return
         }
@@ -58,8 +58,8 @@ struct WebViewRepresentable: UIViewRepresentable {
     }
 
     private static func bridgeDemoHTML(destination: DashboardDestination, store: StoreAccount?) -> String {
-        let storeName = store?.storeName ?? "Forma Home"
-        let host = store?.hostDisplay ?? "forma.example.com"
+        let storeName = store?.storeName ?? "Commera"
+        let host = store?.hostDisplay ?? ""
         return """
         <!doctype html>
         <html lang="en">

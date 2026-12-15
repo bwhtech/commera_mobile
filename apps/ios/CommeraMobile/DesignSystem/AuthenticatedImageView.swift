@@ -31,7 +31,7 @@ struct AuthenticatedImageView: View {
 
     private var cacheKey: String? {
         guard let path, !path.isEmpty else { return nil }
-        return "\(sessionStore.activeStore?.siteOrigin ?? "demo")|\(path)"
+        return "\(sessionStore.activeStore?.siteOrigin ?? "")|\(path)"
     }
 
     private func loadImage() async {

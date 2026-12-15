@@ -54,7 +54,7 @@ struct OrdersView: View {
     }
 
     private var storeOrigin: String {
-        sessionStore.activeStore?.siteOrigin ?? "demo"
+        sessionStore.activeStore?.siteOrigin ?? ""
     }
 
     private var reloadKey: OrdersReloadKey {
