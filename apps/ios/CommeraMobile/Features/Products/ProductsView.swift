@@ -65,6 +65,7 @@ struct ProductsView: View {
                 EditProductView(listingID: listingID, focusSKU: focusSKU)
             case let .scanner(initialBarcode):
                 ScanInventoryView(initialBarcode: initialBarcode)
+                    .id(sessionStore.activeStore?.siteOrigin)
             }
         }
     }

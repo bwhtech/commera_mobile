@@ -45,19 +45,63 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
             }
     }
 
-    /// Commera does not expose Item Barcodes through the merchant API, so scans match item codes.
+    /// Resolve ERPNext Item Barcodes, then verify the exact sellable size in the store warehouse.
     public func lookupSKU(barcode: String) async throws -> FlatInventorySKU? {
         let code = barcode.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !code.isEmpty else { return nil }
 
-        let response = try await client.request(
-            .inventory(search: code, pageLength: 20, includeImages: false),
-            as: AdminInventoryResponse.self
-        )
-        guard let row = response.rows.first(where: { $0.itemCode.caseInsensitiveCompare(code) == .orderedSame }) else {
-            return nil
+        let match: BarcodeMatch
+        do {
+            match = try await client.request(.scanBarcode(code), as: BarcodeMatch.self)
+        } catch let error as CommeraAPIError {
+            // Some store roles can read Commera inventory but cannot access ERPNext's scanner.
+            switch error {
+            case .serverErrors(403, _), .serverErrors(404, _), .unexpectedStatusCode(403), .unexpectedStatusCode(404):
+                if let sku = try await inventorySKU(itemCode: code, barcode: nil) { return sku }
+                throw error
+            default:
+                throw error
+            }
         }
-        return try await refreshedSKU(itemCode: row.itemCode, variant: row.variant, productTemplate: row.productTemplate)
+        let item = try match.item(for: code)
+        let sku = try await inventorySKU(itemCode: item ?? code, barcode: item == nil ? nil : code)
+        // Vision reports UPC-A labels as EAN-13 with a leading zero.
+        if sku == nil, item == nil, code.count == 13, code.first == "0", code.allSatisfy(\.isNumber) {
+            return try await lookupSKU(barcode: String(code.dropFirst()))
+        }
+        return sku
+    }
+
+    private func inventorySKU(itemCode: String, barcode: String?) async throws -> FlatInventorySKU? {
+        var start = 0
+        while true {
+            try Task.checkCancellation()
+            let response = try await client.request(
+                .inventory(search: itemCode, start: start, pageLength: 100, sorted: true),
+                as: AdminInventoryResponse.self
+            )
+            if let row = response.rows.first(where: { $0.itemCode.caseInsensitiveCompare(itemCode) == .orderedSame }) {
+                let option = CatalogDefaults.displayValue(row.option)
+                return FlatInventorySKU(
+                    itemCode: row.itemCode,
+                    variantName: row.variant,
+                    productTemplate: row.productTemplate,
+                    productTitle: row.productTitle,
+                    optionLabel: option,
+                    swatchHex: CatalogSwatchPalette.hex(for: option),
+                    sizeLabel: CatalogDefaults.displayValue(row.size),
+                    barcode: barcode,
+                    imagePath: row.image,
+                    stock: Int(row.stock.rounded()),
+                    committed: Int(row.committed.rounded()),
+                    lowStockLevel: row.lowStockLevel,
+                    isPublished: row.isPublished,
+                    currency: currency
+                )
+            }
+            start += response.rows.count
+            guard !response.rows.isEmpty, start < response.total else { return nil }
+        }
     }
 
     public func updatePrice(listing: ProductListing, defaultRate: Double?, saleRate: Double?) async throws -> ProductListing {

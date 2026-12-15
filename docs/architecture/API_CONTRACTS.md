@@ -49,6 +49,8 @@ All merchant dashboard endpoints live on the store's Frappe site under `/api/v2/
 - `POST catalog.receive_product_stock(style_attribute_variant, received_quantities, valuation_rates?)`
 
 ### Inventory
+- The scanner calls `GET /api/v2/method/erpnext.stock.utils.scan_barcode?search_value=…` on the signed-in store. It resolves an Item Barcode or falls back to an exact item code, then checks the sellable size against `inventory.get_inventory`. Serial numbers, batches and warehouses do not supply barcode matches.
+- Both scanner modes use positive receipts. For **Set exact**, the app rechecks the current count before submitting the difference. A lower count requires stock reconciliation.
 - `GET inventory.get_inventory(availability?, search?, start?, page_length?, include_images?, sort?)`
   - `availability`: `low | out | None`; returns flat `Color Size Item` rows (`item_code, product, product_name, option, variant, size, image, stock, committed, is_published, low_stock_level, availability`) sorted lowest stock first
 - `POST inventory.receive_stock(received_quantities, valuation_rates?)` → Additive Material Receipt (`{ "<item_code>": qty }`) into single ecommerce warehouse (`Commera Settings.ecommerce_warehouse`)
@@ -62,6 +64,6 @@ All merchant dashboard endpoints live on the store's Frappe site under `/api/v2/
 1. **OAuth 2 mobile client + refresh token flow** (multi-store login).
 2. **Device token DocType + push dispatch (APNs / FCM)** for new orders, low stock, and payouts.
 3. **Compact Home metrics endpoint** with date-range selector (`today | yesterday | 7d | 30d`) for Home, widgets, and Watch.
-4. **Flat mobile listings endpoint** (or extending `get_pricing_rows` with `is_published`, `swatch`, and per-size stock array) + **barcode lookup** by `Item Barcode` / `item_code`.
+4. **Flat mobile listings endpoint** (or extending `get_pricing_rows` with `is_published`, `swatch`, and per-size stock array).
 5. **Exact stock count endpoint** (Stock Reconciliation) if mobile ships both `Set exact` and additive `Add (+)` modes.
 6. **WebView JS bridge** (`title`, `toast`, `back`, `scanner`) for long-tail `/commera/` pages and plugins (`packages/plugin-kit/`).

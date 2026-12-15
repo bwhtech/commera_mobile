@@ -1,54 +1,40 @@
 import CommeraCore
 import SwiftUI
 
-/// Barcode stock scanner (prototype `scanner`): viewfinder with the scanned size, its details with a
-/// 1-tap `Edit` link, set/add stock controls with a live preview, manual barcode entry, and a pinned CTA.
-/// `Try another barcode` cycles through the store's sizes so the flow works in the Simulator.
 struct ScanInventoryView: View {
-    let initialBarcode: String?
-
     @Environment(AppSessionStore.self) private var sessionStore
     @State private var viewModel: ScanInventoryViewModel
-    @State private var isShowingManualEntry = false
 
     init(initialBarcode: String? = nil) {
-        self.initialBarcode = initialBarcode
         _viewModel = State(initialValue: ScanInventoryViewModel(initialBarcode: initialBarcode))
     }
 
     var body: some View {
         ScrollView {
-            if let sku = viewModel.currentSKU {
-                VStack(spacing: CommeraTheme.Spacing.lg) {
-                    ScanViewfinderView(sku: sku, code: viewModel.scannedCode) {
-                        viewModel.showNextSample()
-                    }
-
+            VStack(spacing: CommeraTheme.Spacing.lg) {
+                if let sku = viewModel.currentSKU {
                     detailsCard(for: sku)
-
-                    manualEntryButton
+                        .disabled(viewModel.needsRescan)
+                    scanAgainButton
+                } else if let error = viewModel.lookupError {
+                    ContentUnavailableView {
+                        Label("Couldn’t find item", image: .commeraIconScanBarcode)
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        scanAgainButton
+                    }
+                } else if viewModel.code != nil {
+                    CommeraLoadingView(title: "Finding variant")
+                        .padding(.top, 60)
+                } else {
+                    ScanViewfinderView(onCode: viewModel.scan)
                 }
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
-                .padding(.top, CommeraTheme.Spacing.xs)
-                .padding(.bottom, CommeraTheme.Spacing.xl)
-            } else if let loadErrorMessage = viewModel.loadErrorMessage {
-                ContentUnavailableView {
-                    Label("Couldn't load inventory", image: .commeraIconTriangleAlert)
-                } description: {
-                    Text(loadErrorMessage)
-                }
-                .padding(.top, 60)
-            } else if viewModel.hasLoaded {
-                ContentUnavailableView {
-                    Label("No products to scan", image: .commeraIconScanBarcode)
-                } description: {
-                    Text("Add products with barcodes on the web dashboard, then scan them here.")
-                }
-                .padding(.top, 60)
-            } else {
-                CommeraLoadingView(title: "Loading inventory")
-                    .padding(.top, 60)
             }
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
+            .padding(.top, CommeraTheme.Spacing.sm)
+            .padding(.bottom, CommeraTheme.Spacing.xl)
+            .disabled(viewModel.isSaving)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(CommeraTheme.Colors.surface)
@@ -58,32 +44,41 @@ struct ScanInventoryView: View {
         .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.currentSKU != nil {
-                PrimaryCapsuleButton(title: viewModel.ctaTitle, isLoading: viewModel.isSaving) {
-                    Task { await viewModel.submit() }
+                PrimaryCapsuleButton(
+                    title: viewModel.mode == .add ? "Add stock" : "Update stock",
+                    isLoading: viewModel.isSaving
+                ) {
+                    Task { await viewModel.submit(using: sessionStore.makeCatalogRepository()) }
                 }
+                .disabled(!viewModel.canSave)
+                .opacity(viewModel.canSave || viewModel.isSaving ? 1 : 0.45)
                 .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.vertical, CommeraTheme.Spacing.sm)
                 .background(CommeraTheme.Colors.surface)
             }
         }
-        .sheet(isPresented: $isShowingManualEntry) {
-            ManualBarcodeSheet(
-                repository: sessionStore.makeCatalogRepository(),
-                sampleSKU: viewModel.sampleSKU
-            ) { sku in
-                viewModel.show(sku)
-            }
-        }
         .toastBanner(message: $viewModel.toastMessage, bottomPadding: 84)
+        .sensoryFeedback(.success, trigger: viewModel.currentSKU?.itemCode) { _, newValue in
+            newValue != nil
+        }
         .sensoryFeedback(.success, trigger: viewModel.toastMessage) { _, newValue in
             newValue != nil
         }
         .onChange(of: viewModel.mode) {
             viewModel.resetQuantity()
         }
-        .task {
-            await viewModel.load(using: sessionStore.makeCatalogRepository())
+        .task(id: viewModel.code) {
+            await viewModel.lookup(using: sessionStore.makeCatalogRepository())
         }
+    }
+
+    private var scanAgainButton: some View {
+        Button(action: viewModel.reset) {
+            Label("Scan again", systemImage: "barcode.viewfinder")
+                .font(.headline)
+                .frame(minHeight: 44)
+        }
+        .tint(CommeraTheme.Colors.brand)
     }
 
     private func detailsCard(for sku: FlatInventorySKU) -> some View {
@@ -123,6 +118,11 @@ struct ScanInventoryView: View {
                 .accessibilityLabel("Edit \(sku.productTitle)")
             }
 
+            Label(viewModel.code == sku.itemCode ? sku.itemCode : "\(viewModel.code ?? "") · \(sku.itemCode)", systemImage: "barcode")
+                .font(.subheadline.monospaced())
+                .foregroundStyle(CommeraTheme.Colors.sub)
+                .textSelection(.enabled)
+
             Divider()
                 .overlay(CommeraTheme.Colors.line)
 
@@ -141,7 +141,11 @@ struct ScanInventoryView: View {
 
             StockPreviewText(currentStock: sku.stock, mode: viewModel.mode, quantity: viewModel.quantity)
 
-            if let errorMessage = viewModel.errorMessage {
+            if viewModel.mode == .setExact && viewModel.quantity < sku.stock {
+                Text(CatalogRepositoryError.stockDecreaseNotSupported.userMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(CommeraTheme.Colors.bad)
+            } else if let errorMessage = viewModel.saveError {
                 Label(errorMessage, image: .commeraIconTriangleAlert)
                     .font(.subheadline)
                     .foregroundStyle(CommeraTheme.Colors.bad)
@@ -151,32 +155,4 @@ struct ScanInventoryView: View {
         .padding(CommeraTheme.Spacing.lg)
         .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 20))
     }
-
-    private var manualEntryButton: some View {
-        Button {
-            isShowingManualEntry = true
-        } label: {
-            HStack(spacing: 8) {
-                Image(.commeraIconKeyboard)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 21, height: 21)
-                Text("Enter barcode")
-            }
-            .font(.body.weight(.semibold))
-            .foregroundStyle(CommeraTheme.Colors.brand)
-            .frame(minHeight: 44)
-            .padding(.horizontal, CommeraTheme.Spacing.md)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-#Preview {
-    NavigationStack {
-        ScanInventoryView()
-    }
-    .environment(AppSessionStore())
 }

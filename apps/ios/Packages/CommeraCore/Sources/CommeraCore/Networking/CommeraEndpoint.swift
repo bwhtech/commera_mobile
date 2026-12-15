@@ -1,6 +1,6 @@
 import Foundation
 
-/// Represents a Commera v2 Admin API endpoint under `/api/v2/method/commera.api.admin.<path>`.
+/// A Frappe v2 endpoint, scoped to the Commera admin module unless specified otherwise.
 public struct CommeraEndpoint: Sendable, Equatable {
     public static let methodPrefix = "api/v2/method/commera.api.admin."
 
@@ -18,13 +18,23 @@ public struct CommeraEndpoint: Sendable, Equatable {
         self.queryItems = queryItems
     }
 
+    private static let barcodeMethod = "erpnext.stock.utils.scan_barcode"
+
+    static func scanBarcode(_ code: String) -> CommeraEndpoint {
+        CommeraEndpoint(methodPath: barcodeMethod, queryItems: [URLQueryItem(name: "search_value", value: code)])
+    }
+
     public func url(relativeTo baseURL: URL) -> URL? {
+        let prefix = methodPath == Self.barcodeMethod ? "api/v2/method/" : Self.methodPrefix
         var components = URLComponents(
-            url: baseURL.appending(path: "\(Self.methodPrefix)\(methodPath)"),
+            url: baseURL.appending(path: "\(prefix)\(methodPath)"),
             resolvingAgainstBaseURL: false
         )
         if !queryItems.isEmpty {
             components?.queryItems = queryItems
+            // Frappe treats a literal plus as a space in query strings.
+            let query = components?.percentEncodedQuery
+            components?.percentEncodedQuery = query?.replacingOccurrences(of: "+", with: "%2B")
         }
         return components?.url
     }
