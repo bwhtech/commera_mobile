@@ -10,7 +10,8 @@ struct DashboardWebView: View {
 
     @State private var navigationTitleText: String
     @State private var toastMessage: String?
-    @State private var isLoading = false
+    @State private var isLoading = true
+    @State private var failure: String?
 
     init(destination: DashboardDestination) {
         self.destination = destination
@@ -19,13 +20,38 @@ struct DashboardWebView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            WebViewRepresentable(
-                destination: destination,
-                store: sessionStore.activeStore,
-                onMessage: handleBridgeMessage,
-                onLoadingChanged: { isLoading = $0 }
-            )
-            .ignoresSafeArea(edges: .bottom)
+            if let failure {
+                ContentUnavailableView {
+                    Label("Couldn’t open \(destination.title)", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure)
+                } actions: {
+                    Button("Try Again") {
+                        self.failure = nil
+                        isLoading = true
+                    }
+                }
+            } else {
+                WebViewRepresentable(
+                    destination: destination,
+                    store: sessionStore.activeStore,
+                    onMessage: handleBridgeMessage,
+                    onLoadingChanged: { isLoading = $0 },
+                    onFailure: {
+                        failure = $0
+                        isLoading = false
+                    }
+                )
+                .id(ObjectIdentifier(sessionStore.dashboardDataStore))
+                .overlay {
+                    if isLoading {
+                        CommeraLoadingView(title: "Loading \(destination.title.lowercased())")
+                            .frame(maxHeight: .infinity)
+                            .background(CommeraTheme.Colors.surface)
+                    }
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
 
             if let toastMessage {
                 Label(toastMessage, systemImage: "checkmark.circle.fill")
@@ -41,13 +67,6 @@ struct DashboardWebView: View {
         .animation(.snappy, value: toastMessage)
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if isLoading {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ProgressView()
-                }
-            }
-        }
     }
 
     private func handleBridgeMessage(_ message: WebBridgeMessage) {

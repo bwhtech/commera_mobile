@@ -64,4 +64,4 @@ All merchant dashboard endpoints live on the store's Frappe site under `/api/v2/
 3. **Compact Home metrics endpoint** with date-range selector (`today | yesterday | 7d | 30d`) for Home, widgets, and Watch.
 4. **Flat mobile listings endpoint** (or extending `get_pricing_rows` with `is_published`, `swatch`, and per-size stock array) + **barcode lookup** by `Item Barcode` / `item_code`.
 5. **Exact stock count endpoint** (Stock Reconciliation) if mobile ships both `Set exact` and additive `Add (+)` modes.
-6. **WebView JS bridge** (`title`, `toast`, `back`, `scanner`) for long-tail `dashboard/` pages and plugins (`packages/plugin-kit/`).
+6. **WebView JS bridge** (`title`, `toast`, `back`, `scanner`) for long-tail `/commera/` pages and plugins (`packages/plugin-kit/`).

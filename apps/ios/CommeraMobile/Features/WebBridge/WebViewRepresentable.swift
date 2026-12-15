@@ -2,15 +2,23 @@ import CommeraCore
 import SwiftUI
 import WebKit
 
-/// Hosts long-tail Commera `dashboard/` pages and plugins with the injected `window.commeraMobile` bridge.
+/// Hosts long-tail Commera `/commera/` pages and plugins with the injected `window.commeraMobile` bridge.
 struct WebViewRepresentable: UIViewRepresentable {
+    @Environment(AppSessionStore.self) private var sessionStore
     let destination: DashboardDestination
     let store: StoreAccount?
     let onMessage: (WebBridgeMessage) -> Void
     let onLoadingChanged: (Bool) -> Void
+    let onFailure: (String) -> Void
 
     func makeCoordinator() -> WebViewBridgeCoordinator {
-        WebViewBridgeCoordinator(
+        let api: DashboardAPIHandler? = store.flatMap { store in
+            guard !destination.isBridgeDemo, let url = store.siteURL else { return nil }
+            return DashboardAPIHandler(siteURL: url, client: sessionStore.makeAPIClient(for: store))
+        }
+        return WebViewBridgeCoordinator(
+            api: api,
+            onFailure: onFailure,
             onMessage: onMessage,
             onLoadingChanged: onLoadingChanged
         )
@@ -26,7 +34,18 @@ struct WebViewRepresentable: UIViewRepresentable {
         controller.addUserScript(shim)
         controller.add(context.coordinator, name: WebBridgeParser.handlerName)
 
+        if let api = context.coordinator.api {
+            controller.addScriptMessageHandler(api, contentWorld: .page, name: DashboardAPIHandler.name)
+            controller.addUserScript(WKUserScript(
+                source: DashboardAPIHandler.script, injectionTime: .atDocumentStart, forMainFrameOnly: true
+            ))
+            controller.addUserScript(WKUserScript(
+                source: DashboardAPIHandler.readinessScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true
+            ))
+        }
+
         let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = destination.isBridgeDemo ? .nonPersistent() : sessionStore.dashboardDataStore
         configuration.userContentController = controller
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
 
@@ -34,27 +53,21 @@ struct WebViewRepresentable: UIViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
 
-        loadContent(into: webView)
+        if destination.isBridgeDemo {
+            webView.loadHTMLString(Self.bridgeDemoHTML(destination: destination, store: store), baseURL: nil)
+        } else {
+            context.coordinator.load(webView, url: store?.siteURL?.appending(path: destination.path))
+        }
         return webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: WebViewBridgeCoordinator) {
-        uiView.configuration.userContentController.removeScriptMessageHandler(forName: WebBridgeParser.handlerName)
-    }
-
-    private func loadContent(into webView: WKWebView) {
-        if destination.isBridgeDemo {
-            webView.loadHTMLString(Self.bridgeDemoHTML(destination: destination, store: store), baseURL: nil)
-            return
-        }
-
-        if let baseURL = store?.siteURL {
-            let trimmedPath = destination.path.hasPrefix("/") ? String(destination.path.dropFirst()) : destination.path
-            let url = baseURL.appending(path: trimmedPath)
-            webView.load(URLRequest(url: url))
-        }
+        coordinator.cancel()
+        uiView.navigationDelegate = nil
+        uiView.stopLoading()
+        uiView.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
     private static func bridgeDemoHTML(destination: DashboardDestination, store: StoreAccount?) -> String {

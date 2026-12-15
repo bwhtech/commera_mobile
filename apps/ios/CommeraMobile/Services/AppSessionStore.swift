@@ -1,13 +1,24 @@
 import AuthenticationServices
 import CommeraCore
 import Foundation
+import WebKit
 
 /// Root application session coordinating saved Commera stores, Frappe site discovery,
 /// OAuth 2 + PKCE and API Key authentication, live Home metrics, and store switching.
 @Observable
 final class AppSessionStore {
     var stores: [StoreAccount]
-    var activeStore: StoreAccount?
+    var activeStore: StoreAccount? {
+        didSet {
+            if oldValue?.id != activeStore?.id || oldValue?.lastSignedInAt != activeStore?.lastSignedInAt {
+                dashboardDataStore = .nonPersistent()
+            }
+        }
+    }
+
+    // Reuse the dashboard's JS and styles in memory only for the current sign-in.
+    @ObservationIgnored private(set) lazy var dashboardDataStore = WKWebsiteDataStore.nonPersistent()
+
     var selectedRange: MetricsRange = .today
     var selectedMetricKind: MetricKind = .totalSales
     var homeMetrics: HomeMetricsPayload?
