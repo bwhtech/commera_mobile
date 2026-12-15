@@ -98,7 +98,7 @@ struct OrdersView: View {
                 viewModel.retry()
             }
         } else if viewModel.page == nil {
-            CommeraLoadingView(title: "Loading orders")
+            CommeraLoadingView(title: "Loading orders", illustration: .onTheMove)
                 .padding(.top, 40)
         } else if viewModel.orders.isEmpty {
             OrdersEmptyStateView {

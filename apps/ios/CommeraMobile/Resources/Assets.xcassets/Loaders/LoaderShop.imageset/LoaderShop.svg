@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#e98023"/><stop offset=".57" stop-color="#ffbd4a"/><stop offset="1" stop-color="#f6922c"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2=".13" y2="1">
+      <stop stop-color="#ffb751"/><stop offset=".6" stop-color="#fff3c8"/><stop offset="1" stop-color="#ffe090"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".3" y1="0" x2=".55" y2="1">
+      <stop stop-color="#132c42"/><stop offset=".64" stop-color="#2a5666"/><stop offset="1" stop-color="#468392"/>
+    </linearGradient>
+    <linearGradient id="roof" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fff9d6"/><stop offset="1" stop-color="#ffda89"/>
+    </linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="1" y2=".2">
+      <stop stop-color="#fffbea"/><stop offset=".55" stop-color="#ffecc3"/><stop offset="1" stop-color="#e2a458"/>
+    </linearGradient>
+  </defs>
+  <!-- Plinth, front and return wall. -->
+  <path d="M33 139L74 119L179 141V149Q179 152 175 154L139 173Q135 175 129 174L37 151Q33 150 33 146Z" fill="#bb581d"/>
+  <path d="M33 141L135 165V174L38 151Q33 150 33 146Z" fill="#f28b30"/>
+  <path d="M35 138L76 118L176 139Q182 141 176 145L139 165Q135 167 129 166L36 143Q30 141 35 138" fill="#ffdf92"/>
+  <path d="M132 71L174 49V137Q174 141 170 143L136 161L123 151Z" fill="url(#wall)"/>
+  <path d="M39 52L136 75V161L43 139Q39 138 39 133Z" fill="url(#front)"/>
+  <path d="M138 78L172 61V70L138 89Z" fill="#d46718" opacity=".42"/>
+  <!-- Rounded shop window, with a recessed frame, reflected light and sill. -->
+  <g transform="matrix(1 .24 0 1 39 52)">
+    <rect x="7" y="29" width="82" height="52" rx="10" fill="#fff6d0"/>
+    <rect x="7" y="27" width="82" height="52" rx="10" fill="#df8432"/>
+    <rect x="10" y="30" width="77" height="48" rx="8" fill="url(#glass)"/>
+    <path d="M16 51V40Q16 36 21 36H36" fill="none" stroke="#addbeb" stroke-opacity=".39" stroke-width="3"/>
+    <path d="M13 67L25 49L30 49L16 71Z M64 76L85 45V57L72 76Z" fill="#a8eafa" opacity=".13"/>
+    <rect x="3" y="76" width="89" height="7" rx="3.5" fill="#ffac3b"/>
+    <rect x="2" y="74" width="90" height="5" rx="2.5" fill="#fff9dc"/>
+  </g>
+  <!-- Commera mark on the side. -->
+  <g transform="matrix(1 -.53 0 1 155 103)">
+    <rect x="-14" y="-15" width="28" height="31" rx="7" fill="#da6719"/>
+    <rect x="-14" y="-17" width="28" height="31" rx="7" fill="#f97817"/>
+    <path d="M-9 -10Q-7 -10 -6.5 -7L-5 2Q-4.6 4 -2.4 4H4Q6 4 6.6 2L9 -5H-5.7" fill="none" stroke="#fff8de" stroke-width="2.6"/>
+    <circle cx="-2.7" cy="8" r="1.8" fill="#fff8de"/><circle cx="4.3" cy="8" r="1.8" fill="#fff8de"/>
+  </g>
+  <!-- Roof cap and warm top rim. -->
+  <path d="M36 48L79 32L178 52V59Q178 62 174 64L138 83L36 56Z" fill="#e67b22"/>
+  <path d="M38 45L72 28Q76 26 81 27L174 49Q181 51 175 55L141 73Q136 76 130 74L39 52Q32 50 38 45" fill="url(#roof)"/>
+  <path d="M52 47L75 35Q78 33 82 34L160 52L134 66Z" fill="#ffb345"/>
+  <path d="M52 47L75 35Q78 33 82 34L160 52L154 55L81 38Q78 37 75 39L58 48Z" fill="#ef9336"/>
+  <path d="M44 44L73 29Q77 27 81 28L118 37" fill="none" stroke="#fffbea" stroke-width="2.4"/>
+  <!-- Potted leaves beside the window. -->
+  <ellipse cx="155" cy="155" rx="17" ry="5" fill="#853600" opacity=".23"/>
+  <path d="M142 139L165 139L163 153C162 160 146 159 145 153Z" fill="url(#pot)"/>
+  <ellipse cx="153.5" cy="139" rx="12.5" ry="5" fill="#fff8d8"/>
+  <ellipse cx="153.5" cy="139" rx="10" ry="3.5" fill="#754829"/>
+  <path d="M153 141Q140 126 154 114Q167 122 153 141" fill="#199873"/>
+  <path d="M153 141Q136 140 135 122Q151 120 153 141" fill="#46c88b"/>
+  <path d="M153 141Q153 122 171 122Q172 139 153 141" fill="#087a62"/>
+  <path d="M154 139Q156 123 170 123Q158 132 154 139" fill="#51d894"/>
+  <path d="M140 126L150 137" fill="none" stroke="#abf3ad" stroke-width="2.2"/>
+</svg>

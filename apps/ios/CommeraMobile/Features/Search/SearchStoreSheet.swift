@@ -17,6 +17,7 @@ struct SearchStoreSheet: View {
     @State private var isLoading = false
 
     private let dashboardDestinations: [DashboardDestination] = [
+        .flow,
         .bridgePlayground,
         .customers,
         .discounts,
@@ -135,7 +136,7 @@ struct SearchStoreSheet: View {
                                     Button {
                                         openDestination(destination)
                                     } label: {
-                                        Label(destination.title, image: .commeraIconStorefront)
+                                        Label(destination.title, image: destination == .flow ? .commeraIconFlow : .commeraIconStorefront)
                                             .foregroundStyle(CommeraTheme.Colors.ink)
                                             .frame(minHeight: 44)
                                     }

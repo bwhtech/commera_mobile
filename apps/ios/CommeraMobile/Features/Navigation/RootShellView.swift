@@ -27,7 +27,7 @@ struct RootShellView: View {
 
     private var isAtTabRoot: Bool {
         switch selectedTab {
-        case .home: true
+        case .home, .flow: true
         case .orders: ordersPath.isEmpty
         case .products: productsPath.isEmpty
         case .menu: menuPath.isEmpty
@@ -116,14 +116,20 @@ struct RootShellView: View {
                     Label(AppTab.products.title, image: AppTab.products.iconResource)
                 }
 
+                Tab(value: AppTab.flow) {
+                    DashboardWebView(destination: .flow)
+                        .id(ObjectIdentifier(sessionStore.dashboardDataStore))
+                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                } label: {
+                    Label(AppTab.flow.title, image: AppTab.flow.iconResource)
+                }
+
                 Tab(value: AppTab.menu) {
                     NavigationStack(path: $menuPath) {
                         MenuView(
                             onOpenStoreSwitcher: { isShowingStoreSwitcher = true },
                             onOpenSignIn: { isShowingSignInSheet = true },
-                            onOpenDestination: { destination in
-                                menuPath.append(destination)
-                            },
+                            onOpenDestination: openDestination,
                             onOpenScanner: {
                                 selectedTab = .products
                                 productsPath.append(ProductsRoute.scanner(initialBarcode: nil))
@@ -191,15 +197,21 @@ struct RootShellView: View {
                         selectedTab = .products
                         productsPath.append(ProductsRoute.edit(listingID: listingID, focusSKU: nil))
                     },
-                    onOpenDestination: { destination in
-                        selectedTab = .menu
-                        menuPath.append(destination)
-                    }
+                    onOpenDestination: openDestination
                 )
             }
             .task(id: sessionStore.activeStore?.siteOrigin) {
                 await sessionStore.loadMetrics()
             }
+        }
+    }
+
+    private func openDestination(_ destination: DashboardDestination) {
+        if destination == .flow {
+            selectedTab = .flow
+        } else {
+            selectedTab = .menu
+            menuPath.append(destination)
         }
     }
 }

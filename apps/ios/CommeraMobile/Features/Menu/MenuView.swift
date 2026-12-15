@@ -176,6 +176,8 @@ struct MenuView: View {
                 .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 0) {
+                dashboardRow("Flow", icon: .commeraIconFlow, destination: .flow)
+                rowDivider
                 dashboardRow("Customers", icon: .commeraIconCustomers, destination: .customers)
                 rowDivider
                 dashboardRow("Discounts", icon: .commeraIconDiscounts, destination: .discounts)

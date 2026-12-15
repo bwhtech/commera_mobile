@@ -44,16 +44,18 @@ final class DashboardAPIHandler: NSObject, WKScriptMessageHandlerWithReply {
     (() => {
       const app = document.getElementById('app');
       const report = ready => window.webkit.messageHandlers.commeraBridge.postMessage({dashboardReady: ready});
-      if (!app || app.innerText.trim()) return report(true);
+      // Flow renders inside a shadow root and marks the host once mounted.
+      const ready = () => app.innerText.trim() || app.querySelector('[data-flow]');
+      if (!app || ready()) return report(true);
       const finish = ready => {
         observer.disconnect();
         clearTimeout(timer);
         report(ready);
       };
       const observer = new MutationObserver(() => {
-        if (app.innerText.trim()) finish(true);
+        if (ready()) finish(true);
       });
-      observer.observe(app, {childList: true, subtree: true, characterData: true});
+      observer.observe(app, {childList: true, subtree: true, characterData: true, attributeFilter: ["data-flow"]});
       const timer = setTimeout(() => finish(false), 30000);
     })();
     """

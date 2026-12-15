@@ -13,7 +13,23 @@ struct DashboardRequestsTests {
         #expect(policy.isDashboard(URL(string: origin + "/commera/" + path)!))
     }
 
+    @Test(arguments: ["/flow", "/flow/", "/flow/s/chat-1", "/flow/agents/new"])
+    func flowUsesTheStoreBridge(path: String) throws {
+        let flow = try #require(URL(string: origin + path))
+        let api = origin + "/api/method/frappe.flow.api.list_sessions"
+        let request = try #require(policy.apiRequest(from: flow, message: ["url": api, "method": "POST"]))
+        #expect(request.url?.absoluteString == api)
+        #expect(!request.httpShouldHandleCookies)
+        #expect(policy.apiRequest(from: flow, message: [
+            "url": "https://other.example.com/api/method/frappe.flow.api.boot", "method": "GET"
+        ]) == nil)
+    }
+
     @Test(arguments: [
+        "https://shop.example.com:8444/flow-other",
+        "https://shop.example.com:8444/flow/%2e%2e/login",
+        "https://shop.example.com:8445/flow",
+        "https://other.example.com:8444/flow/s/chat-1",
         "https://shop.example.com:8444/dashboard/discounts",
         "https://shop.example.com:8444/commera-other",
         "https://shop.example.com:8444/commera/../login",

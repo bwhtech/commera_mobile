@@ -59,6 +59,9 @@ All merchant dashboard endpoints live on the store's Frappe site under `/api/v2/
 ### Settings & Profile
 - `GET settings.get_store_settings` / `GET settings.get_profile` / `GET settings.get_locations`
 
+### Flow
+The Flow tab opens the active store’s `/flow` page. Menu and search switch to the same tab. Its web view shares the dashboard’s authenticated request bridge for same-origin `/api/` calls. Frappe controls Flow permissions and provider setup. The web page manages its own realtime connection.
+
 ## Planned Mobile Backend Additions (in `commera`)
 
 1. **OAuth 2 mobile client + refresh token flow** (multi-store login).

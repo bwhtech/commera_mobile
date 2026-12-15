@@ -15,6 +15,13 @@ struct DashboardDestination: Hashable, Identifiable {
         isBridgeDemo: true
     )
 
+    static let flow = DashboardDestination(
+        id: "flow",
+        title: "Flow",
+        path: "/flow",
+        isBridgeDemo: false
+    )
+
     static let customers = DashboardDestination(
         id: "customers",
         title: "Customers",

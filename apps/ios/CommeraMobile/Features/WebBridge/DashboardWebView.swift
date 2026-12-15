@@ -45,12 +45,12 @@ struct DashboardWebView: View {
                 .id(ObjectIdentifier(sessionStore.dashboardDataStore))
                 .overlay {
                     if isLoading {
-                        CommeraLoadingView(title: "Loading \(destination.title.lowercased())")
+                        CommeraLoadingView(title: destination == .flow ? "Loading Flow" : "Loading \(destination.title.lowercased())")
                             .frame(maxHeight: .infinity)
                             .background(CommeraTheme.Colors.surface)
                     }
                 }
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: destination == .flow ? [] : .bottom)
             }
 
             if let toastMessage {

@@ -142,7 +142,7 @@ struct OrderDetailView: View {
                 reloadToken += 1
             }
         } else {
-            CommeraLoadingView(title: "Loading order")
+            CommeraLoadingView(title: "Loading order", illustration: .onTheMove)
                 .padding(.top, 60)
         }
     }

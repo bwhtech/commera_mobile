@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Original floating glass navigation pill (Home, Orders, Products, Menu)
+/// Original floating glass navigation pill (Home, Orders, Products, Flow, Menu)
 /// paired with a detached circular Search button, using the exact Commera prototype vector icons.
 struct FloatingTabBarView: View {
     @Binding var selectedTab: AppTab
@@ -28,7 +28,7 @@ struct FloatingTabBarView: View {
                                 .font(.caption)
                                 .fontWeight(isSelected ? .semibold : .medium)
                                 .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
+                                .minimumScaleFactor(0.75)
                         }
                         .foregroundStyle(isSelected ? CommeraTheme.Colors.hot : CommeraTheme.Colors.ink)
                         .frame(maxWidth: .infinity)

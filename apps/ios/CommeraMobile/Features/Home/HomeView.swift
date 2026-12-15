@@ -47,7 +47,7 @@ struct HomeView: View {
                 } else if let errorText = sessionStore.metricsErrorMessage {
                     errorState(errorText)
                 } else {
-                    CommeraLoadingView(title: "Loading store metrics")
+                    CommeraLoadingView(title: "Loading store")
                         .padding(.top, 48)
                 }
             }

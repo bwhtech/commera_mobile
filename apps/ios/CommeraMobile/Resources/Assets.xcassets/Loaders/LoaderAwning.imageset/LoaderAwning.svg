@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="orange" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffbc51"/><stop offset=".45" stop-color="#ff8b26"/><stop offset="1" stop-color="#fa6210"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff6cb"/><stop offset=".6" stop-color="#fffef1"/><stop offset="1" stop-color="#ffe6a6"/>
+    </linearGradient>
+  </defs>
+  <g transform="matrix(1 .24 0 1 25 73)">
+    <path d="M105 -1L116 -27L120 -4Q121 1 117 4L105 11Z" fill="#bb4410"/>
+    <path d="M0 -1Q0 -4 2 -8L10 -25Q12 -29 17 -29H112Q117 -29 116 -24L105 0Z" fill="url(#orange)"/>
+    <path d="M15 0L28 -29H42L30 0Z M45 0L56 -29H70L60 0Z M75 0L84 -29H98L90 0Z" fill="url(#cream)"/>
+    <path d="M0 -1H105V5C105 16 90 16 90 5C90 16 75 16 75 5C75 16 60 16 60 5C60 16 45 16 45 5C45 16 30 16 30 5C30 16 15 16 15 5C15 16 0 16 0 5Z" fill="#e6520c"/>
+    <path d="M15 -1H30V5C30 16 15 16 15 5Z M45 -1H60V5C60 16 45 16 45 5Z M75 -1H90V5C90 16 75 16 75 5Z" fill="#ffd589"/>
+    <path d="M1 -2H104" stroke="#fffacc" stroke-width="2" opacity=".62"/>
+    <path d="M10 -20L4 -7" stroke="#ffcf77" stroke-width="3"/>
+    <path d="M16 -27H112" stroke="#fff6bd" stroke-width="2" opacity=".58"/>
+  </g>
+</svg>

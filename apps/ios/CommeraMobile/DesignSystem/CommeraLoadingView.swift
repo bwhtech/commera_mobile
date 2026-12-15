@@ -2,12 +2,13 @@ import SwiftUI
 
 struct CommeraLoadingView: View {
     enum Illustration {
+        case storefront
         case catalogShuffle
         case onTheMove
     }
 
     let title: String
-    var illustration: Illustration = .onTheMove
+    var illustration: Illustration = .storefront
     var size: Double = 112
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,6 +20,8 @@ struct CommeraLoadingView: View {
             TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion || scenePhase != .active)) { timeline in
                 let elapsed = reduceMotion ? 0 : max(0, timeline.date.timeIntervalSince(start))
                 switch illustration {
+                case .storefront:
+                    StorefrontLoader(elapsed: elapsed)
                 case .catalogShuffle:
                     CatalogShuffleLoader(elapsed: elapsed)
                 case .onTheMove:
@@ -41,8 +44,9 @@ struct CommeraLoadingView: View {
 
 #Preview {
     VStack {
+        CommeraLoadingView(title: "Loading store")
         CommeraLoadingView(title: "Loading catalog", illustration: .catalogShuffle)
-        CommeraLoadingView(title: "Loading orders")
+        CommeraLoadingView(title: "Loading orders", illustration: .onTheMove)
         CommeraLoadingView(title: "Loading notifications", size: 72)
     }
     .padding()

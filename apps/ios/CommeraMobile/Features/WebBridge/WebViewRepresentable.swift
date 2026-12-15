@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 import WebKit
 
-/// Hosts long-tail Commera `/commera/` pages and plugins with the injected `window.commeraMobile` bridge.
+/// Hosts long-tail Commera dashboard pages, plugins and Flow with the injected `window.commeraMobile` bridge.
 struct WebViewRepresentable: UIViewRepresentable {
     @Environment(AppSessionStore.self) private var sessionStore
     let destination: DashboardDestination
