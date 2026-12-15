@@ -73,6 +73,15 @@ final class DashboardAPIHandler: NSObject, WKScriptMessageHandlerWithReply {
         session.invalidateAndCancel()
     }
 
+    func data(for request: URLRequest, authorization: String) async throws -> (Data, HTTPURLResponse) {
+        var request = request
+        request.httpShouldHandleCookies = false
+        request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        let (data, response) = try await session.data(for: request, delegate: NoRedirects())
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, http)
+    }
+
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage,
@@ -81,7 +90,7 @@ final class DashboardAPIHandler: NSObject, WKScriptMessageHandlerWithReply {
         guard message.frameInfo.isMainFrame,
               let page = message.webView?.url,
               let payload = message.body as? [String: Any],
-              var request = requests.apiRequest(from: page, message: payload) else {
+              let request = requests.apiRequest(from: page, message: payload) else {
             replyHandler(nil, "Invalid dashboard request.")
             return
         }
@@ -90,10 +99,8 @@ final class DashboardAPIHandler: NSObject, WKScriptMessageHandlerWithReply {
                 replyHandler(nil, "Your store session has expired.")
                 return
             }
-            request.setValue(authorization, forHTTPHeaderField: "Authorization")
             do {
-                let (data, response) = try await session.data(for: request, delegate: NoRedirects())
-                guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+                let (data, http) = try await data(for: request, authorization: authorization)
                 replyHandler([
                     "status": http.statusCode,
                     "headers": ["Content-Type": http.value(forHTTPHeaderField: "Content-Type") ?? "application/json"],

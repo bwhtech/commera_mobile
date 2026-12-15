@@ -35,6 +35,13 @@ struct WebViewRepresentable: UIViewRepresentable {
         controller.add(context.coordinator, name: WebBridgeParser.handlerName)
 
         if let api = context.coordinator.api {
+            if destination == .flow {
+                let bridge = FlowSocketBridge(api: api)
+                controller.addScriptMessageHandler(bridge, contentWorld: .page, name: FlowSocketBridge.name)
+                controller.addUserScript(WKUserScript(
+                    source: FlowSocketBridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true
+                ))
+            }
             controller.addScriptMessageHandler(api, contentWorld: .page, name: DashboardAPIHandler.name)
             controller.addUserScript(WKUserScript(
                 source: DashboardAPIHandler.script, injectionTime: .atDocumentStart, forMainFrameOnly: true

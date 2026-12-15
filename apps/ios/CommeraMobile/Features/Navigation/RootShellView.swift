@@ -25,13 +25,18 @@ struct RootShellView: View {
         return horizontalSizeClass != .regular
     }
 
-    private var isAtTabRoot: Bool {
+    private var showsBarAsInset: Bool {
         switch selectedTab {
-        case .home, .flow: true
+        case .home: true
+        case .flow: false
         case .orders: ordersPath.isEmpty
         case .products: productsPath.isEmpty
         case .menu: menuPath.isEmpty
         }
+    }
+
+    private var floatingBar: some View {
+        FloatingTabBarView(selectedTab: $selectedTab, onOpenSearch: { isShowingSearchSheet = true })
     }
 
     var body: some View {
@@ -117,9 +122,13 @@ struct RootShellView: View {
                 }
 
                 Tab(value: AppTab.flow) {
-                    DashboardWebView(destination: .flow)
-                        .id(ObjectIdentifier(sessionStore.dashboardDataStore))
-                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                    // Keep Flow's fixed composer inside the space above the floating bar.
+                    VStack(spacing: 0) {
+                        DashboardWebView(destination: .flow)
+                            .id(ObjectIdentifier(sessionStore.dashboardDataStore))
+                        if usesCustomFloatingBar { floatingBar }
+                    }
+                    .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
                 } label: {
                     Label(AppTab.flow.title, image: AppTab.flow.iconResource)
                 }
@@ -160,11 +169,8 @@ struct RootShellView: View {
             }
             .tabViewStyle(.sidebarAdaptable)
             .safeAreaInset(edge: .bottom) {
-                if usesCustomFloatingBar && isAtTabRoot {
-                    FloatingTabBarView(
-                        selectedTab: $selectedTab,
-                        onOpenSearch: { isShowingSearchSheet = true }
-                    )
+                if usesCustomFloatingBar && showsBarAsInset {
+                    floatingBar
                 }
             }
             .sheet(isPresented: $isShowingStoreSwitcher) {
