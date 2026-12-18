@@ -1,0 +1,297 @@
+package com.commera.mobile.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import com.commera.mobile.core.auth.FrappeSiteDiscoveryClient
+import com.commera.mobile.core.catalog.DemoCatalogRepository
+import com.commera.mobile.core.orders.DemoOrdersRepository
+import com.commera.mobile.ui.features.auth.StoreSignInScreen
+import com.commera.mobile.ui.features.scanner.ScanInventoryScreen
+import com.commera.mobile.ui.navigation.AppTab
+import com.commera.mobile.ui.navigation.CommeraRootShell
+import com.commera.mobile.ui.navigation.NavOverlayRoute
+import com.commera.mobile.ui.state.AppSessionController
+import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.AppAppearance
+import com.commera.mobile.ui.theme.CommeraTheme
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
+class MerchantWorkflowsUiTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun storeSignIn_switchesOAuthAndApiKeyTabsAndEntersDemoStore() {
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("""{"message":{"client_id":"cid-bench","store_name":"Commera Bench"}}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+        val session = AppSessionController(
+            context = null,
+            discoveryClient = FrappeSiteDiscoveryClient(client = fakeClient),
+        )
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell()
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("storeUrlField").performTextInput("https://bench.example.com")
+        composeRule.onNodeWithTag("continueStoreUrlButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Commera Bench").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("OAuth Client ID auto-discovered from site").assertIsDisplayed()
+        composeRule.onNodeWithTag("loginMethod_API_TOKEN").performClick()
+        composeRule.onNodeWithTag("apiKeyField").assertIsDisplayed()
+        composeRule.onNodeWithTag("apiSecretField").assertIsDisplayed()
+
+        // Reset discovery and test Demo Store entry directly from sign-in screen.
+        composeRule.onNodeWithText("Change").performClick()
+        composeRule.onNodeWithTag("tryDemoStoreButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            session.activeStore?.isDemo == true &&
+                composeRule.onAllNodesWithText("Forma Home").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Needs attention").assertIsDisplayed()
+    }
+
+    @Test
+    fun bottomTabs_andMenuAppearanceAndStoreSwitcherWork() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+
+        composeRule.setContent {
+            CommeraTheme(appearance = session.appearance) {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell()
+                }
+            }
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Needs attention").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Orders")).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Olivia Bennett", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Products")).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Menu")).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Appearance").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("appearance_dark").performClick()
+        composeRule.runOnIdle {
+            assertEquals(AppAppearance.DARK, session.appearance)
+        }
+        composeRule.onNodeWithTag("appearance_light").performClick()
+        composeRule.runOnIdle {
+            assertEquals(AppAppearance.LIGHT, session.appearance)
+        }
+
+        composeRule.onNodeWithText("Forma Home").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Connect Frappe store").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun orders_filtersAndPartialMultiPackageShipment() {
+        val ordersRepo = DemoOrdersRepository()
+        val session = AppSessionController(
+            context = null,
+            ordersRepositoryFactory = { ordersRepo },
+        )
+        runBlocking { session.signInDemoStore() }
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell(initialTab = AppTab.ORDERS)
+                }
+            }
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Olivia Bennett", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("To ship").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Amelia Chen", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText("Olivia Bennett", substring = true).performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("#1048").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("orderDetailPrimaryButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Ship order").fetchSemanticsNodes().isNotEmpty()
+        }
+        // Decrement Enamel Cup (qty 2 -> 1) so 1 unit remains unfulfilled for a later shipment.
+        composeRule.onNodeWithTag("decShipQty_8901003130").performClick()
+        composeRule.onNodeWithText("1 item will remain unfulfilled for a later shipment.").assertIsDisplayed()
+        composeRule.onNodeWithTag("trackingNumberField").performScrollTo().performTextInput("1Z999AA101")
+        composeRule.onNodeWithTag("markAsShippedButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Package 1", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("To ship (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Package 1", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun products_switchesLayoutAndUpdatesPriceInEditor() {
+        val catalogRepo = DemoCatalogRepository()
+        val session = AppSessionController(
+            context = null,
+            catalogRepositoryFactory = { catalogRepo },
+        )
+        runBlocking { session.signInDemoStore() }
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell(initialTab = AppTab.PRODUCTS)
+                }
+            }
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("toggleProductLayoutButton").performClick()
+        composeRule.onNodeWithText("Low stock").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Tap + to restock").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("All").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Dutch Oven").onFirst().performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Edit product").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("editPriceField").performTextReplacement("142")
+        composeRule.onNodeWithTag("addToAllButton").performScrollTo().performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Add stock to all").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Add stock").performClick()
+
+        composeRule.waitUntil(5_000) {
+            val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dutch Oven" } }
+            saved.sizes.first().stock == 17
+        }
+        composeRule.onNodeWithTag("saveProductChangesButton").assertIsEnabled().performClick()
+
+        composeRule.waitUntil(5_000) {
+            val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dutch Oven" } }
+            kotlin.math.abs(saved.price - 142.0) < 0.01
+        }
+    }
+
+    @Test
+    fun scanner_manualEntrySupportsSetExactAndAddModes() {
+        val catalogRepo = DemoCatalogRepository()
+        val session = AppSessionController(
+            context = null,
+            catalogRepositoryFactory = { catalogRepo },
+        )
+        runBlocking { session.signInDemoStore() }
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    ScanInventoryScreen(
+                        initialBarcode = null,
+                        onBack = {},
+                        onEditProduct = { _, _ -> },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("manualBarcodeField").performScrollTo().performTextInput("8901003110")
+        composeRule.onNodeWithTag("findVariantButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Tomato · 22 cm · 12 in stock").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
+        composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
+        composeRule.onNodeWithText("Change: +2 -> 14 in stock").assertIsDisplayed()
+        composeRule.onNodeWithTag("scannerSubmitButton").assertIsEnabled().performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Tomato · 22 cm · 14 in stock").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("Add (+)").performClick()
+        composeRule.onNodeWithText("New on hand: 15 in stock (14 + 1)").assertIsDisplayed()
+        composeRule.onNodeWithTag("scannerSubmitButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Tomato · 22 cm · 15 in stock").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+}

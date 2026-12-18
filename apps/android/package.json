@@ -1,0 +1,13 @@
+{
+  "name": "@commera/android",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "./gradlew :core:test :app:testDebugUnitTest",
+    "build": "./gradlew :app:assembleDebug",
+    "clean": "./gradlew clean"
+  },
+  "devDependencies": {
+    "@commera/contracts": "workspace:*"
+  }
+}

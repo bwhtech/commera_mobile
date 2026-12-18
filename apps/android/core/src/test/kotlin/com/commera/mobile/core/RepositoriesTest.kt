@@ -1,0 +1,198 @@
+package com.commera.mobile.core
+
+import com.commera.mobile.core.catalog.CatalogRepositoryException
+import com.commera.mobile.core.catalog.DemoCatalogRepository
+import com.commera.mobile.core.catalog.DemoCatalogSeed
+import com.commera.mobile.core.catalog.LiveCatalogRepository
+import com.commera.mobile.core.catalog.StockAdjustMode
+import com.commera.mobile.core.metrics.DemoMetricsRepository
+import com.commera.mobile.core.metrics.LiveMetricsRepository
+import com.commera.mobile.core.metrics.MetricKind
+import com.commera.mobile.core.metrics.MetricsRange
+import com.commera.mobile.core.networking.CommeraApiClient
+import com.commera.mobile.core.networking.CommeraClientConfiguration
+import com.commera.mobile.core.orders.DeliveryCollectionOption
+import com.commera.mobile.core.orders.LiveOrdersRepository
+import com.commera.mobile.core.orders.OrderListQuery
+import com.commera.mobile.core.orders.OrderPackage
+import com.commera.mobile.core.orders.OrderShipmentPick
+import com.commera.mobile.core.orders.OrderTabFilter
+import com.commera.mobile.core.orders.DemoOrdersRepository
+import com.commera.mobile.core.stores.StoreAccount
+import com.commera.mobile.core.support.CommeraJson
+import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RepositoriesTest {
+    @Test
+    fun `demo metrics, orders, and catalog support full merchant mutations`() = runTest {
+        val metricsRepo = DemoMetricsRepository()
+        val payload = metricsRepo.fetchMetrics(StoreAccount.formaHomeDemo, MetricsRange.TODAY)
+        assertEquals(4, payload.metrics.size)
+        assertEquals(MetricKind.TOTAL_SALES, payload.metrics[0].kind)
+        assertEquals(6, payload.attention.ordersToShip)
+
+        val ordersRepo = DemoOrdersRepository()
+        val unpaidPage = ordersRepo.fetchOrders(OrderListQuery(tab = OrderTabFilter.UNPAID))
+        assertEquals(2, unpaidPage.orders.size)
+        val firstUnpaid = unpaidPage.orders.first()
+        val paid = ordersRepo.markPaid(firstUnpaid.name, amount = null, method = "Cash")
+        assertTrue(paid.isPaid)
+        assertEquals(OrderTabFilter.TO_SHIP, paid.tabStatus)
+
+        // Partial multi-package shipment on #1048 (3 units across 2 lines)
+        val detail1048 = ordersRepo.fetchOrder("1048")
+        val firstLine = detail1048.items[0]
+        val partial = ordersRepo.shipOrder(
+            id = "1048",
+            carrier = "UPS",
+            trackingNumber = "1Z999",
+            items = listOf(OrderShipmentPick(firstLine.id, 1)),
+        )
+        assertEquals(1, partial.packages.size)
+        assertTrue(partial.canShip)
+        assertEquals(OrderTabFilter.TO_SHIP, partial.tabStatus)
+
+        val delivered = ordersRepo.markPackageDelivered(
+            orderId = "1048",
+            deliveryNote = partial.packages[0].deliveryNote,
+            collected = DeliveryCollectionOption.NOT_COLLECTED,
+        )
+        assertEquals("delivered", delivered.packages[0].status)
+
+        val catalogRepo = DemoCatalogRepository()
+        assertEquals(16, catalogRepo.fetchListings().size)
+        assertEquals(28, DemoCatalogSeed.makeSkus().size)
+        val sku = catalogRepo.lookupSKU("8901003110")!!
+        assertEquals(12, sku.stock)
+        val updatedSku = catalogRepo.adjustStock(sku, StockAdjustMode.ADD, 5)
+        assertEquals(17, updatedSku.stock)
+
+        val listing = catalogRepo.fetchListings().first()
+        val repriced = catalogRepo.updatePrice(listing, defaultRate = 140.0, saleRate = null)
+        assertEquals(140.0, repriced.price, 0.01)
+        val unpublished = catalogRepo.setPublished(repriced, false)
+        assertFalse(unpublished.isPublished)
+        val received = catalogRepo.receiveStock(unpublished, 3)
+        assertEquals(20, received.sizes[0].stock)
+    }
+
+    @Test
+    fun `live metrics repository falls back cleanly when mobile get_metrics returns 404`() = runTest {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path.contains("mobile.get_metrics") -> MockResponse().setResponseCode(404)
+                    path.contains("home.get_home") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"published":true,"can_publish":true,"store_name":"Forma Live","cod_enabled":true,"preview":{"image":"/files/x.webp"},"tasks":{"products":true}}}""",
+                    )
+                    path.contains("orders.get_overview") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"currency":"INR","window_days":30,"stats":[{"key":"revenue","label":"Revenue","value":107100,"format":"currency","delta":40.5},{"key":"orders","label":"Orders","value":15,"format":"number","delta":66.7},{"key":"to_fulfil","label":"Orders to ship","value":19,"format":"number","delta":null},{"key":"products_live","label":"Products live","value":18,"format":"number","delta":100.0}]}}""",
+                    )
+                    path.contains("catalog.get_top_products") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"products":[{"name":"Dutch Oven","title":"Dutch Oven","image":"/files/oven.jpg","units":13,"revenue":63050,"stock":67}],"currency":"INR"}}""",
+                    )
+                    path.contains("orders.get_orders") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"orders":[],"total":38,"tab_counts":{"to_ship":19,"unpaid":2,"shipped":8,"closed":10}}}""",
+                    )
+                    path.contains("analytics.get_revenue_report") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"currency":"INR","months":[{"month":"2026-11","label":"Nov","revenue":50000,"orders":7},{"month":"2026-12","label":"Dec","revenue":79650,"orders":12}],"stats":{"revenue":{"value":129650,"previous":87601},"orders":{"value":19,"previous":9}}}}""",
+                    )
+                    path.contains("inventory.get_inventory") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":{"rows":[],"total":5,"low_stock_threshold":5}}""",
+                    )
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        server.start()
+        try {
+            val baseUrl = server.url("").toString().trimEnd('/')
+            val store = StoreAccount(
+                siteOrigin = baseUrl,
+                storeName = "Local",
+                hostDisplay = "localhost",
+                clientId = "api_token",
+                currencyCode = "INR",
+            )
+            val repo = LiveMetricsRepository {
+                CommeraApiClient(CommeraClientConfiguration(it.siteOrigin))
+            }
+            val payload = repo.fetchMetrics(store, MetricsRange.TODAY)
+            assertEquals("Forma Live", payload.storeName)
+            assertEquals("INR", payload.currency)
+            assertEquals(19, payload.attention.ordersToShip)
+            assertEquals(2, payload.attention.unpaidOrders)
+            assertEquals(5, payload.attention.lowStock)
+            assertEquals(2, payload.metrics[0].series.size)
+            assertEquals(listOf("Nov", "Nov", "Nov", "Dec"), payload.axisLabels)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `live catalog handles UPC-A 13 digit retry, 403 scan fallback, and stock decrease guard`() = runTest {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path.contains("scan_barcode") && path.contains("0123456789012") ->
+                        MockResponse().setResponseCode(200).setBody("""{"data":{}}""")
+                    path.contains("scan_barcode") && path.contains("123456789012") ->
+                        MockResponse().setResponseCode(200).setBody("""{"data":{"barcode":"123456789012","item_code":"SKU-1"}}""")
+                    path.contains("scan_barcode") && path.contains("FALLBACK-SKU") ->
+                        MockResponse().setResponseCode(403).setBody("""{"errors":[{"type":"PermissionError","message":"Denied"}]}""")
+                    path.contains("inventory.get_inventory") ->
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":{"rows":[{"item_code":"SKU-1","product":"Cup","product_name":"ITEM-CUP","option":"Jade","variant":"SAV-CUP-JADE","size":"One Size","stock":5,"committed":0,"is_published":true,"low_stock_level":5,"availability":"Low"},{"item_code":"FALLBACK-SKU","product":"Mug","product_name":"ITEM-MUG","option":"Standard","variant":"SAV-MUG","size":"One Size","stock":8,"committed":1,"is_published":true,"low_stock_level":5,"availability":"In stock"}],"total":2}}""",
+                        )
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        server.start()
+        try {
+            val baseUrl = server.url("").toString().trimEnd('/')
+            val client = CommeraApiClient(CommeraClientConfiguration(baseUrl))
+            val repo = LiveCatalogRepository(client, "USD")
+
+            val upcFound = repo.lookupSKU("0123456789012")
+            assertNotNull(upcFound)
+            assertEquals("SKU-1", upcFound!!.itemCode)
+
+            val fallbackFound = repo.lookupSKU("FALLBACK-SKU")
+            assertNotNull(fallbackFound)
+            assertEquals("FALLBACK-SKU", fallbackFound!!.itemCode)
+            assertNull(fallbackFound.optionLabel)
+
+            val decErr = runCatching { repo.adjustStock(upcFound, StockAdjustMode.SET_EXACT, 2) }.exceptionOrNull()
+            assertTrue(decErr is CatalogRepositoryException.StockDecreaseNotSupported)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `order package decodes held as either boolean or json object`() {
+        val heldBoolJson = """{"id":"DN-1","no":1,"status":"fulfilled","held":true,"lines":[]}"""
+        val heldObjJson = """{"id":"DN-2","no":2,"status":"fulfilled","held":{"reason":"Manual"},"lines":[]}"""
+        val pkg1 = CommeraJson.codec.decodeFromString<OrderPackage>(heldBoolJson)
+        val pkg2 = CommeraJson.codec.decodeFromString<OrderPackage>(heldObjJson)
+        assertTrue(pkg1.isHeld)
+        assertTrue(pkg2.isHeld)
+        assertEquals("On hold", pkg2.statusLabel)
+    }
+}
