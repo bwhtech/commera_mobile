@@ -130,3 +130,9 @@ adb exec-out screencap -p > screen.png
 # Shut down cleanly when finished
 adb emu kill
 ```
+
+### WebView & Flow on No-KVM Hosts
+
+On x86_64 Linux hosts without `/dev/kvm`, Android Emulator 37.3.10 software emulation (`-accel off` / QEMU TCG) hits an x86 `phaddd %xmm, %xmm` `dst == src` register-aliasing bug that corrupts Chromium's `adler32_simd_` verification of V8's `snapshot_blob_64.bin` (`SIGTRAP` in `CrRendererMain` on both API 34 Chromium 113 and API 35 Chromium 124).
+
+`DashboardWebScreen` catches `onRenderProcessGone` cleanly and shows an inline `"Try Again"` recovery state instead of crashing the app. To test live Flow (`/flow`) and dashboard WebView rendering interactively, connect a physical Android device over USB (`adb reverse tcp:8100 tcp:8100`) or use an emulator host with KVM / Apple Silicon virtualization.

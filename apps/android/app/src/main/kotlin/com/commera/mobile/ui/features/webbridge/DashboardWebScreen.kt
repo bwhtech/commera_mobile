@@ -3,21 +3,25 @@ package com.commera.mobile.ui.features.webbridge
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
-import android.webkit.JavascriptInterface
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,18 +32,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.commera.mobile.core.networking.CommeraApiClient
 import com.commera.mobile.core.stores.StoreAccount
-import com.commera.mobile.core.support.CommeraJson
-import com.commera.mobile.core.support.lossyNonEmptyString
 import com.commera.mobile.core.webbridge.DashboardRequests
 import com.commera.mobile.core.webbridge.WebBridgeMessage
 import com.commera.mobile.core.webbridge.WebBridgeParser
@@ -54,177 +60,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
-import java.io.ByteArrayInputStream
-import java.util.Base64
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
-private class AndroidDashboardBridge(
-    private val requests: DashboardRequests?,
-    private val apiClient: CommeraApiClient?,
-    private val webViewProvider: () -> WebView?,
-    private val currentUrlProvider: () -> String?,
-    private val scope: kotlinx.coroutines.CoroutineScope,
-    private val onBridgeMessage: (WebBridgeMessage) -> Unit,
-    private val onDashboardReady: (Boolean) -> Unit,
-) {
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
-
-    @Volatile
-    private var verifiedFlowHandshake: Pair<String, com.commera.mobile.core.webbridge.FlowHandshakeRequest>? = null
-
-    @JavascriptInterface
-    fun postMessage(rawJson: String) {
-        val obj = CommeraJson.decodeObjectOrNull(rawJson)
-        if (obj != null && obj.containsKey("dashboardReady")) {
-            val ready = obj["dashboardReady"]?.toString()?.toBooleanStrictOrNull() == true
-            scope.launch(Dispatchers.Main) { onDashboardReady(ready) }
-            return
-        }
-        val msg = WebBridgeParser.parseJson(rawJson) ?: return
-        scope.launch(Dispatchers.Main) { onBridgeMessage(msg) }
-    }
-
-    @JavascriptInterface
-    fun callApi(callId: String, payloadJson: String) {
-        val pageUrl = currentUrlProvider() ?: ""
-        val activeRequests = requests
-        val client = apiClient
-        val payload = CommeraJson.decodeObjectOrNull(payloadJson)
-        val proxyReq = if (activeRequests != null && payload != null) {
-            activeRequests.apiRequest(pageUrl, payload)
-        } else {
-            null
-        }
-        if (proxyReq == null || client == null) {
-            resolveJs(callId, null, "Invalid dashboard request.")
-            return
-        }
-
-        scope.launch {
-            val auth = client.authorizationHeaderValue()
-            if (auth == null) {
-                resolveJs(callId, null, "Your store session has expired.")
-                return@launch
-            }
-            try {
-                val reply = withContext(Dispatchers.IO) {
-                    val reqBuilder = Request.Builder()
-                        .url(proxyReq.url)
-                        .header("Authorization", auth)
-                    proxyReq.acceptHeader?.let { reqBuilder.header("Accept", it) }
-                    val bodyBytes = proxyReq.bodyBytes
-                    if (bodyBytes != null) {
-                        val mt = proxyReq.contentTypeHeader?.toMediaTypeOrNull()
-                        reqBuilder.method(proxyReq.method, bodyBytes.toRequestBody(mt))
-                    } else {
-                        reqBuilder.method(proxyReq.method, null)
-                    }
-                    httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                        val bytes = resp.body?.bytes() ?: ByteArray(0)
-                        val contentType = resp.header("Content-Type") ?: "application/json"
-                        JSONObject().apply {
-                            put("status", resp.code)
-                            put("headers", JSONObject().apply { put("Content-Type", contentType) })
-                            put("body", Base64.getEncoder().encodeToString(bytes))
-                        }.toString()
-                    }
-                }
-                resolveJs(callId, reply, null)
-            } catch (e: Exception) {
-                resolveJs(callId, null, e.message ?: "Request failed.")
-            }
-        }
-    }
-
-    @JavascriptInterface
-    fun flowHandshake(callId: String, origin: String) {
-        val pageUrl = currentUrlProvider() ?: ""
-        val activeRequests = requests
-        val client = apiClient
-        if (activeRequests == null || client == null || !activeRequests.isFlowPage(pageUrl)) {
-            resolveJs(callId, null, "Invalid Flow page.")
-            return
-        }
-
-        scope.launch {
-            val auth = client.authorizationHeaderValue()
-            if (auth == null) {
-                resolveJs(callId, null, "Your store session has expired.")
-                return@launch
-            }
-            try {
-                val handshakeReq = activeRequests.flowHandshake(origin) ?: run {
-                    val cached = verifiedFlowHandshake
-                    if (cached != null && cached.first == origin) {
-                        cached.second
-                    } else {
-                        val html = fetchText(activeRequests.flowBootUrl, auth)
-                        val verified = activeRequests.flowHandshake(origin, bootHtml = html)
-                            ?: error("Unverified Flow socket origin")
-                        verifiedFlowHandshake = origin to verified
-                        verified
-                    }
-                }
-                val packet = fetchText(
-                    url = handshakeReq.url,
-                    authorization = auth,
-                    originHeader = handshakeReq.originHeader,
-                    siteNameHeader = handshakeReq.siteNameHeader,
-                )
-                if (!packet.startsWith("0{")) error("Unexpected Socket.IO handshake response")
-                resolveJs(callId, JSONObject.quote(packet), null)
-            } catch (_: Exception) {
-                resolveJs(callId, null, "Flow connection failed.")
-            }
-        }
-    }
-
-    private suspend fun fetchText(
-        url: String,
-        authorization: String,
-        originHeader: String? = null,
-        siteNameHeader: String? = null,
-    ): String = withContext(Dispatchers.IO) {
-        val builder = Request.Builder()
-            .url(url)
-            .get()
-            .header("Authorization", authorization)
-        originHeader?.let { builder.header("Origin", it) }
-        siteNameHeader?.let { builder.header("X-Frappe-Site-Name", it) }
-        httpClient.newCall(builder.build()).execute().use { resp ->
-            if (resp.code != 200) error("HTTP ${resp.code}")
-            resp.body?.string() ?: error("Empty response")
-        }
-    }
-
-    private fun resolveJs(callId: String, jsonResultLiteral: String?, errorMessage: String?) {
-        scope.launch(Dispatchers.Main) {
-            val webView = webViewProvider() ?: return@launch
-            val safeId = JSONObject.quote(callId)
-            val script = if (errorMessage != null) {
-                "window.__commeraResolve && window.__commeraResolve($safeId, null, ${JSONObject.quote(errorMessage)});"
-            } else {
-                "window.__commeraResolve && window.__commeraResolve($safeId, $jsonResultLiteral, null);"
-            }
-            webView.evaluateJavascript(script, null)
-        }
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
+/**
+ * Embedded WebView screen hosting Flow (`/flow`) and long-tail Commera dashboard routes
+ * (`/commera/...`) with document-start JS bridge injection and isolated origin auth.
+ */
 @Composable
 fun DashboardWebScreen(
     destination: DashboardDestination,
@@ -235,14 +80,13 @@ fun DashboardWebScreen(
 ) {
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
-    val scope = rememberCoroutineScope()
     val store = session.activeStore
 
     var navTitle by remember(destination.id) { mutableStateOf(destination.title) }
-    var isLoading by remember(destination.id, session.webSessionVersion) { mutableStateOf(true) }
-    var failure by remember(destination.id, session.webSessionVersion) { mutableStateOf<String?>(null) }
+    var isLoading by remember(destination.id, store?.siteOrigin, session.webSessionVersion) { mutableStateOf(true) }
+    var failure by remember(destination.id, store?.siteOrigin, session.webSessionVersion) { mutableStateOf<String?>(null) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
-    var reloadKey by remember { mutableStateOf(0) }
+    var reloadKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(toastMessage) {
         if (toastMessage != null) {
@@ -254,54 +98,36 @@ fun DashboardWebScreen(
     val content: @Composable (Modifier) -> Unit = { boxModifier ->
         Box(modifier = boxModifier.background(colors.surface)) {
             if (failure != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(CommeraSpacing.xl),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = "Couldn't open ${destination.title}",
-                        color = colors.ink,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = failure.orEmpty(),
-                        color = colors.sub,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                    Button(
-                        onClick = {
-                            failure = null
-                            isLoading = true
-                            reloadKey += 1
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.ink, contentColor = colors.paper),
-                    ) {
-                        Text("Try Again")
-                    }
-                }
-            } else {
-                DashboardWebContainer(
-                    destination = destination,
-                    store = store,
-                    reloadKey = "${session.webSessionVersion}:$reloadKey",
-                    onMessage = { msg ->
-                        when (msg) {
-                            is WebBridgeMessage.SetTitle -> navTitle = msg.text
-                            is WebBridgeMessage.ShowToast -> toastMessage = msg.message
-                            WebBridgeMessage.NavigateBack -> onBack()
-                            is WebBridgeMessage.OpenScanner -> onOpenScanner()
-                        }
-                    },
-                    onLoadingChanged = { isLoading = it },
-                    onFailure = { err ->
-                        failure = err
-                        isLoading = false
+                DashboardWebErrorState(
+                    title = destination.title,
+                    message = failure.orEmpty(),
+                    onRetry = {
+                        failure = null
+                        isLoading = true
+                        reloadKey += 1
                     },
                 )
+            } else {
+                key(destination.id, store?.siteOrigin, session.webSessionVersion, reloadKey) {
+                    DashboardWebContainer(
+                        destination = destination,
+                        store = store,
+                        sessionVersion = session.webSessionVersion,
+                        onMessage = { msg ->
+                            when (msg) {
+                                is WebBridgeMessage.SetTitle -> navTitle = msg.text
+                                is WebBridgeMessage.ShowToast -> toastMessage = msg.message
+                                WebBridgeMessage.NavigateBack -> onBack()
+                                is WebBridgeMessage.OpenScanner -> onOpenScanner()
+                            }
+                        },
+                        onLoadingChanged = { isLoading = it },
+                        onFailure = { err ->
+                            failure = err
+                            isLoading = false
+                        },
+                    )
+                }
 
                 if (isLoading) {
                     Box(
@@ -310,7 +136,11 @@ fun DashboardWebScreen(
                             .background(colors.surface),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val label = if (destination == DashboardDestination.flow) "Loading Flow" else "Loading ${destination.title.lowercase()}"
+                        val label = if (destination == DashboardDestination.flow) {
+                            "Loading Flow"
+                        } else {
+                            "Loading ${destination.title.lowercase()}"
+                        }
                         CommeraLoadingView(title = label)
                     }
                 }
@@ -334,11 +164,72 @@ fun DashboardWebScreen(
             content(
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .imePadding(),
             )
         }
     } else {
         content(modifier.fillMaxSize())
+    }
+}
+
+@Composable
+internal fun DashboardWebErrorState(
+    title: String,
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CommeraThemeTokens.colors
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(CommeraSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "Couldn't open $title",
+            color = colors.ink,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag("webErrorTitle"),
+        )
+        Text(
+            text = message,
+            color = colors.sub,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(vertical = 8.dp)
+                .testTag("webErrorMessage"),
+        )
+        Button(
+            onClick = onRetry,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.ink, contentColor = colors.paper),
+            modifier = Modifier.testTag("webTryAgainButton"),
+        ) {
+            Text("Try Again")
+        }
+    }
+}
+
+private val lastClearedWebSessionVersion = AtomicInteger(-1)
+
+private fun clearWebViewSessionIfNeeded(sessionVersion: Int) {
+    if (lastClearedWebSessionVersion.getAndSet(sessionVersion) != sessionVersion) {
+        runCatching { CookieManager.getInstance().removeAllCookies(null) }
+        runCatching { WebStorage.getInstance().deleteAllData() }
+    }
+}
+
+private fun destroyWebViewSafely(webView: WebView?, isDestroyed: AtomicBoolean) {
+    if (!isDestroyed.compareAndSet(false, true) || webView == null) return
+    runCatching {
+        webView.stopLoading()
+        webView.removeJavascriptInterface(WebBridgeParser.HANDLER_NAME)
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
     }
 }
 
@@ -347,18 +238,24 @@ fun DashboardWebScreen(
 private fun DashboardWebContainer(
     destination: DashboardDestination,
     store: StoreAccount?,
-    reloadKey: String,
+    sessionVersion: Int,
     onMessage: (WebBridgeMessage) -> Unit,
     onLoadingChanged: (Boolean) -> Unit,
     onFailure: (String) -> Unit,
 ) {
     val session = LocalAppSession.current
+    val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var currentUrl by remember { mutableStateOf<String?>(null) }
-    var loadedDemoKey by remember { mutableStateOf<String?>(null) }
+    val surfaceArgb = colors.surface.toArgb()
 
+    val isFlowDestination = destination == DashboardDestination.flow
     val isLiveDashboard = !destination.isBridgeDemo && store != null && !store.isDemo
+
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    val lastKnownUrl = remember { AtomicReference<String?>(null) }
+    val isDestroyed = remember { AtomicBoolean(false) }
+
     val requests = remember(store?.siteOrigin, isLiveDashboard) {
         if (isLiveDashboard) DashboardRequests(store!!.siteOrigin) else null
     }
@@ -373,35 +270,55 @@ private fun DashboardWebContainer(
             .followSslRedirects(false)
             .build()
     }
-
-    val bridge = remember(requests, apiClient, reloadKey) {
+    val bridge = remember(requests, apiClient) {
         AndroidDashboardBridge(
             requests = requests,
             apiClient = apiClient,
-            webViewProvider = { webViewRef },
-            currentUrlProvider = { currentUrl },
+            webViewProvider = { if (isDestroyed.get()) null else webViewRef },
+            fallbackUrlProvider = { lastKnownUrl.get() },
             scope = scope,
             onBridgeMessage = onMessage,
             onDashboardReady = { ready ->
-                if (ready) onLoadingChanged(false) else onFailure("The dashboard didn't finish loading. Please try again.")
+                if (!isDestroyed.get()) {
+                    if (ready) {
+                        onLoadingChanged(false)
+                    } else {
+                        onFailure("The dashboard didn't finish loading. Please try again.")
+                    }
+                }
             },
         )
     }
 
+    BackHandler(enabled = canGoBack) {
+        val current = webViewRef
+        if (current != null && !isDestroyed.get() && current.canGoBack()) {
+            current.goBack()
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose {
-            webViewRef?.stopLoading()
-            webViewRef?.destroy()
+            destroyWebViewSafely(webViewRef, isDestroyed)
             webViewRef = null
+            canGoBack = false
         }
     }
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
+            clearWebViewSessionIfNeeded(sessionVersion)
             WebView(context).apply {
+                setBackgroundColor(surfaceArgb)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 addJavascriptInterface(bridge, WebBridgeParser.HANDLER_NAME)
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
@@ -428,53 +345,24 @@ private fun DashboardWebContainer(
                         val auth = runBlocking { client.authorizationHeaderValue() }
                         if (auth == null) {
                             scope.launch(Dispatchers.Main) {
-                                onFailure("Your store session has expired. Connect your store again to continue.")
-                            }
-                            return null
-                        }
-                        return try {
-                            val req = Request.Builder()
-                                .url(url)
-                                .get()
-                                .header("Authorization", auth)
-                                .header("Accept", "text/html,application/xhtml+xml")
-                                .build()
-                            pageHttpClient.newCall(req).execute().use { resp ->
-                                val location = resp.header("Location")
-                                if (resp.code in 300..399 && location?.contains("/login") == true) {
-                                    scope.launch(Dispatchers.Main) {
-                                        onFailure("Your store session has expired. Connect your store again to continue.")
-                                    }
-                                    return@use null
-                                }
-                                val contentType = resp.header("Content-Type").orEmpty()
-                                if (resp.code in 200..299 && contentType.contains("text/html", ignoreCase = true)) {
-                                    val html = resp.body?.string().orEmpty()
-                                    val patched = injectHeadScript(html, buildPreInjectScript(destination, isLive = true))
-                                    val filteredHeaders = resp.headers.toMultimap()
-                                        .filterKeys { key ->
-                                            !key.equals("Set-Cookie", ignoreCase = true) &&
-                                                !key.equals("Content-Length", ignoreCase = true) &&
-                                                !key.equals("Content-Encoding", ignoreCase = true) &&
-                                                !key.equals("Transfer-Encoding", ignoreCase = true)
-                                        }
-                                        .mapValues { (_, values) -> values.joinToString(", ") }
-                                    WebResourceResponse(
-                                        "text/html",
-                                        "utf-8",
-                                        resp.code,
-                                        resp.message.ifEmpty { "OK" },
-                                        filteredHeaders,
-                                        ByteArrayInputStream(patched.toByteArray(Charsets.UTF_8)),
-                                    )
-                                } else {
-                                    null
+                                if (!isDestroyed.get()) {
+                                    onFailure("Your store session has expired. Connect your store again to continue.")
                                 }
                             }
-                        } catch (e: Exception) {
-                            Log.w("CommeraWebView", "Document intercept fallback for $url: ${e.message}")
-                            null
+                            return AndroidDashboardBridge.emptyHtmlResponse(401, "Unauthorized")
                         }
+                        return AndroidDashboardBridge.interceptMainFrameDocument(
+                            url = url,
+                            requests = reqChecker,
+                            authorization = auth,
+                            isFlowDestination = isFlowDestination,
+                            httpClient = pageHttpClient,
+                            onFailure = { err ->
+                                scope.launch(Dispatchers.Main) {
+                                    if (!isDestroyed.get()) onFailure(err)
+                                }
+                            },
+                        )
                     }
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -482,7 +370,8 @@ private fun DashboardWebContainer(
                         val url = request.url.toString()
                         val reqChecker = requests ?: return true
                         if (!reqChecker.isDashboard(url)) {
-                            if (request.url.path == "/login") {
+                            val path = request.url.path.orEmpty()
+                            if (path == "/login" || path.startsWith("/login/")) {
                                 onFailure("Your session has expired. Connect your store again to continue.")
                             }
                             return true
@@ -490,8 +379,9 @@ private fun DashboardWebContainer(
                         if (request.method == "GET" && !request.requestHeaders.containsKey("Authorization")) {
                             scope.launch {
                                 val auth = apiClient?.authorizationHeaderValue()
+                                if (isDestroyed.get()) return@launch
                                 if (auth != null) {
-                                    currentUrl = url
+                                    lastKnownUrl.set(url)
                                     view.loadUrl(url, mapOf("Authorization" to auth))
                                 } else {
                                     onFailure("Connect your store again to continue.")
@@ -502,19 +392,33 @@ private fun DashboardWebContainer(
                         return false
                     }
 
+                    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                        if (!isDestroyed.get()) canGoBack = view.canGoBack()
+                    }
+
                     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                        currentUrl = url
+                        if (isDestroyed.get()) return
+                        lastKnownUrl.set(url)
+                        canGoBack = view.canGoBack()
                         onLoadingChanged(true)
-                        view.evaluateJavascript(buildPreInjectScript(destination, isLiveDashboard), null)
+                        view.evaluateJavascript(
+                            DashboardWebScripts.buildPreInjectScript(isFlowDestination, isLiveDashboard),
+                            null,
+                        )
                     }
 
                     override fun onPageFinished(view: WebView, url: String?) {
-                        currentUrl = url
-                        view.evaluateJavascript(buildPreInjectScript(destination, isLiveDashboard), null)
+                        if (isDestroyed.get()) return
+                        lastKnownUrl.set(url)
+                        canGoBack = view.canGoBack()
+                        view.evaluateJavascript(
+                            DashboardWebScripts.buildPreInjectScript(isFlowDestination, isLiveDashboard),
+                            null,
+                        )
                         if (!isLiveDashboard) {
                             onLoadingChanged(false)
                         } else {
-                            view.evaluateJavascript(READINESS_SCRIPT, null)
+                            view.evaluateJavascript(DashboardWebScripts.readinessScript, null)
                         }
                     }
 
@@ -523,7 +427,7 @@ private fun DashboardWebContainer(
                         request: WebResourceRequest,
                         errorResponse: WebResourceResponse,
                     ) {
-                        if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                        if (request.isForMainFrame && errorResponse.statusCode >= 400 && !isDestroyed.get()) {
                             onFailure("The store returned an error (HTTP ${errorResponse.statusCode}).")
                         }
                     }
@@ -533,8 +437,8 @@ private fun DashboardWebContainer(
                         request: WebResourceRequest,
                         error: WebResourceError,
                     ) {
-                        if (request.isForMainFrame) {
-                            onFailure(error.description?.toString() ?: "Failed to load dashboard.")
+                        if (request.isForMainFrame && !isDestroyed.get()) {
+                            onFailure(error.description?.toString()?.ifBlank { null } ?: "Failed to load dashboard.")
                         }
                     }
 
@@ -543,34 +447,33 @@ private fun DashboardWebContainer(
                         detail: RenderProcessGoneDetail,
                     ): Boolean {
                         Log.e("CommeraWebView", "WebView render process gone (didCrash=${detail.didCrash()})")
+                        destroyWebViewSafely(view, isDestroyed)
                         webViewRef = null
+                        canGoBack = false
                         scope.launch(Dispatchers.Main) {
                             onFailure("The web view renderer stopped unexpectedly. Tap Try Again.")
                         }
                         return true
                     }
                 }
+
                 webViewRef = this
-            }
-        },
-        update = { webView ->
-            webViewRef = webView
-            if (destination.isBridgeDemo || store?.isDemo == true) {
-                val demoKey = "${destination.id}:${store?.siteOrigin}:$reloadKey"
-                if (loadedDemoKey != demoKey) {
-                    loadedDemoKey = demoKey
-                    webView.loadDataWithBaseURL(null, bridgeDemoHtml(destination, store), "text/html", "utf-8", null)
-                }
-            } else if (store != null && requests != null && apiClient != null) {
-                val targetUrl = "${store.siteOrigin}${destination.path}"
-                val liveKey = "$targetUrl:$reloadKey"
-                if (currentUrl != targetUrl || loadedDemoKey != liveKey) {
-                    loadedDemoKey = liveKey
-                    currentUrl = targetUrl
+                if (destination.isBridgeDemo || store?.isDemo == true) {
+                    loadDataWithBaseURL(
+                        null,
+                        DashboardWebScripts.bridgeDemoHtml(destination, store, isDark = colors.isDark),
+                        "text/html",
+                        "utf-8",
+                        null,
+                    )
+                } else if (store != null && requests != null && apiClient != null) {
+                    val targetUrl = "${store.siteOrigin}${destination.path}"
+                    lastKnownUrl.set(targetUrl)
                     scope.launch {
                         val auth = apiClient.authorizationHeaderValue()
+                        if (isDestroyed.get()) return@launch
                         if (auth != null) {
-                            webView.loadUrl(targetUrl, mapOf("Authorization" to auth))
+                            loadUrl(targetUrl, mapOf("Authorization" to auth))
                         } else {
                             onFailure("Connect your store again to continue.")
                         }
@@ -578,180 +481,8 @@ private fun DashboardWebContainer(
                 }
             }
         },
+        update = { webView ->
+            webView.setBackgroundColor(surfaceArgb)
+        },
     )
-}
-
-private fun buildPreInjectScript(destination: DashboardDestination, isLive: Boolean): String {
-    val promiseShim = """
-        (() => {
-          if (!window.__commeraCallbacks) {
-            window.__commeraSeq = 0;
-            window.__commeraCallbacks = {};
-            window.__commeraResolve = (id, res, err) => {
-              const entry = window.__commeraCallbacks[id];
-              if (!entry) return;
-              delete window.__commeraCallbacks[id];
-              if (err) entry.reject(new Error(err)); else entry.resolve(res);
-            };
-          }
-          const callNative = (fn, arg) => new Promise((resolve, reject) => {
-            const id = 'c_' + (++window.__commeraSeq);
-            window.__commeraCallbacks[id] = { resolve, reject };
-            window.commeraBridge[fn](id, arg);
-          });
-          ${WebBridgeParser.injectedShimScript}
-          if (${isLive}) {
-            if (!window.__commeraFetchPatched) {
-              window.__commeraFetchPatched = true;
-              const origFetch = window.fetch.bind(window);
-              window.fetch = async (input, init) => {
-                const url = new URL(input instanceof Request ? input.url : input, document.baseURI);
-                if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) {
-                  return origFetch(input, init);
-                }
-                const request = new Request(input, init);
-                let body = null;
-                if (request.method !== 'GET' && request.method !== 'HEAD') {
-                  const blob = await request.blob();
-                  body = await new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = () => resolve(reader.result.split(',')[1]);
-                    reader.onerror = () => reject(reader.error);
-                    reader.readAsDataURL(blob);
-                  });
-                }
-                const reply = await callNative('callApi', JSON.stringify({
-                  url: request.url,
-                  method: request.method,
-                  body,
-                  Accept: request.headers.get('accept'),
-                  'Content-Type': request.headers.get('content-type')
-                }));
-                const bytes = reply.body ? Uint8Array.from(atob(reply.body), c => c.charCodeAt(0)) : null;
-                const noBody = reply.status === 204 || reply.status === 304;
-                return new Response(noBody ? null : bytes, { status: reply.status, headers: reply.headers });
-              };
-            }
-            if (${destination == DashboardDestination.flow} && !window.__commeraFlowPatched) {
-              window.__commeraFlowPatched = true;
-              window.XMLHttpRequest = class extends XMLHttpRequest {
-                #origin;
-                #reply;
-                open(method, target, ...args) {
-                  const url = new URL(target, document.baseURI);
-                  const q = url.searchParams;
-                  const handshake = method === 'GET' && url.pathname === '/socket.io/' &&
-                    url.hostname === location.hostname && url.protocol === location.protocol &&
-                    q.get('EIO') === '4' && q.get('transport') === 'polling' && !q.has('sid');
-                  this.#origin = handshake ? url.origin : null;
-                  this.#reply = null;
-                  super.open(method, target, ...args);
-                }
-                send(body) {
-                  if (!this.#origin) return super.send(body);
-                  const origin = this.#origin;
-                  const finish = (status, text) => {
-                    if (this.#origin !== origin) return;
-                    this.#reply = { status, text };
-                    this.dispatchEvent(new Event('readystatechange'));
-                  };
-                  callNative('flowHandshake', origin)
-                    .then(text => finish(200, text), () => finish(0, ''));
-                }
-                abort() { this.#origin = null; super.abort(); }
-                get readyState() { return this.#reply ? 4 : super.readyState; }
-                get status() { return this.#reply?.status ?? super.status; }
-                get responseText() { return this.#reply?.text ?? super.responseText; }
-              };
-            }
-          }
-        })();
-    """.trimIndent()
-    return promiseShim
-}
-
-private fun injectHeadScript(html: String, script: String): String {
-    val scriptTag = "<script>$script</script>"
-    val headMatch = Regex("<head(\\s[^>]*)?>", RegexOption.IGNORE_CASE).find(html)
-    return if (headMatch != null) {
-        val insertAt = headMatch.range.last + 1
-        buildString(html.length + scriptTag.length + 2) {
-            append(html, 0, insertAt)
-            append('\n')
-            append(scriptTag)
-            append('\n')
-            append(html, insertAt, html.length)
-        }
-    } else {
-        "$scriptTag\n$html"
-    }
-}
-
-private val READINESS_SCRIPT = """
-    (() => {
-      const app = document.getElementById('app');
-      const report = ready => window.commeraBridge && window.commeraBridge.postMessage(JSON.stringify({ dashboardReady: ready }));
-      const ready = () => !app || Boolean(app.innerText.trim()) || Boolean(app.querySelector('[data-flow]')) || Boolean(app.shadowRoot && app.shadowRoot.childElementCount > 0);
-      if (ready()) return report(true);
-      let done = false;
-      const finish = ok => {
-        if (done) return;
-        done = true;
-        observer.disconnect();
-        clearInterval(poller);
-        clearTimeout(timer);
-        report(ok);
-      };
-      const observer = new MutationObserver(() => { if (ready()) finish(true); });
-      observer.observe(app, { childList: true, subtree: true, characterData: true, attributes: true });
-      const poller = setInterval(() => { if (ready()) finish(true); }, 150);
-      const timer = setTimeout(() => finish(false), 30000);
-    })();
-""".trimIndent()
-
-private fun bridgeDemoHtml(destination: DashboardDestination, store: StoreAccount?): String {
-    val storeName = store?.storeName ?: "Commera"
-    val host = store?.hostDisplay ?: ""
-    return """
-        <!doctype html>
-        <html lang="en">
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <style>
-            :root { color-scheme: light dark; }
-            body { margin: 0; padding: 20px; font-family: sans-serif; background: #f4f4f6; color: #191a1c; }
-            @media (prefers-color-scheme: dark) {
-              body { background: #101012; color: #fafafa; }
-              .card { background: #1d1d1f !important; border-color: #343437 !important; }
-              .sub { color: #b1b1b8 !important; }
-            }
-            .card { background: #ffffff; border: 1px solid #e9e9eb; border-radius: 18px; padding: 18px; margin-bottom: 14px; }
-            h2 { margin: 0 0 6px; font-size: 20px; }
-            .sub { margin: 0 0 14px; color: #696a70; font-size: 14px; }
-            button {
-              display: block; width: 100%; min-height: 46px; margin: 8px 0; padding: 12px 14px;
-              border: 0; border-radius: 12px; font-size: 16px; font-weight: 600;
-              background: #ef6c13; color: #ffffff;
-            }
-            button.secondary { background: #fff0e4; color: #c45108; }
-          </style>
-        </head>
-        <body>
-          <div class="card">
-            <h2>${destination.title}</h2>
-            <p class="sub">$storeName · $host${destination.path}</p>
-            <p class="sub">Embedded dashboard &amp; plugin WebView with <code>window.commeraMobile</code> bridge active.</p>
-          </div>
-          <div class="card">
-            <h2>Test native JS bridge</h2>
-            <p class="sub">Each button sends a message to Jetpack Compose through <code>commeraBridge</code>.</p>
-            <button onclick="window.commeraMobile.setTitle('Summer Sale · Live')">Update native title</button>
-            <button class="secondary" onclick="window.commeraMobile.toast('Saved from embedded dashboard')">Show native toast</button>
-            <button class="secondary" onclick="window.commeraMobile.openScanner('scan_demo_1')">Request barcode scanner</button>
-            <button class="secondary" onclick="window.commeraMobile.back()">Navigate back</button>
-          </div>
-        </body>
-        </html>
-    """.trimIndent()
 }

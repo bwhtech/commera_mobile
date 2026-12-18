@@ -5,7 +5,9 @@ import com.commera.mobile.core.support.CommeraJson
 import com.commera.mobile.core.support.lossyInt
 import com.commera.mobile.core.support.lossyNonEmptyString
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Base64
 
@@ -54,12 +56,14 @@ class DashboardRequests(siteUrl: String) {
         val method = message.lossyNonEmptyString("method") ?: return null
         if (method !in ALLOWED_METHODS) return null
 
-        val encodedBody = message.lossyNonEmptyString("body")
-        val bodyBytes = if (encodedBody != null) {
-            if (method == "GET" || method == "HEAD") return null
-            runCatching { Base64.getDecoder().decode(encodedBody) }.getOrNull() ?: return null
-        } else {
-            null
+        val bodyElement = message["body"]
+        val bodyBytes = when {
+            bodyElement == null || bodyElement is JsonNull -> null
+            bodyElement is JsonPrimitive && bodyElement.isString -> {
+                if (method == "GET" || method == "HEAD") return null
+                runCatching { Base64.getDecoder().decode(bodyElement.content) }.getOrNull() ?: return null
+            }
+            else -> return null
         }
 
         return DashboardApiProxyRequest(
@@ -74,15 +78,18 @@ class DashboardRequests(siteUrl: String) {
     fun flowHandshake(origin: String, bootHtml: String? = null): FlowHandshakeRequest? {
         val baseParsed = configuration.baseHttpUrl ?: return null
         val originParsed = origin.toHttpUrlOrNull() ?: return null
+        if (originParsed.username.isNotEmpty() || originParsed.password.isNotEmpty()) return null
         val expectedCanonical = configuration.siteOrigin
 
         var siteName: String? = null
         val originCanonical = CommeraClientConfiguration.canonicalOrigin(originParsed) ?: return null
+        if (!origin.equals(originCanonical, ignoreCase = true)) return null
 
         if (originCanonical != expectedCanonical) {
             // Separate socket port must match `const boot = {...};` from authenticated /flow HTML.
-            val hasExplicitBasePort = baseParsed.port != 80 && baseParsed.port != 443 ||
-                configuration.baseUrl.contains(":${baseParsed.port}")
+            val baseAuthority = configuration.baseUrl.trim().substringAfter("://", "").substringBefore("/")
+            val hasExplicitBasePort = (baseParsed.port != 80 && baseParsed.port != 443) ||
+                baseAuthority.contains(":${baseParsed.port}")
             if (!hasExplicitBasePort || bootHtml == null) return null
             val boot = parseBoot(bootHtml) ?: return null
             if (boot.port !in 1..65535) return null
@@ -106,6 +113,11 @@ class DashboardRequests(siteUrl: String) {
         path == "/flow" || path.startsWith("/flow/")
 
     private fun isStoreUrl(rawUrl: String): Boolean {
+        val afterScheme = rawUrl.trim().substringAfter("://", "")
+        if (afterScheme.contains('/')) {
+            val rawPath = afterScheme.substringAfter('/').substringBefore('?').substringBefore('#')
+            if (rawPath.contains('\\') || rawPath.split('/').any { it == ".." }) return false
+        }
         val parsed = rawUrl.toHttpUrlOrNull() ?: return false
         val scheme = parsed.scheme.lowercase()
         if (scheme != "https" && scheme != "http") return false
@@ -113,6 +125,7 @@ class DashboardRequests(siteUrl: String) {
         if (!configuration.matchesOrigin(parsed)) return false
         val path = parsed.encodedPath
         if (path.contains('\\') || path.split('/').any { it == ".." }) return false
+        if (parsed.pathSegments.any { it == ".." || it.contains('/') || it.contains('\\') }) return false
         return true
     }
 

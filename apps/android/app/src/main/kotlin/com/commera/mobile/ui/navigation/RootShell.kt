@@ -3,8 +3,11 @@ package com.commera.mobile.ui.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.ui.features.auth.StoreSignInScreen
@@ -213,12 +217,14 @@ fun CommeraRootShell(
                     }
                 }
                 AppTab.FLOW -> {
-                    // Keep Flow below status bar and above the floating tab bar.
+                    // Keep Flow below status bar and above the floating tab bar; hide tab bar while IME is open.
+                    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(CommeraThemeTokens.colors.surface)
-                            .statusBarsPadding(),
+                            .statusBarsPadding()
+                            .imePadding(),
                     ) {
                         DashboardWebScreen(
                             destination = DashboardDestination.flow,
@@ -228,12 +234,14 @@ fun CommeraRootShell(
                                 .fillMaxWidth()
                                 .weight(1f),
                         )
-                        FloatingBottomBar(
-                            selectedTab = selectedTab,
-                            onSelectTab = { selectedTab = it },
-                            onOpenSearch = { isShowingSearchSheet = true },
-                            withGradientBackdrop = false,
-                        )
+                        if (!isImeVisible) {
+                            FloatingBottomBar(
+                                selectedTab = selectedTab,
+                                onSelectTab = { selectedTab = it },
+                                onOpenSearch = { isShowingSearchSheet = true },
+                                withGradientBackdrop = false,
+                            )
+                        }
                     }
                 }
                 AppTab.MENU -> {
