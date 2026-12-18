@@ -2,7 +2,10 @@ package com.commera.mobile.ui.features.webbridge
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.util.Log
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -50,6 +53,7 @@ import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -58,6 +62,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 
@@ -351,6 +356,7 @@ private fun DashboardWebContainer(
     val scope = rememberCoroutineScope()
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var currentUrl by remember { mutableStateOf<String?>(null) }
+    var loadedDemoKey by remember { mutableStateOf<String?>(null) }
 
     val isLiveDashboard = !destination.isBridgeDemo && store != null && !store.isDemo
     val requests = remember(store?.siteOrigin, isLiveDashboard) {
@@ -358,6 +364,14 @@ private fun DashboardWebContainer(
     }
     val apiClient = remember(store?.siteOrigin, isLiveDashboard) {
         if (isLiveDashboard) session.makeApiClient(store!!) else null
+    }
+    val pageHttpClient = remember {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
     }
 
     val bridge = remember(requests, apiClient, reloadKey) {
@@ -389,8 +403,80 @@ private fun DashboardWebContainer(
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 addJavascriptInterface(bridge, WebBridgeParser.HANDLER_NAME)
-                webChromeClient = WebChromeClient()
+                webChromeClient = object : WebChromeClient() {
+                    override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                        Log.d(
+                            "CommeraWebView",
+                            "${consoleMessage.messageLevel()}: ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
+                        )
+                        return super.onConsoleMessage(consoleMessage)
+                    }
+                }
                 webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): WebResourceResponse? {
+                        val url = request.url.toString()
+                        val reqChecker = requests
+                        val client = apiClient
+                        if (!isLiveDashboard || !request.isForMainFrame || request.method != "GET" ||
+                            reqChecker == null || client == null || !reqChecker.isDashboard(url)
+                        ) {
+                            return null
+                        }
+                        val auth = runBlocking { client.authorizationHeaderValue() }
+                        if (auth == null) {
+                            scope.launch(Dispatchers.Main) {
+                                onFailure("Your store session has expired. Connect your store again to continue.")
+                            }
+                            return null
+                        }
+                        return try {
+                            val req = Request.Builder()
+                                .url(url)
+                                .get()
+                                .header("Authorization", auth)
+                                .header("Accept", "text/html,application/xhtml+xml")
+                                .build()
+                            pageHttpClient.newCall(req).execute().use { resp ->
+                                val location = resp.header("Location")
+                                if (resp.code in 300..399 && location?.contains("/login") == true) {
+                                    scope.launch(Dispatchers.Main) {
+                                        onFailure("Your store session has expired. Connect your store again to continue.")
+                                    }
+                                    return@use null
+                                }
+                                val contentType = resp.header("Content-Type").orEmpty()
+                                if (resp.code in 200..299 && contentType.contains("text/html", ignoreCase = true)) {
+                                    val html = resp.body?.string().orEmpty()
+                                    val patched = injectHeadScript(html, buildPreInjectScript(destination, isLive = true))
+                                    val filteredHeaders = resp.headers.toMultimap()
+                                        .filterKeys { key ->
+                                            !key.equals("Set-Cookie", ignoreCase = true) &&
+                                                !key.equals("Content-Length", ignoreCase = true) &&
+                                                !key.equals("Content-Encoding", ignoreCase = true) &&
+                                                !key.equals("Transfer-Encoding", ignoreCase = true)
+                                        }
+                                        .mapValues { (_, values) -> values.joinToString(", ") }
+                                    WebResourceResponse(
+                                        "text/html",
+                                        "utf-8",
+                                        resp.code,
+                                        resp.message.ifEmpty { "OK" },
+                                        filteredHeaders,
+                                        ByteArrayInputStream(patched.toByteArray(Charsets.UTF_8)),
+                                    )
+                                } else {
+                                    null
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Log.w("CommeraWebView", "Document intercept fallback for $url: ${e.message}")
+                            null
+                        }
+                    }
+
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         if (!request.isForMainFrame) return false
                         val url = request.url.toString()
@@ -451,6 +537,18 @@ private fun DashboardWebContainer(
                             onFailure(error.description?.toString() ?: "Failed to load dashboard.")
                         }
                     }
+
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        Log.e("CommeraWebView", "WebView render process gone (didCrash=${detail.didCrash()})")
+                        webViewRef = null
+                        scope.launch(Dispatchers.Main) {
+                            onFailure("The web view renderer stopped unexpectedly. Tap Try Again.")
+                        }
+                        return true
+                    }
                 }
                 webViewRef = this
             }
@@ -458,10 +556,16 @@ private fun DashboardWebContainer(
         update = { webView ->
             webViewRef = webView
             if (destination.isBridgeDemo || store?.isDemo == true) {
-                webView.loadDataWithBaseURL(null, bridgeDemoHtml(destination, store), "text/html", "utf-8", null)
+                val demoKey = "${destination.id}:${store?.siteOrigin}:$reloadKey"
+                if (loadedDemoKey != demoKey) {
+                    loadedDemoKey = demoKey
+                    webView.loadDataWithBaseURL(null, bridgeDemoHtml(destination, store), "text/html", "utf-8", null)
+                }
             } else if (store != null && requests != null && apiClient != null) {
                 val targetUrl = "${store.siteOrigin}${destination.path}"
-                if (currentUrl != targetUrl) {
+                val liveKey = "$targetUrl:$reloadKey"
+                if (currentUrl != targetUrl || loadedDemoKey != liveKey) {
+                    loadedDemoKey = liveKey
                     currentUrl = targetUrl
                     scope.launch {
                         val auth = apiClient.authorizationHeaderValue()
@@ -524,7 +628,8 @@ private fun buildPreInjectScript(destination: DashboardDestination, isLive: Bool
                   'Content-Type': request.headers.get('content-type')
                 }));
                 const bytes = reply.body ? Uint8Array.from(atob(reply.body), c => c.charCodeAt(0)) : null;
-                return new Response(bytes, { status: reply.status, headers: reply.headers });
+                const noBody = reply.status === 204 || reply.status === 304;
+                return new Response(noBody ? null : bytes, { status: reply.status, headers: reply.headers });
               };
             }
             if (${destination == DashboardDestination.flow} && !window.__commeraFlowPatched) {
@@ -565,15 +670,41 @@ private fun buildPreInjectScript(destination: DashboardDestination, isLive: Bool
     return promiseShim
 }
 
+private fun injectHeadScript(html: String, script: String): String {
+    val scriptTag = "<script>$script</script>"
+    val headMatch = Regex("<head(\\s[^>]*)?>", RegexOption.IGNORE_CASE).find(html)
+    return if (headMatch != null) {
+        val insertAt = headMatch.range.last + 1
+        buildString(html.length + scriptTag.length + 2) {
+            append(html, 0, insertAt)
+            append('\n')
+            append(scriptTag)
+            append('\n')
+            append(html, insertAt, html.length)
+        }
+    } else {
+        "$scriptTag\n$html"
+    }
+}
+
 private val READINESS_SCRIPT = """
     (() => {
       const app = document.getElementById('app');
       const report = ready => window.commeraBridge && window.commeraBridge.postMessage(JSON.stringify({ dashboardReady: ready }));
-      const ready = () => !app || app.innerText.trim() || app.querySelector('[data-flow]');
+      const ready = () => !app || Boolean(app.innerText.trim()) || Boolean(app.querySelector('[data-flow]')) || Boolean(app.shadowRoot && app.shadowRoot.childElementCount > 0);
       if (ready()) return report(true);
-      const finish = ok => { observer.disconnect(); clearTimeout(timer); report(ok); };
+      let done = false;
+      const finish = ok => {
+        if (done) return;
+        done = true;
+        observer.disconnect();
+        clearInterval(poller);
+        clearTimeout(timer);
+        report(ok);
+      };
       const observer = new MutationObserver(() => { if (ready()) finish(true); });
-      observer.observe(app, { childList: true, subtree: true, characterData: true, attributeFilter: ['data-flow'] });
+      observer.observe(app, { childList: true, subtree: true, characterData: true, attributes: true });
+      const poller = setInterval(() => { if (ready()) finish(true); }, 150);
       const timer = setTimeout(() => finish(false), 30000);
     })();
 """.trimIndent()

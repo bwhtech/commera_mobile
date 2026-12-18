@@ -1,9 +1,11 @@
 package com.commera.mobile.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +36,7 @@ import com.commera.mobile.ui.features.search.SearchStoreSheet
 import com.commera.mobile.ui.features.stores.StoreSwitcherSheet
 import com.commera.mobile.ui.features.webbridge.DashboardWebScreen
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
 
 @Composable
@@ -210,8 +213,13 @@ fun CommeraRootShell(
                     }
                 }
                 AppTab.FLOW -> {
-                    // Keep Flow's fixed message composer above the floating tab bar.
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    // Keep Flow below status bar and above the floating tab bar.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(CommeraThemeTokens.colors.surface)
+                            .statusBarsPadding(),
+                    ) {
                         DashboardWebScreen(
                             destination = DashboardDestination.flow,
                             showTopBar = false,
