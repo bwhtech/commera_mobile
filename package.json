@@ -12,7 +12,9 @@
     "test": "turbo run test",
     "validate:contracts": "turbo run test --filter=@commera/contracts",
     "test:ios": "turbo run test --filter=@commera/ios",
-    "build:ios": "turbo run build --filter=@commera/ios"
+    "build:ios": "turbo run build --filter=@commera/ios",
+    "test:android": "turbo run test --filter=@commera/android",
+    "build:android": "turbo run build --filter=@commera/android"
   },
   "devDependencies": {
     "turbo": "^2.5.0"

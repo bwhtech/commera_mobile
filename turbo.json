@@ -7,6 +7,17 @@
     "ANDROID_HOME",
     "ANDROID_SDK_ROOT"
   ],
+  "globalPassThroughEnv": [
+    "TMPDIR",
+    "GRADLE_USER_HOME",
+    "GRADLE_OPTS",
+    "ANDROID_USER_HOME",
+    "ANDROID_AVD_HOME",
+    "MAVEN_REPO_LOCAL",
+    "COMMERA_LIVE_BASE_URL",
+    "COMMERA_LIVE_API_KEY",
+    "COMMERA_LIVE_API_SECRET"
+  ],
   "tasks": {
     "validate": {
       "inputs": [
@@ -26,6 +37,14 @@
         "Packages/CommeraCore/Package.swift",
         "Packages/CommeraCore/Sources/**/*.swift",
         "Packages/CommeraCore/Tests/**/*.swift",
+        "settings.gradle.kts",
+        "build.gradle.kts",
+        "gradle.properties",
+        "gradle/**/*",
+        "core/build.gradle.kts",
+        "core/src/**/*",
+        "app/build.gradle.kts",
+        "app/src/**/*",
         "schemas/**/*.json",
         "fixtures/**/*.json",
         "tokens/**/*.json",
@@ -34,7 +53,10 @@
       "env": [
         "XCODE_VERSION",
         "DEVELOPER_DIR",
-        "JAVA_HOME"
+        "JAVA_HOME",
+        "ANDROID_HOME",
+        "ANDROID_SDK_ROOT",
+        "GRADLE_USER_HOME"
       ],
       "outputs": []
     },
@@ -47,6 +69,14 @@
         "CommeraMobile.xcodeproj/xcshareddata/**/*",
         "Packages/CommeraCore/Package.swift",
         "Packages/CommeraCore/Sources/**/*.swift",
+        "settings.gradle.kts",
+        "build.gradle.kts",
+        "gradle.properties",
+        "gradle/**/*",
+        "core/build.gradle.kts",
+        "core/src/**/*",
+        "app/build.gradle.kts",
+        "app/src/**/*",
         "../../packages/contracts/tokens/**/*.json",
         "../../packages/contracts/fixtures/**/*.json"
       ],
@@ -55,7 +85,9 @@
         "DEVELOPER_DIR",
         "IOS_DESTINATION",
         "JAVA_HOME",
-        "ANDROID_HOME"
+        "ANDROID_HOME",
+        "ANDROID_SDK_ROOT",
+        "GRADLE_USER_HOME"
       ],
       "outputs": [
         ".derivedData/Build/Products/**",
