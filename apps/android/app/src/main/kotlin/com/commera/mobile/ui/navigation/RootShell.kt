@@ -1,5 +1,9 @@
 package com.commera.mobile.ui.navigation
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,7 @@ import kotlinx.coroutines.launch
 fun CommeraRootShell(
     initialTab: AppTab = AppTab.HOME,
     initialOverlay: NavOverlayRoute? = null,
+    initialProductsFilter: ProductTabFilter = ProductTabFilter.ALL,
 ) {
     val session = LocalAppSession.current
     val scope = rememberCoroutineScope()
@@ -58,7 +63,7 @@ fun CommeraRootShell(
         }
     }
     val ordersState = remember { OrdersState() }
-    val productsState = remember { ProductsState() }
+    val productsState = remember { ProductsState(initialProductsFilter) }
 
     var hasUnreadNotifications by remember { mutableStateOf(true) }
     var isShowingStoreSwitcher by remember { mutableStateOf(false) }
@@ -76,6 +81,13 @@ fun CommeraRootShell(
     if (session.activeStore == null) {
         StoreSignInScreen(isModal = false)
         return
+    }
+
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(session.activeStore?.isDemo) {
+        if (Build.VERSION.SDK_INT >= 33 && session.activeStore?.isDemo == false) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     val currentOverlay = overlayStack.lastOrNull()

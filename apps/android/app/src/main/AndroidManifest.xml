@@ -48,7 +48,10 @@
             android:value="@string/orders_channel_id" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_commera_bell" />
+            android:resource="@drawable/ic_commera_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/commera_launcher_bg" />
     </application>
 
 </manifest>

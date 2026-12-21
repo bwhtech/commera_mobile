@@ -13,6 +13,7 @@ import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.core.networking.CommeraClientConfiguration
 import com.commera.mobile.core.networking.CommeraEndpoint
 import com.commera.mobile.core.networking.request
+import com.commera.mobile.core.push.LivePushRepository
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -149,5 +150,18 @@ class CommeraApiClientTest {
         } finally {
             otherServer.shutdown()
         }
+    }
+
+    @Test
+    fun `signing out posts the phone token to the store`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"token":"phone"}}"""))
+        val config = CommeraClientConfiguration(server.url("").toString().trimEnd('/'))
+
+        LivePushRepository(CommeraApiClient(configuration = config)).unregisterDeviceToken("phone")
+
+        val recorded = server.takeRequest()
+        assertEquals("POST", recorded.method)
+        assertEquals("/api/v2/method/commera.api.admin.mobile.unregister_device_token", recorded.path)
+        assertEquals("""{"token":"phone"}""", recorded.body.readUtf8())
     }
 }

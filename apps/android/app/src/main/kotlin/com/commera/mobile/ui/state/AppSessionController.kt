@@ -44,7 +44,10 @@ import com.commera.mobile.core.notifications.NotificationsRepository
 import com.commera.mobile.core.orders.DemoOrdersRepository
 import com.commera.mobile.core.orders.LiveOrdersRepository
 import com.commera.mobile.core.orders.OrdersRepository
+import com.commera.mobile.core.push.DeviceTokenRegistration
+import com.commera.mobile.core.push.LivePushRepository
 import com.commera.mobile.core.push.NotificationPreferences
+import com.commera.mobile.core.push.PushRepository
 import com.commera.mobile.core.settings.DemoSettingsRepository
 import com.commera.mobile.core.settings.LiveSettingsRepository
 import com.commera.mobile.core.settings.SettingsRepository
@@ -58,11 +61,14 @@ import com.commera.mobile.data.PushPreferencesStore
 import com.commera.mobile.data.SharedPreferencesStoreAccountStore
 import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.AppearancePreferences
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.util.UUID
 
@@ -72,6 +78,8 @@ data class PendingOAuthRequest(
     val pkce: PkceChallenge,
     val state: String,
 )
+
+class PushTarget(val orderId: String?)
 
 @Stable
 class AppSessionController(
@@ -92,6 +100,8 @@ class AppSessionController(
     private val ordersRepositoryFactory: ((StoreAccount) -> OrdersRepository)? = null,
     private val catalogRepositoryFactory: ((StoreAccount) -> CatalogRepository)? = null,
     private val settingsRepositoryFactory: ((StoreAccount) -> SettingsRepository)? = null,
+    private val pushRepositoryFactory: ((StoreAccount) -> PushRepository)? = null,
+    private val pushToken: suspend () -> String = { FirebaseMessaging.getInstance().token.await() },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val appearancePrefs = context?.let(::AppearancePreferences)
@@ -132,6 +142,9 @@ class AppSessionController(
     var webSessionVersion by mutableIntStateOf(0)
         private set
 
+    var pushTarget by mutableStateOf<PushTarget?>(null)
+        private set
+
     private var pendingOAuth: PendingOAuthRequest? = null
     private var onOAuthCompletedCallback: (() -> Unit)? = null
 
@@ -157,7 +170,35 @@ class AppSessionController(
     fun updateNotificationPreferences(updated: NotificationPreferences) {
         notificationPreferences = updated
         pushPrefs?.save(updated)
+        registerPhone()
     }
+
+    fun registerPhone() {
+        scope.launch {
+            val token = runCatching { pushToken() }.getOrNull() ?: return@launch
+            val registration = DeviceTokenRegistration(token = token, preferences = notificationPreferences)
+            stores.filterNot { it.isDemo }.forEach { store ->
+                runCatching { makePushRepository(store).registerDeviceToken(registration) }
+                    .onSuccess { reply -> updateStore(store.siteOrigin) { it.copy(siteName = reply.site) } }
+            }
+        }
+    }
+
+    private suspend fun unregisterPhone(store: StoreAccount) {
+        if (store.isDemo) return
+        withTimeoutOrNull(SIGN_OUT_TIMEOUT_MS) {
+            runCatching { makePushRepository(store).unregisterDeviceToken(pushToken()) }
+        }
+    }
+
+    fun openPush(siteName: String, orderId: String?) {
+        val store = stores.firstOrNull { it.siteName == siteName } ?: return
+        if (store.siteOrigin != activeStore?.siteOrigin) scope.launch { selectStore(store) }
+        pushTarget = PushTarget(orderId)
+    }
+
+    private fun makePushRepository(store: StoreAccount): PushRepository =
+        pushRepositoryFactory?.invoke(store) ?: LivePushRepository(makeApiClient(store))
 
     fun makeApiClient(store: StoreAccount): CommeraApiClient {
         val oauthConfig = if (store.authMode == StoreAuthMode.OAUTH_PKCE) {
@@ -443,6 +484,7 @@ class AppSessionController(
             accountStore.saveActiveSiteOrigin(activeStore?.siteOrigin)
         }
 
+        unregisterPhone(store)
         if (store.authMode == StoreAuthMode.OAUTH_PKCE) {
             val config = FrappeOAuthConfiguration(store.siteOrigin, store.clientId)
             oauthClient.signOut(config)
@@ -522,6 +564,7 @@ class AppSessionController(
             webSessionVersion += 1
             accountStore.saveAccounts(stores)
             accountStore.saveActiveSiteOrigin(account.siteOrigin)
+            registerPhone()
             loadMetrics()
             true
         } catch (_: CommeraApiException.Unauthorized) {
@@ -546,17 +589,24 @@ class AppSessionController(
         ) {
             return
         }
-        val updated = store.copy(storeName = payload.storeName, currencyCode = payload.currency)
-        stores = stores.map { if (it.siteOrigin == store.siteOrigin) updated else it }
+        updateStore(store.siteOrigin) { it.copy(storeName = payload.storeName, currencyCode = payload.currency) }
+    }
+
+    private fun updateStore(siteOrigin: String, change: (StoreAccount) -> StoreAccount) {
+        stores = stores.map { if (it.siteOrigin == siteOrigin) change(it) else it }
         accountStore.saveAccounts(stores)
-        if (activeStore?.siteOrigin == store.siteOrigin) {
-            activeStore = updated
+        if (activeStore?.siteOrigin == siteOrigin) {
+            activeStore = stores.firstOrNull { it.siteOrigin == siteOrigin }
         }
     }
 
     /** Test-friendly helper to inject metrics/state synchronously in unit tests. */
     fun setPreviewPayloadForTesting(payload: HomeMetricsPayload) {
         homeMetrics = payload
+    }
+
+    private companion object {
+        const val SIGN_OUT_TIMEOUT_MS = 5_000L
     }
 }
 

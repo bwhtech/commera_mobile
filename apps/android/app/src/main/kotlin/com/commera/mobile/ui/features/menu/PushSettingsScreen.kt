@@ -79,7 +79,7 @@ fun PushSettingsScreen(onBack: () -> Unit) {
             MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
                 Column {
                     PushToggleRow(
-                        title = "New orders",
+                        title = "Orders",
                         checked = prefs.newOrders,
                         onCheckedChange = { session.updateNotificationPreferences(prefs.copy(newOrders = it)) },
                     )
