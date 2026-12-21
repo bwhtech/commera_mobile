@@ -203,7 +203,7 @@ fun StoreSwitcherSheet(
             confirmButton = {
                 TextButton(onClick = {
                     pendingRemoval = null
-                    scope.launch { session.removeStore(target) }
+                    session.removeStore(target)
                 }) {
                     Text("Sign out", color = colors.bad, fontWeight = FontWeight.Bold)
                 }

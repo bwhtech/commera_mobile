@@ -8,8 +8,11 @@ import com.commera.mobile.core.stores.InMemoryStoreAccountStore
 import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.core.stores.StoreAuthMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -33,6 +36,7 @@ class PushRegistrationTest {
         }
 
         override suspend fun unregisterDeviceToken(token: String) {
+            delay(1)
             if (phones[store.siteOrigin]?.token == token) phones.remove(store.siteOrigin)
         }
     }
@@ -88,7 +92,20 @@ class PushRegistrationTest {
     fun `signing out unregisters the phone from that store only`() = runTest {
         val controller = makeController()
         controller.registerPhone()
-        controller.removeStore(controller.stores.first { it.storeName == "one" })
+        controller.removeStore(controller.stores.first { it.storeName == "one" }).join()
+
+        assertEquals(setOf("https://two.example"), phones.keys)
+    }
+
+    @Test
+    fun `signing out finishes after the screen that started it closes`() = runTest {
+        val controller = makeController()
+        controller.registerPhone()
+        val screen = launch(UnconfinedTestDispatcher(testScheduler)) {
+            controller.removeStore(controller.stores.first { it.storeName == "one" })
+        }
+        screen.cancel()
+        advanceUntilIdle()
 
         assertEquals(setOf("https://two.example"), phones.keys)
     }

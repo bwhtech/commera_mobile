@@ -472,7 +472,8 @@ class AppSessionController(
         loadMetrics()
     }
 
-    suspend fun removeStore(store: StoreAccount) {
+    // Removing the last store closes the screen that asks for it, so this cannot run in that screen's scope.
+    fun removeStore(store: StoreAccount) = scope.launch {
         stores = stores.filterNot { it.siteOrigin == store.siteOrigin }
         accountStore.saveAccounts(stores)
 
