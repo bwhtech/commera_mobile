@@ -128,7 +128,7 @@ fun StoreSignInScreen(
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(
-                text = "Works with production stores, Tailscale benches, or local Frappe development servers.",
+                text = "Enter your store's web address to sign in.",
                 color = colors.sub,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -146,7 +146,7 @@ fun StoreSignInScreen(
                     OutlinedTextField(
                         value = siteUrlText,
                         onValueChange = { siteUrlText = it },
-                        placeholder = { Text("https://my-store.tailxxxx.ts.net or http://127.0.0.1:8100") },
+                        placeholder = { Text("https://yourstore.com") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Uri,
@@ -158,11 +158,6 @@ fun StoreSignInScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("storeUrlField"),
-                    )
-                    Text(
-                        text = "Accepts Tailscale HTTPS (*.ts.net), local bench HTTP (http://127.0.0.1:8100 / 10.0.2.2:8100), or any Frappe Commera domain.",
-                        color = colors.sub,
-                        style = MaterialTheme.typography.bodySmall,
                     )
 
                     session.errorMessage?.let { err ->

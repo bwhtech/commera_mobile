@@ -306,11 +306,11 @@ class AppSessionController(
         } catch (e: SiteDiscoveryException) {
             errorMessage = when (e) {
                 is SiteDiscoveryException.InvalidUrl ->
-                    "Enter a valid store URL such as my-store.tailxxxx.ts.net or http://127.0.0.1:8100."
+                    "Enter a valid store address, like https://yourstore.com."
                 is SiteDiscoveryException.Unreachable ->
-                    "Could not reach that site (${e.detail}). Make sure your server or Tailscale tunnel is running."
+                    "Could not reach that store. Check the address and your internet connection."
                 is SiteDiscoveryException.ServerError ->
-                    "Site answered HTTP ${e.statusCode}. Check your Frappe bench logs."
+                    "The store returned an error (${e.statusCode}). Try again in a few minutes."
             }
             null
         } catch (e: Exception) {
