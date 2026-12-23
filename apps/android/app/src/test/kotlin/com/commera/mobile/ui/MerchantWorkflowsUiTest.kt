@@ -50,7 +50,7 @@ class MerchantWorkflowsUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun storeSignIn_switchesOAuthAndApiKeyTabsAndEntersDemoStore() {
+    fun storeSignIn_opensStoreLoginAndEntersDemoStore() {
         val fakeClient = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 Response.Builder()
@@ -78,15 +78,9 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithTag("storeUrlField").performTextInput("https://bench.example.com")
         composeRule.onNodeWithTag("continueStoreUrlButton").performClick()
 
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Commera Bench").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("signInWithOAuthButton").assertIsDisplayed()
-        composeRule.onNodeWithTag("loginMethod_API_TOKEN").assertDoesNotExist()
-        composeRule.onNodeWithTag("oauthClientIdField").assertDoesNotExist()
+        composeRule.waitUntil(5_000) { session.isSigningIn }
+        composeRule.onNodeWithText("Signing in...").assertIsDisplayed()
 
-        // Reset discovery and test Demo Store entry directly from sign-in screen.
-        composeRule.onNodeWithText("Change").performClick()
         composeRule.onNodeWithTag("tryDemoStoreButton").performClick()
 
         composeRule.waitUntil(5_000) {
@@ -94,6 +88,43 @@ class MerchantWorkflowsUiTest {
                 composeRule.onAllNodesWithText("Forma Home").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Needs attention").assertIsDisplayed()
+    }
+
+    @Test
+    fun storeSignIn_storeWithoutAppClientShowsUpdateMessage() {
+        val fakeClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body("""{"message":{"store_name":"Old Store"}}""".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+        val session = AppSessionController(
+            context = null,
+            discoveryClient = FrappeSiteDiscoveryClient(client = fakeClient),
+        )
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    StoreSignInScreen()
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("storeUrlField").performTextInput("https://old.example.com")
+        composeRule.onNodeWithTag("continueStoreUrlButton").performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("ask your store admin", substring = true, ignoreCase = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("storeUrlField").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(false, session.isSigningIn) }
     }
 
     @Test
