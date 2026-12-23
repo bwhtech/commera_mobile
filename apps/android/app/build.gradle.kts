@@ -11,7 +11,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.commera.mobile"
+        applicationId = "app.commera.mobile"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

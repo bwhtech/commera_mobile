@@ -121,7 +121,7 @@ Once `adb shell getprop sys.boot_completed` returns `1`:
 ```bash
 adb reverse tcp:8100 tcp:8100
 adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.commera.mobile/.MainActivity
+adb shell am start -n app.commera.mobile/.MainActivity
 
 # Inspect UI hierarchy or capture real screenshots
 adb shell uiautomator dump /sdcard/ui.xml && adb exec-out cat /sdcard/ui.xml
