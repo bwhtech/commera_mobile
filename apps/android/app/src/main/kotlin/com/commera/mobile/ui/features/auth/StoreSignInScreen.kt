@@ -242,35 +242,32 @@ fun StoreSignInScreen(
                         }
                     }
 
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        LoginMethod.entries.forEachIndexed { index, method ->
-                            SegmentedButton(
-                                selected = loginMethod == method,
-                                onClick = { loginMethod = method },
-                                shape = SegmentedButtonDefaults.itemShape(index, LoginMethod.entries.size),
-                                colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = colors.ink,
-                                    activeContentColor = colors.paper,
-                                    activeBorderColor = colors.line,
-                                    inactiveContainerColor = colors.paper,
-                                    inactiveContentColor = colors.ink,
-                                    inactiveBorderColor = colors.line,
-                                ),
-                                modifier = Modifier.testTag("loginMethod_${method.name}"),
-                            ) {
-                                Text(method.title)
+                    val clientIdFound = currentDiscovery.discoveredClientId != null
+                    if (!clientIdFound) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            LoginMethod.entries.forEachIndexed { index, method ->
+                                SegmentedButton(
+                                    selected = loginMethod == method,
+                                    onClick = { loginMethod = method },
+                                    shape = SegmentedButtonDefaults.itemShape(index, LoginMethod.entries.size),
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = colors.ink,
+                                        activeContentColor = colors.paper,
+                                        activeBorderColor = colors.line,
+                                        inactiveContainerColor = colors.paper,
+                                        inactiveContentColor = colors.ink,
+                                        inactiveBorderColor = colors.line,
+                                    ),
+                                    modifier = Modifier.testTag("loginMethod_${method.name}"),
+                                ) {
+                                    Text(method.title)
+                                }
                             }
                         }
                     }
 
                     if (loginMethod == LoginMethod.OAUTH_PKCE) {
-                        if (currentDiscovery.discoveredClientId != null) {
-                            Text(
-                                text = "OAuth Client ID auto-discovered from site",
-                                color = colors.good,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            )
-                        } else {
+                        if (!clientIdFound) {
                             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
                                 Text(
                                     text = "OAuth Client ID",
@@ -347,7 +344,7 @@ fun StoreSignInScreen(
                                 Spacer(Modifier.size(8.dp))
                             }
                             Text(
-                                text = if (session.isSigningIn) "Signing in..." else "Sign in with Frappe OAuth",
+                                text = if (session.isSigningIn) "Signing in..." else "Sign in",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             )
                         }

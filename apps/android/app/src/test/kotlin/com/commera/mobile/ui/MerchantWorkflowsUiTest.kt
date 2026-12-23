@@ -81,10 +81,9 @@ class MerchantWorkflowsUiTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Commera Bench").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("OAuth Client ID auto-discovered from site").assertIsDisplayed()
-        composeRule.onNodeWithTag("loginMethod_API_TOKEN").performClick()
-        composeRule.onNodeWithTag("apiKeyField").assertIsDisplayed()
-        composeRule.onNodeWithTag("apiSecretField").assertIsDisplayed()
+        composeRule.onNodeWithTag("signInWithOAuthButton").assertIsDisplayed()
+        composeRule.onNodeWithTag("loginMethod_API_TOKEN").assertDoesNotExist()
+        composeRule.onNodeWithTag("oauthClientIdField").assertDoesNotExist()
 
         // Reset discovery and test Demo Store entry directly from sign-in screen.
         composeRule.onNodeWithText("Change").performClick()
