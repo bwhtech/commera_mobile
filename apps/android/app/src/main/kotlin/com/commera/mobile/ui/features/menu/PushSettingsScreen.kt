@@ -89,12 +89,6 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                         checked = prefs.lowStock,
                         onCheckedChange = { session.updateNotificationPreferences(prefs.copy(lowStock = it)) },
                     )
-                    MerchantHairlineDivider()
-                    PushToggleRow(
-                        title = "Payouts",
-                        checked = prefs.payouts,
-                        onCheckedChange = { session.updateNotificationPreferences(prefs.copy(payouts = it)) },
-                    )
                 }
             }
 
