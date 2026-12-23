@@ -26,6 +26,7 @@ data class StoreAccount(
     val isDemo: Boolean = false,
     val authMode: StoreAuthMode = if (isDemo) StoreAuthMode.DEMO else StoreAuthMode.OAUTH_PKCE,
     val lastSignedInAtEpochMs: Long = System.currentTimeMillis(),
+    val siteName: String? = null,
 ) {
     val id: String get() = siteOrigin
 

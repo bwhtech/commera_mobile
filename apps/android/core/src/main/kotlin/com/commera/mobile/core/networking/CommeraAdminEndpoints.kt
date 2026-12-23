@@ -101,4 +101,5 @@ object CommeraAdminEndpoints {
     val getProfile = CommeraEndpoint("settings.get_profile")
     val getLocations = CommeraEndpoint("settings.get_locations")
     val registerDeviceToken = CommeraEndpoint("mobile.register_device_token", httpMethod = "POST")
+    val unregisterDeviceToken = CommeraEndpoint("mobile.unregister_device_token", httpMethod = "POST")
 }

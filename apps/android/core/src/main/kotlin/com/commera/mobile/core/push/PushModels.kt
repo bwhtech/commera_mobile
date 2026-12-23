@@ -6,6 +6,7 @@ import com.commera.mobile.core.networking.post
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 @Serializable
 data class NotificationPreferences(
@@ -20,6 +21,7 @@ data class DeviceTokenRegistration(
     val platform: String = "android",
     val environment: String = "sandbox",
     val preferences: NotificationPreferences = NotificationPreferences(),
+    val site: String? = null,
 )
 
 object PushRegistrationFormatter {
@@ -29,6 +31,7 @@ object PushRegistrationFormatter {
 
 interface PushRepository {
     suspend fun registerDeviceToken(registration: DeviceTokenRegistration): DeviceTokenRegistration
+    suspend fun unregisterDeviceToken(token: String)
 }
 
 class LivePushRepository(
@@ -39,4 +42,11 @@ class LivePushRepository(
             CommeraAdminEndpoints.registerDeviceToken,
             registration,
         )
+
+    override suspend fun unregisterDeviceToken(token: String) {
+        client.post<JsonElement>(
+            CommeraAdminEndpoints.unregisterDeviceToken,
+            mapOf("token" to JsonPrimitive(token)),
+        )
+    }
 }

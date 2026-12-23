@@ -6,7 +6,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import com.commera.mobile.core.catalog.ProductTabFilter
+import com.commera.mobile.push.createOrdersChannel
+import com.commera.mobile.ui.navigation.AppTab
 import com.commera.mobile.ui.navigation.CommeraRootShell
+import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.AppSessionController
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraTheme
@@ -17,13 +22,29 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        createOrdersChannel()
         sessionController = AppSessionController(applicationContext)
         handleOAuthIntent(intent)
+        if (savedInstanceState == null) handlePushIntent(intent)
+        sessionController.registerPhone()
 
         setContent {
             CompositionLocalProvider(LocalAppSession provides sessionController) {
                 CommeraTheme(appearance = sessionController.appearance) {
-                    CommeraRootShell()
+                    val target = sessionController.pushTarget
+                    key(target) {
+                        when {
+                            target == null -> CommeraRootShell()
+                            target.orderId == null -> CommeraRootShell(
+                                initialTab = AppTab.PRODUCTS,
+                                initialProductsFilter = ProductTabFilter.LOW_STOCK,
+                            )
+                            else -> CommeraRootShell(
+                                initialTab = AppTab.ORDERS,
+                                initialOverlay = NavOverlayRoute.OrderDetail(target.orderId),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -33,6 +54,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleOAuthIntent(intent)
+        handlePushIntent(intent)
+    }
+
+    private fun handlePushIntent(intent: Intent?) {
+        val siteName = intent?.getStringExtra("site") ?: return
+        sessionController.openPush(siteName, intent.getStringExtra("sales_order"))
     }
 
     private fun handleOAuthIntent(intent: Intent?) {
