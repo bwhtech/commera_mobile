@@ -18,15 +18,8 @@ data class DashboardDestination(
     val id: String,
     val title: String,
     val path: String,
-    val isBridgeDemo: Boolean = false,
 ) {
     companion object {
-        val bridgePlayground = DashboardDestination(
-            id = "bridge-playground",
-            title = "WebView Bridge",
-            path = "/commera/bridge-demo",
-            isBridgeDemo = true,
-        )
         val flow = DashboardDestination(
             id = "flow",
             title = "Flow",
@@ -53,7 +46,7 @@ data class DashboardDestination(
             path = "/commera/settings",
         )
 
-        val allDestinations = listOf(flow, bridgePlayground, customers, discounts, analytics, storeSettings)
+        val allDestinations = listOf(flow, customers, discounts, analytics, storeSettings)
     }
 }
 

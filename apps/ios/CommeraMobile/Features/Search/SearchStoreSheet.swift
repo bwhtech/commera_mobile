@@ -18,7 +18,6 @@ struct SearchStoreSheet: View {
 
     private let dashboardDestinations: [DashboardDestination] = [
         .flow,
-        .bridgePlayground,
         .customers,
         .discounts,
         .analytics,

@@ -2,6 +2,8 @@ package com.commera.mobile.ui
 
 import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,6 +39,7 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -178,6 +181,77 @@ class MerchantWorkflowsUiTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Connect Frappe store").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun systemBack_returnsFromShipOrderToOrderToHome() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+        lateinit var backDispatcher: OnBackPressedDispatcher
+
+        composeRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell(initialOverlay = NavOverlayRoute.OrderDetail("1048"))
+                }
+            }
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Ship order").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Ship order").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Mark as shipped").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.runOnIdle { backDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Order details").assertIsDisplayed()
+
+        composeRule.runOnIdle { backDispatcher.onBackPressed() }
+        composeRule.onNodeWithText("Needs attention").assertIsDisplayed()
+        composeRule.runOnIdle { assertFalse(backDispatcher.hasEnabledCallbacks()) }
+    }
+
+    @Test
+    fun menuAndNotifications_showNoPayoutOrTestPage() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell(initialTab = AppTab.MENU)
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Privacy policy").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Next payout").assertDoesNotExist()
+        composeRule.onNodeWithText("WebView Bridge Playground").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Notifications").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("New order", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Payout scheduled").assertDoesNotExist()
+    }
+
+    @Test
+    fun demoStore_dashboardPagesAskToConnectAStore() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell(initialTab = AppTab.FLOW)
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Not in the demo store").assertIsDisplayed()
     }
 
     @Test

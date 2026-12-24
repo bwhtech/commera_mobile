@@ -61,15 +61,4 @@ public struct MerchantNotification: Codable, Sendable, Equatable, Hashable, Iden
             isUnread: isUnread
         )
     }
-
-    /// Notification for an upcoming payout.
-    public static func payout(_ summary: PayoutSummary, isUnread: Bool = false) -> MerchantNotification {
-        MerchantNotification(
-            id: "payout-\(summary.scheduledDateLabel)",
-            kind: .payout,
-            title: "Payout scheduled",
-            subtitle: "\(summary.amount.formatted(.currency(code: summary.currency))) · \(summary.scheduledDateLabel)",
-            isUnread: isUnread
-        )
-    }
 }

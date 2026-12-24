@@ -18,7 +18,7 @@ apps/android/
 │       ├── metrics/                  # Store pulse, timeseries, top products, needs attention
 │       ├── models/                   # Contract & Frappe Admin v2 models / serializers
 │       ├── networking/               # OkHttp API client ({ data } / { errors } envelopes)
-│       ├── notifications/            # Merchant notifications & payout summaries
+│       ├── notifications/            # Merchant notifications
 │       ├── orders/                   # Orders, grouped packages, multi-shipment fulfilment
 │       ├── push/                     # Notification preferences & channel metadata
 │       ├── settings/                 # Store settings, profile, and warehouse locations

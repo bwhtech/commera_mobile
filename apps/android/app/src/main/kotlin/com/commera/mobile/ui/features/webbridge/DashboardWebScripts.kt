@@ -1,12 +1,10 @@
 package com.commera.mobile.ui.features.webbridge
 
-import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.core.webbridge.WebBridgeParser
-import com.commera.mobile.ui.navigation.DashboardDestination
 
 /**
  * Generates document-start JS shims (`window.commeraMobile`, authenticated `/api/` fetch proxy,
- * Flow Engine.IO XHR handshake proxy), SPA readiness detector, and offline bridge demo HTML.
+ * Flow Engine.IO XHR handshake proxy) and SPA readiness detector.
  */
 internal object DashboardWebScripts {
 
@@ -159,68 +157,6 @@ internal object DashboardWebScripts {
           const timer = setTimeout(() => finish(false), 30000);
         })();
     """.trimIndent()
-
-    fun bridgeDemoHtml(destination: DashboardDestination, store: StoreAccount?, isDark: Boolean): String {
-        val storeName = escapeHtml(store?.storeName ?: "Commera")
-        val host = escapeHtml(store?.hostDisplay ?: "")
-        val title = escapeHtml(destination.title)
-        val path = escapeHtml(destination.path)
-        val themeClass = if (isDark) "theme-dark" else "theme-light"
-        return """
-            <!doctype html>
-            <html lang="en" class="$themeClass">
-            <head>
-              <meta charset="utf-8" />
-              <meta name="viewport" content="width=device-width, initial-scale=1" />
-              <meta name="color-scheme" content="${if (isDark) "dark" else "light"}" />
-              <style>
-                :root { color-scheme: light dark; }
-                body { margin: 0; padding: 20px; font-family: sans-serif; background: #f4f4f6; color: #191a1c; }
-                .card { background: #ffffff; border: 1px solid #e9e9eb; border-radius: 18px; padding: 18px; margin-bottom: 14px; }
-                h2 { margin: 0 0 6px; font-size: 20px; }
-                .sub { margin: 0 0 14px; color: #696a70; font-size: 14px; }
-                button {
-                  display: block; width: 100%; min-height: 46px; margin: 8px 0; padding: 12px 14px;
-                  border: 0; border-radius: 12px; font-size: 16px; font-weight: 600;
-                  background: #ef6c13; color: #ffffff;
-                }
-                button.secondary { background: #fff0e4; color: #c45108; }
-                html.theme-dark body { background: #101012; color: #fafafa; }
-                html.theme-dark .card { background: #1d1d1f; border-color: #343437; }
-                html.theme-dark .sub { color: #b1b1b8; }
-                html.theme-dark button.secondary { background: #442c21; color: #ff9b52; }
-                @media (prefers-color-scheme: dark) {
-                  html:not(.theme-light) body { background: #101012; color: #fafafa; }
-                  html:not(.theme-light) .card { background: #1d1d1f; border-color: #343437; }
-                  html:not(.theme-light) .sub { color: #b1b1b8; }
-                  html:not(.theme-light) button.secondary { background: #442c21; color: #ff9b52; }
-                }
-              </style>
-            </head>
-            <body>
-              <div class="card">
-                <h2>$title</h2>
-                <p class="sub">$storeName · $host$path</p>
-                <p class="sub">Embedded dashboard &amp; plugin WebView with <code>window.commeraMobile</code> bridge active.</p>
-              </div>
-              <div class="card">
-                <h2>Test native JS bridge</h2>
-                <p class="sub">Each button sends a message to Jetpack Compose through <code>commeraBridge</code>.</p>
-                <button onclick="window.commeraMobile.setTitle('Summer Sale · Live')">Update native title</button>
-                <button class="secondary" onclick="window.commeraMobile.toast('Saved from embedded dashboard')">Show native toast</button>
-                <button class="secondary" onclick="window.commeraMobile.openScanner('scan_demo_1')">Request barcode scanner</button>
-                <button class="secondary" onclick="window.commeraMobile.back()">Navigate back</button>
-              </div>
-            </body>
-            </html>
-        """.trimIndent()
-    }
-
-    private fun escapeHtml(raw: String): String =
-        raw.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
 
     private val HEAD_OPEN_REGEX = Regex("<head(\\s[^>]*)?>", RegexOption.IGNORE_CASE)
 }

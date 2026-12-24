@@ -28,24 +28,19 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.R
-import com.commera.mobile.core.notifications.PayoutSummary
 import com.commera.mobile.ui.components.AttentionRow
 import com.commera.mobile.ui.components.CommeraMark
 import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
-import com.commera.mobile.ui.features.notifications.PayoutSheet
 import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
@@ -65,10 +60,9 @@ fun MenuScreen(
 ) {
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
-    var isShowingPayout by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     val lowStockValue = session.homeMetrics?.attention?.lowStock?.toString() ?: ""
-    val payout = PayoutSummary.storeDemo(session.activeStore)
 
     Column(
         modifier = Modifier
@@ -156,15 +150,6 @@ fun MenuScreen(
                     trailingValue = lowStockValue,
                     onClick = onOpenLowStock,
                 )
-                MerchantHairlineDivider()
-                AttentionRow(
-                    title = "Next payout",
-                    iconRes = R.drawable.ic_commera_wallet,
-                    iconColor = colors.good,
-                    badgeFill = colors.mint,
-                    trailingValue = payout.formattedAmount,
-                    onClick = { isShowingPayout = true },
-                )
             }
         }
 
@@ -197,16 +182,12 @@ fun MenuScreen(
                         onClick = onOpenSignIn,
                     )
                     MerchantHairlineDivider()
-                    DashboardMenuRow("WebView Bridge Playground", R.drawable.ic_commera_layout_grid) {
-                        onOpenDestination(DashboardDestination.bridgePlayground)
+                    DashboardMenuRow("Privacy policy", R.drawable.ic_commera_receipt_text) {
+                        runCatching { uriHandler.openUri("https://commera.app/privacy") }
                     }
                 }
             }
         }
-    }
-
-    if (isShowingPayout) {
-        PayoutSheet(summary = payout, onDismiss = { isShowingPayout = false })
     }
 }
 

@@ -2,12 +2,11 @@ import CommeraCore
 import Foundation
 import Observation
 
-/// Builds the Notifications sheet feed from the active store: the newest order,
-/// the lowest-stock size, and the next payout (prototype demo payout in the store's currency).
+/// Builds the Notifications sheet feed from the active store: the newest order
+/// and the lowest-stock size.
 @Observable
 final class NotificationsViewModel {
     private(set) var notifications: [MerchantNotification] = []
-    private(set) var payout: PayoutSummary = .demo
     private(set) var isLoading = false
     private(set) var hasLoaded = false
 
@@ -25,7 +24,6 @@ final class NotificationsViewModel {
             hasLoaded = true
         }
 
-        let payout = PayoutSummary.storeDemo(for: sessionStore.activeStore)
         let ordersRepository = sessionStore.makeOrdersRepository()
         let catalogRepository = sessionStore.makeCatalogRepository()
 
@@ -40,9 +38,6 @@ final class NotificationsViewModel {
             items.append(.lowStock(lowestSKU))
         }
 
-        items.append(.payout(payout))
-
-        self.payout = payout
         notifications = items.map { item in
             var item = item
             if readIDs.contains(item.id) {

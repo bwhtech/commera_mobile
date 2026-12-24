@@ -97,7 +97,9 @@ fun DashboardWebScreen(
 
     val content: @Composable (Modifier) -> Unit = { boxModifier ->
         Box(modifier = boxModifier.background(colors.surface)) {
-            if (failure != null) {
+            if (store?.isDemo == true) {
+                DemoStoreNotice(title = destination.title)
+            } else if (failure != null) {
                 DashboardWebErrorState(
                     title = destination.title,
                     message = failure.orEmpty(),
@@ -170,6 +172,30 @@ fun DashboardWebScreen(
         }
     } else {
         content(modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun DemoStoreNotice(title: String) {
+    val colors = CommeraThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(CommeraSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm, Alignment.CenterVertically),
+    ) {
+        Text(
+            text = "Not in the demo store",
+            color = colors.ink,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            text = "Connect your own store to open $title.",
+            color = colors.sub,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -249,7 +275,7 @@ private fun DashboardWebContainer(
     val surfaceArgb = colors.surface.toArgb()
 
     val isFlowDestination = destination == DashboardDestination.flow
-    val isLiveDashboard = !destination.isBridgeDemo && store != null && !store.isDemo
+    val isLiveDashboard = store != null && !store.isDemo
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
@@ -458,15 +484,7 @@ private fun DashboardWebContainer(
                 }
 
                 webViewRef = this
-                if (destination.isBridgeDemo || store?.isDemo == true) {
-                    loadDataWithBaseURL(
-                        null,
-                        DashboardWebScripts.bridgeDemoHtml(destination, store, isDark = colors.isDark),
-                        "text/html",
-                        "utf-8",
-                        null,
-                    )
-                } else if (store != null && requests != null && apiClient != null) {
+                if (store != null && requests != null && apiClient != null) {
                     val targetUrl = "${store.siteOrigin}${destination.path}"
                     lastKnownUrl.set(targetUrl)
                     scope.launch {
