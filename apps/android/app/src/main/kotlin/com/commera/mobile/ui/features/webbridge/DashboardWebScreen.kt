@@ -336,6 +336,7 @@ private fun DashboardWebContainer(
         factory = { context ->
             clearWebViewSessionIfNeeded(sessionVersion)
             WebView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(surfaceArgb)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
