@@ -112,9 +112,6 @@ class AppSessionController(
     var activeStore by mutableStateOf<StoreAccount?>(null)
         private set
 
-    var selectedRange by mutableStateOf(MetricsRange.TODAY)
-        private set
-
     var selectedMetricKind by mutableStateOf(MetricKind.TOTAL_SALES)
 
     var homeMetrics by mutableStateOf<HomeMetricsPayload?>(null)
@@ -442,11 +439,6 @@ class AppSessionController(
         loadMetrics()
     }
 
-    suspend fun selectRange(range: MetricsRange) {
-        selectedRange = range
-        loadMetrics()
-    }
-
     // Removing the last store closes the screen that asks for it, so this cannot run in that screen's scope.
     fun removeStore(store: StoreAccount) = scope.launch {
         stores = stores.filterNot { it.siteOrigin == store.siteOrigin }
@@ -482,7 +474,7 @@ class AppSessionController(
         isLoadingMetrics = true
         metricsErrorMessage = null
         try {
-            val payload = makeMetricsRepository(store).fetchMetrics(store, selectedRange)
+            val payload = makeMetricsRepository(store).fetchMetrics(store, MetricsRange.LAST_30_DAYS)
             homeMetrics = payload
             syncStoreMetadataIfNeeded(store, payload)
         } catch (_: CommeraApiException.Unauthorized) {

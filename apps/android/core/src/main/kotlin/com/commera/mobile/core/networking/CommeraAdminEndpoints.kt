@@ -87,9 +87,9 @@ object CommeraAdminEndpoints {
 
     val receiveStock = CommeraEndpoint("inventory.receive_stock", httpMethod = "POST")
 
-    fun revenueReport(months: Int = 12) = CommeraEndpoint(
+    fun revenueReport(days: Int = 30) = CommeraEndpoint(
         methodPath = "analytics.get_revenue_report",
-        queryItems = listOf("months" to months.toString()),
+        queryItems = listOf("days" to days.toString()),
     )
 
     fun storefrontReport(months: Int = 12) = CommeraEndpoint(

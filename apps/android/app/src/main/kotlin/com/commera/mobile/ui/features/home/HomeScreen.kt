@@ -32,11 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +41,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
 import com.commera.mobile.core.metrics.HomeMetricsPayload
 import com.commera.mobile.core.metrics.MetricSummary
@@ -78,7 +73,6 @@ fun HomeScreen(
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
-    var isShowingPeriodSheet by remember { mutableStateOf(false) }
 
     val payload = session.homeMetrics
     val activeMetric = payload?.metric(session.selectedMetricKind) ?: payload?.metrics?.firstOrNull()
@@ -111,8 +105,6 @@ fun HomeScreen(
                     SalesCard(
                         payload = payload,
                         activeMetric = activeMetric,
-                        selectedRangeLabel = session.selectedRange.displayLabel,
-                        onOpenPeriodPicker = { isShowingPeriodSheet = true },
                         onSelectMetric = { kind -> session.selectedMetricKind = kind },
                     )
                     AttentionSection(
@@ -137,14 +129,6 @@ fun HomeScreen(
                 }
             }
         }
-    }
-
-    if (isShowingPeriodSheet) {
-        SalesPeriodSheet(
-            selectedRange = session.selectedRange,
-            onSelect = { range -> scope.launch { session.selectRange(range) } },
-            onDismiss = { isShowingPeriodSheet = false },
-        )
     }
 }
 
@@ -208,8 +192,6 @@ private fun HomeHeader(
 private fun SalesCard(
     payload: HomeMetricsPayload,
     activeMetric: MetricSummary,
-    selectedRangeLabel: String,
-    onOpenPeriodPicker: () -> Unit,
     onSelectMetric: (com.commera.mobile.core.metrics.MetricKind) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
@@ -227,26 +209,11 @@ private fun SalesCard(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.light)
-                        .clickable(onClick = onOpenPeriodPicker)
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                        .testTag("salesPeriodButton"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                if (activeMetric.series.isNotEmpty()) {
                     Text(
-                        text = selectedRangeLabel,
-                        color = colors.ink,
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                    )
-                    Icon(
-                        painter = painterResource(R.drawable.ic_commera_chevron_down),
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(14.dp),
+                        text = payload.range.displayLabel,
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
@@ -265,7 +232,9 @@ private fun SalesCard(
                 TrendBadge(deltaPercent = activeMetric.deltaPercent, modifier = Modifier.padding(bottom = 5.dp))
             }
 
-            SalesMetricChart(metric = activeMetric, axisLabels = payload.axisLabels)
+            if (activeMetric.series.isNotEmpty()) {
+                SalesMetricChart(metric = activeMetric, axisLabels = payload.axisLabels)
+            }
 
             MerchantHairlineDivider(modifier = Modifier.padding(top = CommeraSpacing.xs))
 

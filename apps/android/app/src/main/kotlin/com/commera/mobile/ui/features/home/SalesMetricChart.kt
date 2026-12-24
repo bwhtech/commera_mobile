@@ -33,7 +33,7 @@ import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlin.math.roundToInt
 
 /**
- * Smooth Catmull-Rom line/area chart in Commera orange with dashed prior-period comparison line,
+ * Smooth Catmull-Rom line/area chart in Commera orange,
  * horizontal dashed gridlines, touch scrubbing, and evenly spaced bottom axis labels.
  */
 @Composable
@@ -96,23 +96,9 @@ fun SalesMetricChart(
                 return Offset(x, y)
             }
 
-            val priorPoints = metric.series.indices.map { i ->
-                toPoint(i, metric.priorSeries.getOrElse(i) { 0.0 })
-            }
             val currentPoints = metric.series.indices.map { i ->
                 toPoint(i, metric.series[i])
             }
-
-            val priorPath = buildSmoothPath(priorPoints)
-            drawPath(
-                path = priorPath,
-                color = colors.sub.copy(alpha = 0.45f),
-                style = Stroke(
-                    width = 1.8.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 5.dp.toPx())),
-                ),
-            )
 
             val currentLinePath = buildSmoothPath(currentPoints)
             val areaPath = Path().apply {

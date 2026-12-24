@@ -112,11 +112,11 @@ extension CommeraEndpoint {
 
     // MARK: Analytics
 
-    /// `GET analytics.get_revenue_report` — monthly revenue/orders for the trailing `months`.
-    public static func revenueReport(months: Int = 12) -> CommeraEndpoint {
+    /// `GET analytics.get_revenue_report` — daily revenue/orders for the last `days` (7 or 30).
+    public static func revenueReport(days: Int = 30) -> CommeraEndpoint {
         CommeraEndpoint(
             methodPath: "analytics.get_revenue_report",
-            queryItems: [URLQueryItem(name: "months", value: String(months))]
+            queryItems: [URLQueryItem(name: "days", value: String(days))]
         )
     }
 

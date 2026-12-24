@@ -27,7 +27,7 @@
 
 ## Highlights
 
-- **Merchant Home Pulse** — Revenue curve with prior-period dashed comparison, tappable secondary KPI columns, **Needs attention** action queue (orders to ship, unpaid orders, low stock), and **Top products**.
+- **Merchant Home Pulse** — Revenue curve for the last 30 days, tappable secondary KPI columns, **Needs attention** action queue (orders to ship, unpaid orders, low stock), and **Top products**.
 - **Multi-Package Order Fulfillment** — Filterable Orders queue (`All`, `To ship`, `Unpaid`, `Shipped`, `Closed`), sort & payment filters, **desktop-parity Order Details** grouping remaining items (`To ship`) separately from shipped packages (`Package 1`, `Package 2`, … with status pills & carrier tracking), plus **multi-shipment item & quantity selection** wired to `fulfilment.fulfil_items`.
 - **1-Tap Product Editing & Low-Stock Queue** — Switch between Grid, List, and flat Low-stock SKU queue; edit price (shared across sizes), toggle publish state, adjust per-size stock, or bulk-receive with **Add to all**.
 - **Barcode Stock Scanner** — Scan product barcodes (or enter manually) to switch between **Set exact** and **Add (+)** stock modes with a live on-hand preview and 1-tap link to the product editor.
