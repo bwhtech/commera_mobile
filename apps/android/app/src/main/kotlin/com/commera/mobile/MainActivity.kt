@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        sessionController.cancelUnfinishedOAuth()
+        sessionController.allowSignInRetry()
     }
 
     override fun onNewIntent(intent: Intent) {

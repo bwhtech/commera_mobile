@@ -353,20 +353,21 @@ class AppSessionController(
             val customTabs = CustomTabsIntent.Builder().build()
             customTabs.launchUrl(launcherContext, Uri.parse(authUrl))
         }.onFailure { err ->
-            cancelUnfinishedOAuth()
+            isSigningIn = false
+            pendingOAuth = null
             errorMessage = "Could not open browser for OAuth: ${err.message}"
         }
     }
 
-    fun cancelUnfinishedOAuth() {
-        if (pendingOAuth == null) return
-        pendingOAuth = null
-        isSigningIn = false
+    // The login page may only be minimised, so pendingOAuth stays for a late reply.
+    fun allowSignInRetry() {
+        if (pendingOAuth != null) isSigningIn = false
     }
 
     fun handleOAuthRedirect(callbackUri: Uri) {
         val pending = pendingOAuth ?: return
         pendingOAuth = null
+        isSigningIn = true
 
         scope.launch {
             try {

@@ -1,5 +1,6 @@
 package com.commera.mobile.ui
 
+import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -80,6 +81,11 @@ class MerchantWorkflowsUiTest {
 
         composeRule.waitUntil(5_000) { session.isSigningIn }
         composeRule.onNodeWithText("Signing in...").assertIsDisplayed()
+
+        composeRule.runOnIdle { session.allowSignInRetry() }
+        composeRule.onNodeWithText("Continue").assertIsEnabled()
+        composeRule.runOnIdle { session.handleOAuthRedirect(Uri.parse("commera.mobile://oauth?code=c&state=other")) }
+        composeRule.waitUntil(5_000) { session.errorMessage == "Sign-in response did not match this request." }
 
         composeRule.onNodeWithTag("tryDemoStoreButton").performClick()
 
