@@ -305,8 +305,7 @@ class WebBridgeAndSupportTest {
         assertTrue(runCatching { FrappeSiteDiscoveryClient.normalizeSiteUrl("   ") }.exceptionOrNull() is SiteDiscoveryException.InvalidUrl)
 
         val server = MockWebServer()
-        server.enqueue(MockResponse().setResponseCode(404))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"message":{"client_id":"cid_9","store_name":"Forma"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"client_id":"cid_9","store_name":"Forma"}}"""))
         server.start()
         try {
             val client = FrappeSiteDiscoveryClient()

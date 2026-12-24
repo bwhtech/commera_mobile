@@ -12,7 +12,7 @@ Reference implementation pattern: `frappe/raven` (`apps/native` + `apps/web/src/
 
 | Step | Method & Path | Notes |
 | --- | --- | --- |
-| Discover client | `GET /api/v2/method/commera.api.admin.mobile.get_client_id` *(planned backend addition)* | Guest-accessible; returns public `client_id` and minimum version info for the store site. |
+| Discover client | `GET /api/v2/method/commera.api.mobile.get_client_id` | Guest-accessible; returns public `client_id` and minimum version info for the store site. |
 | Authorize | `GET /api/method/frappe.integrations.oauth2.authorize` | Query params: `client_id`, `response_type=code`, `scope=all openid`, `redirect_uri=<scheme>://oauth`, `state`, `code_challenge`, `code_challenge_method=S256`. |
 | Exchange / Refresh | `POST /api/method/frappe.integrations.oauth2.get_token` | `application/x-www-form-urlencoded`. Auth code: `grant_type=authorization_code`, `code`, `client_id`, `redirect_uri`, `code_verifier`. Refresh: `grant_type=refresh_token`, `refresh_token`, `client_id`. |
 | Revoke | `POST /api/method/frappe.integrations.oauth2.revoke_token` | `application/x-www-form-urlencoded`. `token`, `token_type_hint` (`refresh_token` / `access_token`). |

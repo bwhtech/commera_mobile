@@ -18,7 +18,6 @@ import com.commera.mobile.core.auth.FrappeSiteDiscoveryClient
 import com.commera.mobile.core.auth.OAuthCallbackResult
 import com.commera.mobile.core.auth.OAuthExchangeException
 import com.commera.mobile.core.auth.PkceChallenge
-import com.commera.mobile.core.auth.SiteCredential
 import com.commera.mobile.core.auth.SiteCredentialStore
 import com.commera.mobile.core.auth.SiteDiscoveryException
 import com.commera.mobile.core.auth.SiteDiscoveryResult
@@ -323,17 +322,16 @@ class AppSessionController(
 
     fun startOAuthSignIn(
         discovery: SiteDiscoveryResult,
-        clientId: String,
         launcherContext: Context,
         onSignedIn: (() -> Unit)? = null,
     ) {
         errorMessage = null
-        val trimmedId = clientId.trim()
-        if (trimmedId.isEmpty()) {
-            errorMessage = "Enter your Frappe OAuth Client ID."
+        val clientId = discovery.discoveredClientId?.trim()
+        if (clientId.isNullOrEmpty()) {
+            errorMessage = "This store isn't ready for the app yet. Ask your store admin to update Commera."
             return
         }
-        val config = FrappeOAuthConfiguration(siteUrl = discovery.siteUrl, clientId = trimmedId)
+        val config = FrappeOAuthConfiguration(siteUrl = discovery.siteUrl, clientId = clientId)
         val pkce = PkceChallenge.generate()
         val state = UUID.randomUUID().toString().replace("-", "")
         val authUrl = config.authorizeUrl(state = state, challenge = pkce)
@@ -361,9 +359,15 @@ class AppSessionController(
         }
     }
 
+    // The login page may only be minimised, so pendingOAuth stays for a late reply.
+    fun allowSignInRetry() {
+        if (pendingOAuth != null) isSigningIn = false
+    }
+
     fun handleOAuthRedirect(callbackUri: Uri) {
         val pending = pendingOAuth ?: return
         pendingOAuth = null
+        isSigningIn = true
 
         scope.launch {
             try {
@@ -413,35 +417,6 @@ class AppSessionController(
                 isSigningIn = false
                 onOAuthCompletedCallback = null
             }
-        }
-    }
-
-    suspend fun signInWithApiToken(
-        discovery: SiteDiscoveryResult,
-        apiKey: String,
-        apiSecret: String,
-    ): Boolean {
-        errorMessage = null
-        val trimmedKey = apiKey.trim()
-        val trimmedSecret = apiSecret.trim()
-        if (trimmedKey.isEmpty() || trimmedSecret.isEmpty()) {
-            errorMessage = "Enter both your Frappe API Key and API Secret."
-            return false
-        }
-
-        isSigningIn = true
-        return try {
-            credentialStore.save(SiteCredential.ApiToken(trimmedKey, trimmedSecret), discovery.siteOrigin)
-            finalizeLiveStoreLogin(
-                discovery = discovery,
-                clientId = "api_token",
-                authMode = StoreAuthMode.API_TOKEN,
-            )
-        } catch (e: Exception) {
-            errorMessage = e.message ?: "Sign-in failed."
-            false
-        } finally {
-            isSigningIn = false
         }
     }
 

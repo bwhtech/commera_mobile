@@ -4,7 +4,7 @@ import Foundation
 import WebKit
 
 /// Root application session coordinating saved Commera stores, Frappe site discovery,
-/// OAuth 2 + PKCE and API Key authentication, live Home metrics, and store switching.
+/// OAuth 2 + PKCE sign-in, live Home metrics, and store switching.
 @Observable
 final class AppSessionStore {
     var stores: [StoreAccount]
@@ -132,11 +132,11 @@ final class AppSessionStore {
         } catch let discoveryError as SiteDiscoveryError {
             switch discoveryError {
             case .invalidURL:
-                errorMessage = "Enter a valid store URL such as my-store.tailxxxx.ts.net."
-            case .unreachable(let detail):
-                errorMessage = "Could not reach that site (\(detail)). Make sure Tailscale is connected and the bench is running."
+                errorMessage = "Enter a valid store address, like https://yourstore.com."
+            case .unreachable:
+                errorMessage = "Could not reach that store. Check the address and your internet connection."
             case .serverError(let code):
-                errorMessage = "Site answered HTTP \(code). Check your Frappe bench logs."
+                errorMessage = "The store returned an error (\(code)). Try again in a few minutes."
             }
             return nil
         } catch {
@@ -187,13 +187,12 @@ final class AppSessionStore {
     /// and verifies Commera Admin permissions via `home.get_home`.
     func signInWithOAuth(
         discovery: SiteDiscoveryResult,
-        clientID: String,
         authenticate: (URL, String) async throws -> URL
     ) async -> Bool {
         errorMessage = nil
-        let trimmedClientID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedClientID = discovery.discoveredClientID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !trimmedClientID.isEmpty else {
-            errorMessage = "Enter your Frappe OAuth Client ID."
+            errorMessage = "This store isn't ready for the app yet. Ask your store admin to update Commera."
             return false
         }
 
@@ -255,41 +254,6 @@ final class AppSessionStore {
                 }
             }
             return false
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
-    }
-
-    /// Authenticates directly with a Frappe User API Key and Secret (great for local Tailscale testing),
-    /// stores them in Keychain, and verifies Commera Admin permissions via `home.get_home`.
-    func signInWithAPIToken(
-        discovery: SiteDiscoveryResult,
-        apiKey: String,
-        apiSecret: String
-    ) async -> Bool {
-        errorMessage = nil
-        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedSecret = apiSecret.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmedKey.isEmpty, !trimmedSecret.isEmpty else {
-            errorMessage = "Enter both your Frappe API Key and API Secret."
-            return false
-        }
-
-        isSigningIn = true
-        defer { isSigningIn = false }
-
-        do {
-            try await credentialStore.save(
-                .apiToken(apiKey: trimmedKey, apiSecret: trimmedSecret),
-                for: discovery.siteOrigin
-            )
-            return await finalizeLiveStoreLogin(
-                discovery: discovery,
-                clientID: "api_token",
-                authMode: .apiToken
-            )
         } catch {
             errorMessage = error.localizedDescription
             return false

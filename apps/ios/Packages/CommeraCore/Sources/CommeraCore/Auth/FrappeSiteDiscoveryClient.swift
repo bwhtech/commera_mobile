@@ -48,10 +48,8 @@ public struct FrappeSiteDiscoveryClient: Sendable {
         let config = CommeraClientConfiguration(baseURL: siteURL)
         let hostDisplay = siteURL.port.map { "\(siteURL.host() ?? ""):\($0)" } ?? (siteURL.host() ?? siteURL.absoluteString)
 
-        // Probe optional guest OAuth discovery endpoints first (Commera mobile or Raven-style).
         let discoveryPaths = [
-            "api/v2/method/commera.api.admin.mobile.get_client_id",
-            "api/method/commera.api.mobile.get_client_id"
+            "api/v2/method/commera.api.mobile.get_client_id"
         ]
 
         var sawReachableResponse = false
