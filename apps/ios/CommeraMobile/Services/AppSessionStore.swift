@@ -19,7 +19,6 @@ final class AppSessionStore {
     // Reuse the dashboard's JS and styles in memory only for the current sign-in.
     @ObservationIgnored private(set) lazy var dashboardDataStore = WKWebsiteDataStore.nonPersistent()
 
-    var selectedRange: MetricsRange = .today
     var selectedMetricKind: MetricKind = .totalSales
     var homeMetrics: HomeMetricsPayload?
     var isLoadingMetrics = false
@@ -158,7 +157,7 @@ final class AppSessionStore {
 
         do {
             let repository = LiveMetricsRepository(clientFactory: makeClientFactory())
-            let payload = try await repository.fetchMetrics(for: store, range: selectedRange)
+            let payload = try await repository.fetchMetrics(for: store, range: .last30Days)
             homeMetrics = payload
             syncStoreMetadataIfNeeded(store: store, payload: payload)
         } catch CommeraAPIError.unauthorized {
@@ -175,11 +174,6 @@ final class AppSessionStore {
         homeMetrics = nil
         metricsErrorMessage = nil
         accountStore.saveActiveSiteOrigin(store.siteOrigin)
-        await loadMetrics()
-    }
-
-    func selectRange(_ range: MetricsRange) async {
-        selectedRange = range
         await loadMetrics()
     }
 

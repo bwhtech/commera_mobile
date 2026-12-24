@@ -5,5 +5,4 @@ struct SalesChartPoint: Identifiable, Equatable {
     let id: Int
     let index: Int
     let currentValue: Double
-    let priorValue: Double
 }

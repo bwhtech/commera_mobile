@@ -60,7 +60,7 @@ class LiveMetricsRepository(
             runCatching { client.request<OrderListPage>(CommeraAdminEndpoints.orders(pageLength = 1)) }.getOrNull()
         }
         val revenueTask = async {
-            runCatching { client.request<AdminRevenueReport>(CommeraAdminEndpoints.revenueReport(months = 12)) }.getOrNull()
+            runCatching { client.request<AdminRevenueReport>(CommeraAdminEndpoints.revenueReport(days = 30)) }.getOrNull()
         }
         val lowInventoryTask = async {
             runCatching {
@@ -91,9 +91,7 @@ class LiveMetricsRepository(
 
     data class RevenueCurve(
         val sales: List<Double>,
-        val salesPrior: List<Double>,
         val orders: List<Double>,
-        val ordersPrior: List<Double>,
         val axisLabels: List<String>,
     )
 
@@ -119,22 +117,19 @@ class LiveMetricsRepository(
 
             val currency = overview.currency.ifEmpty { store.currencyCode }
             val flatSeries = List(12) { if (revenue > 0.0) 55.0 else 8.0 }
-            val priorSeries = List(12) { if (revenue > 0.0) 42.0 else 8.0 }
             val curve = revenueReport?.let { makeRevenueCurve(it) }
             val salesSeries = curve?.sales ?: flatSeries
-            val salesPriorSeries = curve?.salesPrior ?: priorSeries
             val ordersSeries = curve?.orders ?: flatSeries
-            val ordersPriorSeries = curve?.ordersPrior ?: priorSeries
 
             val metrics = listOf(
                 MetricSummary(
                     kind = MetricKind.TOTAL_SALES,
-                    label = "Revenue (${overview.windowDays}d)",
+                    label = "Revenue",
                     value = revenue,
                     formattedValue = CurrencyFormatter.format(revenue, currency),
                     deltaPercent = revenueDelta,
                     series = salesSeries,
-                    priorSeries = salesPriorSeries,
+                    priorSeries = emptyList(),
                 ),
                 MetricSummary(
                     kind = MetricKind.ORDERS,
@@ -143,7 +138,7 @@ class LiveMetricsRepository(
                     formattedValue = CurrencyFormatter.formatInteger(orders.roundToInt()),
                     deltaPercent = ordersDelta,
                     series = ordersSeries,
-                    priorSeries = ordersPriorSeries,
+                    priorSeries = emptyList(),
                 ),
                 MetricSummary(
                     kind = MetricKind.SESSIONS,
@@ -151,8 +146,8 @@ class LiveMetricsRepository(
                     value = productsLive,
                     formattedValue = CurrencyFormatter.formatInteger(productsLive.roundToInt()),
                     deltaPercent = productsLiveDelta,
-                    series = flatSeries,
-                    priorSeries = priorSeries,
+                    series = emptyList(),
+                    priorSeries = emptyList(),
                 ),
                 MetricSummary(
                     kind = MetricKind.CONVERSION,
@@ -160,8 +155,8 @@ class LiveMetricsRepository(
                     value = lowStockCount.toDouble(),
                     formattedValue = CurrencyFormatter.formatInteger(lowStockCount),
                     deltaPercent = 0.0,
-                    series = flatSeries,
-                    priorSeries = priorSeries,
+                    series = emptyList(),
+                    priorSeries = emptyList(),
                 ),
             )
 
@@ -197,28 +192,20 @@ class LiveMetricsRepository(
         fun makeRevenueCurve(report: AdminRevenueReport): RevenueCurve? {
             if (!report.hasRevenue || report.months.size < 2) return null
 
-            val revenues = report.months.map { it.revenue }
-            val orderCounts = report.months.map { it.orders.toDouble() }
-            val revenueRatio = if (report.revenueTotal > 0.0) report.revenuePrevious / report.revenueTotal else 0.0
-            val ordersRatio = if (report.ordersTotal > 0.0) report.ordersPrevious / report.ordersTotal else 0.0
-
-            val (sales, salesPrior) = scaledPair(revenues, revenues.map { it * revenueRatio })
-            val (orders, ordersPrior) = scaledPair(orderCounts, orderCounts.map { it * ordersRatio })
+            val sales = scaled(report.months.map { it.revenue })
+            val orders = scaled(report.months.map { it.orders.toDouble() })
 
             val labels = report.months.map { it.label }
             val last = labels.size - 1
             val axisLabels = listOf(0, last / 3, (last * 2) / 3, last).map { labels[it] }
 
-            return RevenueCurve(sales, salesPrior, orders, ordersPrior, axisLabels)
+            return RevenueCurve(sales, orders, axisLabels)
         }
 
-        private fun scaledPair(current: List<Double>, prior: List<Double>): Pair<List<Double>, List<Double>> {
-            val peak = max(current.maxOrNull() ?: 0.0, prior.maxOrNull() ?: 0.0)
-            if (peak <= 0.0) {
-                return current.map { 8.0 } to prior.map { 8.0 }
-            }
-            val scale: (Double) -> Double = { v -> min(98.0, max(4.0, (v / peak) * 94.0 + 4.0)) }
-            return current.map(scale) to prior.map(scale)
+        private fun scaled(values: List<Double>): List<Double> {
+            val peak = values.maxOrNull() ?: 0.0
+            if (peak <= 0.0) return values.map { 8.0 }
+            return values.map { v -> min(98.0, max(4.0, (v / peak) * 94.0 + 4.0)) }
         }
     }
 }

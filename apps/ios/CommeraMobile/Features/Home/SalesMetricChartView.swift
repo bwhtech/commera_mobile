@@ -2,7 +2,7 @@ import Charts
 import CommeraCore
 import SwiftUI
 
-/// Smooth Commera orange line/area chart with dashed previous-period comparison line.
+/// Smooth Commera orange line/area chart.
 struct SalesMetricChartView: View {
     let metric: MetricSummary
     let axisLabels: [String]
@@ -11,12 +11,10 @@ struct SalesMetricChartView: View {
 
     private var points: [SalesChartPoint] {
         metric.series.indices.map { index in
-            let prior = index < metric.priorSeries.count ? metric.priorSeries[index] : 0
-            return SalesChartPoint(
+            SalesChartPoint(
                 id: index,
                 index: index,
-                currentValue: metric.series[index],
-                priorValue: prior
+                currentValue: metric.series[index]
             )
         }
     }
@@ -24,15 +22,6 @@ struct SalesMetricChartView: View {
     var body: some View {
         VStack(spacing: CommeraTheme.Spacing.sm) {
             Chart(points) { point in
-                LineMark(
-                    x: .value("Time", point.index),
-                    y: .value("Previous", point.priorValue),
-                    series: .value("Series", "Previous")
-                )
-                .interpolationMethod(.catmullRom)
-                .foregroundStyle(CommeraTheme.Colors.sub.opacity(0.45))
-                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [4, 5]))
-
                 AreaMark(
                     x: .value("Time", point.index),
                     y: .value("Current", point.currentValue)

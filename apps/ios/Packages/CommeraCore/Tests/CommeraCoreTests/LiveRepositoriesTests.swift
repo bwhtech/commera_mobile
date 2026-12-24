@@ -164,7 +164,7 @@ struct LiveRepositoriesTests {
 
         let payload = LiveMetricsRepository.composePayload(
             store: .formaHomeDemo,
-            range: .today,
+            range: .last30Days,
             overview: overview,
             topProducts: topProducts,
             orderCounts: orderCounts,
@@ -175,9 +175,12 @@ struct LiveRepositoriesTests {
         #expect(payload.attention.ordersToShip == 4)
         #expect(payload.topProducts.first?.imagePath == "/files/dutch-oven.jpg")
         #expect(Set(payload.metric(for: .totalSales)?.series ?? []).count > 1)
+        #expect(payload.metric(for: .totalSales)?.label == "Revenue")
+        #expect(payload.metric(for: .conversion)?.series.isEmpty == true)
+        #expect(payload.metrics.allSatisfy { $0.priorSeries.isEmpty })
         #expect(payload.axisLabels == ["Sep", "Oct", "Nov", "Dec"])
 
-        let fallback = LiveMetricsRepository.composePayload(store: .formaHomeDemo, range: .today, overview: overview, topProducts: nil)
+        let fallback = LiveMetricsRepository.composePayload(store: .formaHomeDemo, range: .last30Days, overview: overview, topProducts: nil)
         #expect(fallback.attention.unpaidOrders == 0)
         #expect(fallback.attention.ordersToShip == 2)
     }

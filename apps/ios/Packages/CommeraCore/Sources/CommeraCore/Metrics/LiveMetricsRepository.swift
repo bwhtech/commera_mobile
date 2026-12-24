@@ -4,7 +4,7 @@ import Foundation
 /// Prefers `mobile.get_metrics` when available and seamlessly falls back to existing
 /// `orders.get_overview` + `catalog.get_top_products` endpoints so stock Commera sites work out of the box.
 /// The fallback also reads `orders.get_orders(page_length=1).tab_counts` for real To ship / Unpaid counts
-/// and `analytics.get_revenue_report` for a real monthly sales curve when the store has revenue.
+/// and `analytics.get_revenue_report` for a real daily sales curve when the store has revenue.
 public struct LiveMetricsRepository: MetricsRepositoryProtocol {
     private let clientFactory: @Sendable (StoreAccount) throws -> any CommeraAPIClientProtocol
 
@@ -29,7 +29,7 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
             async let overviewTask = client.request(.getOverview, as: AdminOverviewResponse.self)
             async let topProductsTask = client.request(.getTopProducts, as: AdminTopProductsResponse.self)
             async let orderCountsTask = client.request(.orders(pageLength: 1), as: OrderListPage.self)
-            async let revenueTask = client.request(.revenueReport(months: 12), as: AdminRevenueReport.self)
+            async let revenueTask = client.request(.revenueReport(days: 30), as: AdminRevenueReport.self)
 
             let home = try? await homeTask
             let overview = try await overviewTask
@@ -68,22 +68,19 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
 
         let currency = overview.currency.isEmpty ? store.currencyCode : overview.currency
         let flatSeries = Array(repeating: revenue > 0 ? 55.0 : 8.0, count: 12)
-        let priorSeries = Array(repeating: revenue > 0 ? 42.0 : 8.0, count: 12)
         let revenueCurve = revenueReport.flatMap(Self.makeRevenueCurve)
         let salesSeries = revenueCurve?.sales ?? flatSeries
-        let salesPriorSeries = revenueCurve?.salesPrior ?? priorSeries
         let ordersSeries = revenueCurve?.orders ?? flatSeries
-        let ordersPriorSeries = revenueCurve?.ordersPrior ?? priorSeries
 
         let metrics = [
             MetricSummary(
                 kind: .totalSales,
-                label: "Revenue (\(overview.windowDays)d)",
+                label: "Revenue",
                 value: revenue,
                 formattedValue: revenue.formatted(.currency(code: currency)),
                 deltaPercent: revenueDelta,
                 series: salesSeries,
-                priorSeries: salesPriorSeries
+                priorSeries: []
             ),
             MetricSummary(
                 kind: .orders,
@@ -92,7 +89,7 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 formattedValue: Int(orders).formatted(.number),
                 deltaPercent: ordersDelta,
                 series: ordersSeries,
-                priorSeries: ordersPriorSeries
+                priorSeries: []
             ),
             MetricSummary(
                 kind: .sessions,
@@ -100,8 +97,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 value: productsLive,
                 formattedValue: Int(productsLive).formatted(.number),
                 deltaPercent: productsLiveDelta,
-                series: flatSeries,
-                priorSeries: priorSeries
+                series: [],
+                priorSeries: []
             ),
             MetricSummary(
                 kind: .conversion,
@@ -109,8 +106,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 value: Double(overview.runningLowTotal),
                 formattedValue: overview.runningLowTotal.formatted(.number),
                 deltaPercent: 0,
-                series: flatSeries,
-                priorSeries: priorSeries
+                series: [],
+                priorSeries: []
             )
         ]
 
@@ -148,34 +145,25 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
         )
     }
 
-    /// Monthly revenue and order curves scaled into the Home chart's 0–100 domain, with the prior period
-    /// drawn as the same shape scaled by the previous window's total. `nil` when the store has no revenue yet.
+    /// Daily revenue and order curves scaled into the Home chart's 0–100 domain. `nil` when the store has no revenue yet.
     static func makeRevenueCurve(
         _ report: AdminRevenueReport
-    ) -> (sales: [Double], salesPrior: [Double], orders: [Double], ordersPrior: [Double], axisLabels: [String])? {
+    ) -> (sales: [Double], orders: [Double], axisLabels: [String])? {
         guard report.hasRevenue, report.months.count >= 2 else { return nil }
 
-        let revenues = report.months.map(\.revenue)
-        let orderCounts = report.months.map { Double($0.orders) }
-        let revenueRatio = report.revenueTotal > 0 ? report.revenuePrevious / report.revenueTotal : 0
-        let ordersRatio = report.ordersTotal > 0 ? report.ordersPrevious / report.ordersTotal : 0
-
-        let (sales, salesPrior) = scaledPair(current: revenues, prior: revenues.map { $0 * revenueRatio })
-        let (orders, ordersPrior) = scaledPair(current: orderCounts, prior: orderCounts.map { $0 * ordersRatio })
+        let sales = scaled(report.months.map(\.revenue))
+        let orders = scaled(report.months.map { Double($0.orders) })
 
         let labels = report.months.map(\.label)
         let lastIndex = labels.count - 1
         let axisLabels = [0, lastIndex / 3, (lastIndex * 2) / 3, lastIndex].map { labels[$0] }
 
-        return (sales, salesPrior, orders, ordersPrior, axisLabels)
+        return (sales, orders, axisLabels)
     }
 
-    private static func scaledPair(current: [Double], prior: [Double]) -> ([Double], [Double]) {
-        let peak = max(current.max() ?? 0, prior.max() ?? 0)
-        guard peak > 0 else {
-            return (current.map { _ in 8 }, prior.map { _ in 8 })
-        }
-        let scale: (Double) -> Double = { min(98, max(4, $0 / peak * 94 + 4)) }
-        return (current.map(scale), prior.map(scale))
+    private static func scaled(_ values: [Double]) -> [Double] {
+        let peak = values.max() ?? 0
+        guard peak > 0 else { return values.map { _ in 8 } }
+        return values.map { min(98, max(4, $0 / peak * 94 + 4)) }
     }
 }

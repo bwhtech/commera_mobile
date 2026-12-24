@@ -169,7 +169,6 @@ struct LiveAdminDecodingTests {
         #expect(curve.sales.count == 4)
         #expect(Set(curve.sales).count > 1)
         #expect(curve.sales.max() ?? 0 <= 98)
-        #expect(curve.salesPrior[2] < curve.sales[2])
         #expect(curve.axisLabels == ["Sep", "Oct", "Nov", "Dec"])
     }
 }

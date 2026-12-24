@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// Original visual direction Home dashboard (prototype `home`): store header with notifications bell,
-/// sales card with period picker, interactive comparison chart and secondary KPI columns,
+/// sales card with interactive chart and secondary KPI columns,
 /// the Needs attention queue, and Top products.
 struct HomeView: View {
     @Environment(AppSessionStore.self) private var sessionStore
@@ -20,7 +20,6 @@ struct HomeView: View {
     /// Order tapped in the Home-presented `NotificationsSheet`. Called before `onSelectOrdersTab`.
     var onOpenOrder: (String) -> Void = { _ in }
 
-    @State private var isShowingSalesPeriod = false
     @State private var isShowingNotifications = false
     @State private var hasUnreadNotifications = true
     @State private var actionAfterNotifications: (() -> Void)?
@@ -60,9 +59,6 @@ struct HomeView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .refreshable {
             await sessionStore.loadMetrics()
-        }
-        .sheet(isPresented: $isShowingSalesPeriod) {
-            SalesPeriodSheet(selectedRange: sessionStore.selectedRange, onSelect: selectRange)
         }
         .sheet(isPresented: $isShowingNotifications, onDismiss: runActionAfterNotifications) {
             NotificationsSheet(
@@ -131,24 +127,11 @@ struct HomeView: View {
 
                 Spacer()
 
-                Button {
-                    isShowingSalesPeriod = true
-                } label: {
-                    HStack(spacing: CommeraTheme.Spacing.xs) {
-                        Text(sessionStore.selectedRange.displayLabel)
-                        Image(systemName: "chevron.down")
-                            .font(.caption.bold())
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-                    .padding(.horizontal, CommeraTheme.Spacing.md)
-                    .frame(minHeight: 34)
-                    .background(CommeraTheme.Colors.light, in: .capsule)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
+                if !activeMetric.series.isEmpty {
+                    Text(payload.range.displayLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(CommeraTheme.Colors.sub)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sales period, \(sessionStore.selectedRange.displayLabel)")
             }
 
             HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.md) {
@@ -162,10 +145,12 @@ struct HomeView: View {
                 TrendBadgeView(deltaPercent: activeMetric.deltaPercent)
             }
 
-            SalesMetricChartView(
-                metric: activeMetric,
-                axisLabels: payload.axisLabels
-            )
+            if !activeMetric.series.isEmpty {
+                SalesMetricChartView(
+                    metric: activeMetric,
+                    axisLabels: payload.axisLabels
+                )
+            }
 
             Divider()
                 .merchantHairline()
@@ -325,12 +310,6 @@ struct HomeView: View {
     private func openLowStock() {
         onSelectLowStock()
         onSelectProductsTab()
-    }
-
-    private func selectRange(_ range: MetricsRange) {
-        Task {
-            await sessionStore.selectRange(range)
-        }
     }
 
     private func selectMetric(_ kind: MetricKind) {

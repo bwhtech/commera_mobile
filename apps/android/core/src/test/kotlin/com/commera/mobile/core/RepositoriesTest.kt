@@ -106,7 +106,7 @@ class RepositoriesTest {
                     path.contains("orders.get_orders") -> MockResponse().setResponseCode(200).setBody(
                         """{"data":{"orders":[],"total":38,"tab_counts":{"to_ship":19,"unpaid":2,"shipped":8,"closed":10}}}""",
                     )
-                    path.contains("analytics.get_revenue_report") -> MockResponse().setResponseCode(200).setBody(
+                    path.contains("analytics.get_revenue_report") && path.contains("days=30") -> MockResponse().setResponseCode(200).setBody(
                         """{"data":{"currency":"INR","months":[{"month":"2026-11","label":"Nov","revenue":50000,"orders":7},{"month":"2026-12","label":"Dec","revenue":79650,"orders":12}],"stats":{"revenue":{"value":129650,"previous":87601},"orders":{"value":19,"previous":9}}}}""",
                     )
                     path.contains("inventory.get_inventory") -> MockResponse().setResponseCode(200).setBody(
@@ -129,13 +129,16 @@ class RepositoriesTest {
             val repo = LiveMetricsRepository {
                 CommeraApiClient(CommeraClientConfiguration(it.siteOrigin))
             }
-            val payload = repo.fetchMetrics(store, MetricsRange.TODAY)
+            val payload = repo.fetchMetrics(store, MetricsRange.LAST_30_DAYS)
             assertEquals("Forma Live", payload.storeName)
             assertEquals("INR", payload.currency)
             assertEquals(19, payload.attention.ordersToShip)
             assertEquals(2, payload.attention.unpaidOrders)
             assertEquals(5, payload.attention.lowStock)
+            assertEquals("Revenue", payload.metrics[0].label)
             assertEquals(2, payload.metrics[0].series.size)
+            assertTrue(payload.metrics[3].series.isEmpty())
+            assertTrue(payload.metrics.all { it.priorSeries.isEmpty() })
             assertEquals(listOf("Nov", "Nov", "Nov", "Dec"), payload.axisLabels)
         } finally {
             server.shutdown()
