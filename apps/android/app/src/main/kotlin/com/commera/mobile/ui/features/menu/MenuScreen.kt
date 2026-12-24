@@ -1,5 +1,7 @@
 package com.commera.mobile.ui.features.menu
 
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -61,6 +64,7 @@ fun MenuScreen(
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
 
     val lowStockValue = session.homeMetrics?.attention?.lowStock?.toString() ?: ""
 
@@ -164,8 +168,6 @@ fun MenuScreen(
             )
             MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
                 Column {
-                    DashboardMenuRow("Flow", R.drawable.ic_commera_flow) { onOpenDestination(DashboardDestination.flow) }
-                    MerchantHairlineDivider()
                     DashboardMenuRow("Customers", R.drawable.ic_commera_customers) { onOpenDestination(DashboardDestination.customers) }
                     MerchantHairlineDivider()
                     DashboardMenuRow("Discounts", R.drawable.ic_commera_discounts) { onOpenDestination(DashboardDestination.discounts) }
@@ -184,6 +186,10 @@ fun MenuScreen(
                     MerchantHairlineDivider()
                     DashboardMenuRow("Privacy policy", R.drawable.ic_commera_receipt_text) {
                         runCatching { uriHandler.openUri("https://commera.app/privacy") }
+                    }
+                    MerchantHairlineDivider()
+                    DashboardMenuRow("Report content or user", R.drawable.ic_commera_receipt_text) {
+                        runCatching { CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("https://commera.app/report/")) }
                     }
                 }
             }

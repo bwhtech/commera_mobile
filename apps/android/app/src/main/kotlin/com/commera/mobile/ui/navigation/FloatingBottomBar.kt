@@ -35,7 +35,7 @@ import com.commera.mobile.R
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 
 /**
- * Floating glass-like pill navigation bar (`Home`, `Orders`, `Products`, `Flow`, `Menu`) paired with
+ * Floating glass-like pill navigation bar (`Home`, `Orders`, `Products`, `Menu`) paired with
  * a detached circular Search button, matching `FloatingTabBarView.swift` and `docs/screenshots/home.png`.
  */
 @Composable
@@ -91,7 +91,7 @@ fun FloatingBottomBar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppTab.entries.forEach { tab ->
+                    AppTab.entries.filter { it != AppTab.FLOW }.forEach { tab ->
                         val isSelected = tab == selectedTab
                         Box(
                             modifier = Modifier
