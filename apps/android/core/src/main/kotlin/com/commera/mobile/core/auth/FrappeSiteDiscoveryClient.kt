@@ -42,8 +42,7 @@ class FrappeSiteDiscoveryClient(
         val hostDisplay = if (isDefaultPort) parsed.host else "${parsed.host}:${parsed.port}"
 
         val discoveryPaths = listOf(
-            "/api/v2/method/commera.api.admin.mobile.get_client_id",
-            "/api/method/commera.api.mobile.get_client_id",
+            "/api/v2/method/commera.api.mobile.get_client_id",
         )
 
         var sawReachableResponse = false

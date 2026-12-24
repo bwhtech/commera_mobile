@@ -1,7 +1,7 @@
 import XCTest
 
 /// Drives the live Frappe OAuth 2 + PKCE sign-in flow in the iOS Simulator when
-/// `COMMERA_TEST_SITE_URL`, `COMMERA_TEST_CLIENT_ID`, `COMMERA_TEST_USERNAME`, and `COMMERA_TEST_PASSWORD`
+/// `COMMERA_TEST_SITE_URL`, `COMMERA_TEST_USERNAME`, and `COMMERA_TEST_PASSWORD`
 /// are supplied via `TEST_RUNNER_*` environment variables.
 @MainActor
 final class OAuthSignInUITests: XCTestCase {
@@ -12,7 +12,6 @@ final class OAuthSignInUITests: XCTestCase {
     func testOAuthLoginAgainstPilotSite() throws {
         let env = ProcessInfo.processInfo.environment
         guard let siteURL = env["COMMERA_TEST_SITE_URL"], !siteURL.isEmpty,
-              let clientID = env["COMMERA_TEST_CLIENT_ID"], !clientID.isEmpty,
               let username = env["COMMERA_TEST_USERNAME"], !username.isEmpty,
               let password = env["COMMERA_TEST_PASSWORD"], !password.isEmpty else {
             throw XCTSkip("Set TEST_RUNNER_COMMERA_TEST_* env vars to run the live Frappe OAuth UI test.")
@@ -23,8 +22,8 @@ final class OAuthSignInUITests: XCTestCase {
 
         // 1. Open Store Switcher → Connect Frappe store (or already on StoreSignInView if no stores exist).
         let storeURLField = app.textFields["storeURLField"]
+        let switchStoreButton = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Switch store'")).firstMatch
         if !storeURLField.waitForExistence(timeout: 3) {
-            let switchStoreButton = app.buttons["Switch store"]
             XCTAssertTrue(switchStoreButton.waitForExistence(timeout: 8), "Switch store button not found")
             switchStoreButton.tap()
 
@@ -33,7 +32,7 @@ final class OAuthSignInUITests: XCTestCase {
             connectButton.tap()
         }
 
-        // 2. Step 1: Enter Tailscale/Frappe store URL and tap Continue.
+        // 2. Enter the store URL and tap Continue; the store login opens straight away.
         XCTAssertTrue(storeURLField.waitForExistence(timeout: 5), "Store URL field not found")
         storeURLField.tap()
         storeURLField.typeText(siteURL)
@@ -41,18 +40,6 @@ final class OAuthSignInUITests: XCTestCase {
         let continueButton = app.buttons["continueStoreURLButton"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         continueButton.tap()
-
-        // 3. Step 2: Fill OAuth Client ID if not auto-discovered, then tap Sign in with Frappe OAuth.
-        let signInButton = app.buttons["signInWithOAuthButton"]
-        XCTAssertTrue(signInButton.waitForExistence(timeout: 12), "Step 2 OAuth sign-in button did not appear")
-
-        let clientIDField = app.textFields["oauthClientIDField"]
-        if clientIDField.exists {
-            clientIDField.tap()
-            clientIDField.typeText(clientID)
-        }
-
-        signInButton.tap()
 
         // 4. Accept iOS ASWebAuthenticationSession system permission prompt on SpringBoard.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -83,6 +70,10 @@ final class OAuthSignInUITests: XCTestCase {
             passwordField.typeText("\n")
         }
 
+        for notNow in [app.buttons["Not Now"], springboard.buttons["Not Now"]] where notNow.waitForExistence(timeout: 3) {
+            notNow.tap()
+        }
+
         // 6. Approve the Frappe OAuth consent prompt ("Confirm Access" / "Allow").
         let allowPredicate = NSPredicate(format: "label CONTAINS[c] 'Allow' OR label CONTAINS[c] 'Confirm' OR label CONTAINS[c] 'Approve'")
         let allowButton = webView.buttons.matching(allowPredicate).firstMatch
@@ -92,7 +83,7 @@ final class OAuthSignInUITests: XCTestCase {
 
         // 7. Wait for OAuth callback → PKCE token exchange → home.get_home verification to dismiss the sheet.
         let signInDonePredicate = NSPredicate(format: "exists == false")
-        let signInDoneExpectation = XCTNSPredicateExpectation(predicate: signInDonePredicate, object: signInButton)
+        let signInDoneExpectation = XCTNSPredicateExpectation(predicate: signInDonePredicate, object: storeURLField)
         let waitResult = XCTWaiter.wait(for: [signInDoneExpectation], timeout: 25)
 
         if waitResult != .completed {
@@ -103,7 +94,7 @@ final class OAuthSignInUITests: XCTestCase {
         }
 
         // Give the live Home screen 3s to finish loading metrics before teardown.
-        XCTAssertTrue(app.buttons["Switch store"].waitForExistence(timeout: 10), "Home Switch store button not visible after sign-in")
+        XCTAssertTrue(switchStoreButton.waitForExistence(timeout: 10), "Home Switch store button not visible after sign-in")
         RunLoop.current.run(until: Date.now.addingTimeInterval(3))
     }
 }
