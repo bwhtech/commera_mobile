@@ -1,10 +1,11 @@
 import CommeraCore
 import SwiftUI
 
-/// Original Menu tab (prototype `menu`): store card, notifications, operations and payouts,
+/// Original Menu tab (prototype `menu`): store card, notifications and operations,
 /// plus long-tail store dashboard WebView pages, as white grouped cards on the surface canvas.
 struct MenuView: View {
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(\.openURL) private var openURL
 
     let onOpenStoreSwitcher: () -> Void
     let onOpenSignIn: () -> Void
@@ -17,16 +18,11 @@ struct MenuView: View {
     var onOpenOrder: (String) -> Void = { _ in }
 
     @State private var isShowingNotifications = false
-    @State private var isShowingPayout = false
     @State private var isShowingPushSettings = false
     @State private var actionAfterNotifications: (() -> Void)?
 
     private var lowStockValue: String {
         sessionStore.homeMetrics.map { "\($0.attention.lowStock)" } ?? ""
-    }
-
-    private var payout: PayoutSummary {
-        PayoutSummary.storeDemo(for: sessionStore.activeStore)
     }
 
     var body: some View {
@@ -57,9 +53,6 @@ struct MenuView: View {
                     actionAfterNotifications = { isShowingPushSettings = true }
                 }
             )
-        }
-        .sheet(isPresented: $isShowingPayout) {
-            PayoutSheet(summary: payout)
         }
         .sheet(isPresented: $isShowingPushSettings) {
             NavigationStack {
@@ -152,16 +145,6 @@ struct MenuView: View {
                 trailingValue: lowStockValue,
                 action: onOpenLowStock
             )
-            rowDivider
-            AttentionRowView(
-                title: "Next payout",
-                iconResource: .commeraIconWallet,
-                iconColor: CommeraTheme.Colors.good,
-                badgeFill: CommeraTheme.Colors.mint,
-                trailingValue: payout.formattedAmount
-            ) {
-                isShowingPayout = true
-            }
         }
         .groupedCardPadding()
     }
@@ -195,7 +178,15 @@ struct MenuView: View {
                     action: onOpenSignIn
                 )
                 rowDivider
-                dashboardRow("WebView Bridge Playground", icon: .commeraIconLayoutGrid, destination: .bridgePlayground)
+                AttentionRowView(
+                    title: "Privacy policy",
+                    iconResource: .commeraIconReceiptText,
+                    iconColor: CommeraTheme.Colors.ink,
+                    badgeFill: CommeraTheme.Colors.light,
+                    trailingValue: ""
+                ) {
+                    openURL(URL(string: "https://commera.app/privacy")!)
+                }
             }
             .groupedCardPadding()
         }

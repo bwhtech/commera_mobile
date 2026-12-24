@@ -1,7 +1,7 @@
 import CommeraCore
 import SwiftUI
 
-/// Prototype Notifications sheet (`sheet:alerts`): newest order, lowest-stock size, next payout
+/// Prototype Notifications sheet (`sheet:alerts`): newest order, lowest-stock size
 /// and a Notification settings shortcut. Row taps dismiss the sheet, then call the matching callback,
 /// so presenters should open follow-up sheets from their `onDismiss`.
 struct NotificationsSheet: View {
@@ -13,7 +13,6 @@ struct NotificationsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var viewModel = NotificationsViewModel()
-    @State private var isShowingPayout = false
 
     var body: some View {
         ScrollView {
@@ -55,9 +54,6 @@ struct NotificationsSheet: View {
         .task(id: sessionStore.activeStore?.siteOrigin) {
             await viewModel.load(from: sessionStore)
         }
-        .sheet(isPresented: $isShowingPayout) {
-            PayoutSheet(summary: viewModel.payout)
-        }
     }
 
     private func row(for notification: MerchantNotification) -> some View {
@@ -78,7 +74,6 @@ struct NotificationsSheet: View {
         switch kind {
         case .newOrder: (.commeraIconOrders, CommeraTheme.Colors.brand, CommeraTheme.Colors.tint)
         case .lowStock: (.commeraIconPackage, CommeraTheme.Colors.warn, CommeraTheme.Colors.yellow)
-        case .payout: (.commeraIconWallet, CommeraTheme.Colors.good, CommeraTheme.Colors.mint)
         }
     }
 
@@ -91,8 +86,6 @@ struct NotificationsSheet: View {
         case .lowStock:
             guard let skuCode = notification.targetSKUCode else { return }
             dismissThen { onSelectLowStock(skuCode) }
-        case .payout:
-            isShowingPayout = true
         }
     }
 

@@ -2,6 +2,7 @@ package com.commera.mobile.ui.navigation
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -91,6 +92,10 @@ fun CommeraRootShell(
     }
 
     val currentOverlay = overlayStack.lastOrNull()
+
+    BackHandler(enabled = currentOverlay != null) {
+        overlayStack.removeLastOrNull()
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (currentOverlay != null) {

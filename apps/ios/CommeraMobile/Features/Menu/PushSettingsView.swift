@@ -24,8 +24,6 @@ struct PushSettingsView: View {
                     toggleRow("New orders", isOn: $push.preferences.newOrders)
                     rowDivider
                     toggleRow("Low stock", isOn: $push.preferences.lowStock)
-                    rowDivider
-                    toggleRow("Payouts", isOn: $push.preferences.payouts)
                 }
                 .groupedCardPadding()
 

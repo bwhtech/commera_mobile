@@ -48,11 +48,11 @@
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/notifications.png" alt="Notifications bottom sheet" width="240" /><br />
-      <sub><strong>Notifications Sheet</strong><br />New orders, low-stock alerts &amp; payouts</sub>
+      <sub><strong>Notifications Sheet</strong><br />New orders &amp; low-stock alerts</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/menu.png" alt="Menu hub" width="240" /><br />
-      <sub><strong>Menu Hub</strong><br />Store switcher, scanner, payouts &amp; dashboard links</sub>
+      <sub><strong>Menu Hub</strong><br />Store switcher, scanner &amp; dashboard links</sub>
     </td>
   </tr>
 </table>

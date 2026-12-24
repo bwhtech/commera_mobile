@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.commera.mobile.R
 import com.commera.mobile.core.notifications.MerchantNotification
 import com.commera.mobile.core.notifications.MerchantNotificationKind
-import com.commera.mobile.core.notifications.PayoutSummary
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSheetHeader
@@ -55,19 +54,14 @@ fun NotificationsSheet(
     val colors = CommeraThemeTokens.colors
 
     var notifications by remember { mutableStateOf<List<MerchantNotification>>(emptyList()) }
-    var payout by remember { mutableStateOf(PayoutSummary.storeDemo(session.activeStore)) }
     var hasLoaded by remember { mutableStateOf(false) }
-    var isShowingPayout by remember { mutableStateOf(false) }
     var readIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(session.activeStore?.siteOrigin) {
-        val (loaded, payoutSummary) = session.makeNotificationsRepository().fetchNotifications(
-            store = session.activeStore,
+        notifications = session.makeNotificationsRepository().fetchNotifications(
             ordersRepository = session.makeOrdersRepository(),
             catalogRepository = session.makeCatalogRepository(),
         )
-        notifications = loaded
-        payout = payoutSummary
         hasLoaded = true
     }
 
@@ -93,7 +87,6 @@ fun NotificationsSheet(
                         val (iconRes, iconColor, badgeFill) = when (item.kind) {
                             MerchantNotificationKind.NEW_ORDER -> Triple(R.drawable.ic_commera_orders, colors.brand, colors.tint)
                             MerchantNotificationKind.LOW_STOCK -> Triple(R.drawable.ic_commera_package, colors.warn, colors.yellow)
-                            MerchantNotificationKind.PAYOUT -> Triple(R.drawable.ic_commera_wallet, colors.good, colors.mint)
                         }
                         NotificationRow(
                             title = item.title,
@@ -117,7 +110,6 @@ fun NotificationsSheet(
                                             onSelectLowStock(code)
                                         }
                                     }
-                                    MerchantNotificationKind.PAYOUT -> isShowingPayout = true
                                 }
                             },
                         )
@@ -139,10 +131,6 @@ fun NotificationsSheet(
                 }
             }
         }
-    }
-
-    if (isShowingPayout) {
-        PayoutSheet(summary = payout, onDismiss = { isShowingPayout = false })
     }
 }
 
@@ -212,47 +200,5 @@ private fun NotificationRow(
             tint = colors.sub,
             modifier = Modifier.size(15.dp),
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PayoutSheet(
-    summary: PayoutSummary,
-    onDismiss: () -> Unit,
-) {
-    val colors = CommeraThemeTokens.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CommeraSpacing.xl)
-                .padding(bottom = CommeraSpacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
-        ) {
-            MerchantSheetHeader(title = "Next payout", onDismiss = onDismiss)
-
-            Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
-                Text(
-                    text = summary.formattedAmount,
-                    color = colors.ink,
-                    style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
-                )
-                Text(
-                    text = "Scheduled for ${summary.scheduledDateLabel}",
-                    color = colors.ink,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = summary.bankSummary,
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
     }
 }

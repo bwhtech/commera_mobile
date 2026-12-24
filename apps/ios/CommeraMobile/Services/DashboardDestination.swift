@@ -6,47 +6,34 @@ struct DashboardDestination: Hashable, Identifiable {
     let id: String
     let title: String
     let path: String
-    let isBridgeDemo: Bool
-
-    static let bridgePlayground = DashboardDestination(
-        id: "bridge-playground",
-        title: "WebView Bridge",
-        path: "/commera/bridge-demo",
-        isBridgeDemo: true
-    )
 
     static let flow = DashboardDestination(
         id: "flow",
         title: "Flow",
-        path: "/flow",
-        isBridgeDemo: false
+        path: "/flow"
     )
 
     static let customers = DashboardDestination(
         id: "customers",
         title: "Customers",
-        path: "/commera/customers",
-        isBridgeDemo: false
+        path: "/commera/customers"
     )
 
     static let discounts = DashboardDestination(
         id: "discounts",
         title: "Discounts",
-        path: "/commera/discounts",
-        isBridgeDemo: false
+        path: "/commera/discounts"
     )
 
     static let analytics = DashboardDestination(
         id: "analytics",
         title: "Analytics",
-        path: "/commera/analytics",
-        isBridgeDemo: false
+        path: "/commera/analytics"
     )
 
     static let storeSettings = DashboardDestination(
         id: "settings",
         title: "Store settings",
-        path: "/commera/settings",
-        isBridgeDemo: false
+        path: "/commera/settings"
     )
 }

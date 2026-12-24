@@ -9,7 +9,7 @@
      - **1 tap deep to edit:** Tapping any listing goes directly to a single **Edit product** screen with a sibling color switcher rail at the top (`Tomato` · `Onyx` · `Cream`), Price, Published toggle, and inline Size stock steppers + **Add to all**.
      - Heavy catalog setup (option matrices, bulk multi-color repricing, descriptions, SEO, collections) stays on desktop.
   4. **Low Stock & Barcode Scanner (Flat by Sellable SKU):** Both the **Low stock** tab and **Scan inventory** operate directly on individual sellable SKUs (`Color Size Item`) with quick `Set exact` and additive `Add (+)` stock adjustment modes and live preview.
-  5. **Notifications & Platform:** Per-type push toggles (New orders, Low stock, Payouts), Face ID / biometric lock, multi-store switcher, and full **English + Arabic RTL** support.
+  5. **Notifications & Platform:** Per-type push toggles (New orders, Low stock), Face ID / biometric lock, multi-store switcher, and full **English + Arabic RTL** support.
 
 ## Interactive Prototype (`prototype/commera-mobile.html`)
 
