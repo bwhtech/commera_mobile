@@ -1,6 +1,7 @@
 package com.commera.mobile.core.metrics
 
 import com.commera.mobile.core.catalog.AdminInventoryResponse
+import com.commera.mobile.core.catalog.DemoCatalogSeed
 import com.commera.mobile.core.models.AdminHomeResponse
 import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.models.AdminRevenueReport
@@ -16,10 +17,12 @@ import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.core.support.CurrencyFormatter
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 interface MetricsRepository {
     suspend fun fetchMetrics(store: StoreAccount, range: MetricsRange): HomeMetricsPayload
@@ -214,121 +217,90 @@ class DemoMetricsRepository : MetricsRepository {
     override suspend fun fetchMetrics(store: StoreAccount, range: MetricsRange): HomeMetricsPayload {
         val isSecondaryStore = store.siteOrigin == StoreAccount.hearthAndKilnDemo.siteOrigin
         val scale = if (isSecondaryStore) 0.72 else 1.0
+        val sales = 48260.0 * scale
+        val orders = (312 * scale).roundToInt()
+        val listings = DemoCatalogSeed.makeListings()
+        val liveCount = listings.count { it.isPublished }
+        val lowStockCount = listings.sumOf { it.lowStockSizes.size }
 
-        val axisLabels = when (range) {
-            MetricsRange.TODAY -> listOf("12 AM", "3 AM", "6 AM", "9 AM")
-            MetricsRange.YESTERDAY -> listOf("12 AM", "8 AM", "4 PM", "11 PM")
-            MetricsRange.LAST_7_DAYS -> listOf("Dec 8", "Dec 10", "Dec 12", "Dec 14")
-            MetricsRange.LAST_30_DAYS -> listOf("Nov 15", "Nov 25", "Dec 5", "Dec 14")
-        }
-
-        data class RangeValues(
-            val sales: Double,
-            val salesDelta: Double,
-            val orders: Int,
-            val ordersDelta: Double,
-            val sessions: Int,
-            val sessionsDelta: Double,
-            val conversion: Double,
-            val conversionDelta: Double,
-        )
-
-        val v = when (range) {
-            MetricsRange.TODAY -> RangeValues(4286.50 * scale, 18.6, (38 * scale).roundToInt(), 12.0, (1248 * scale).roundToInt(), 8.4, 3.05, 3.2)
-            MetricsRange.YESTERDAY -> RangeValues(5621.00 * scale, 6.5, (52 * scale).roundToInt(), 4.0, (1721 * scale).roundToInt(), 8.0, 3.02, -3.7)
-            MetricsRange.LAST_7_DAYS -> RangeValues(32856.00 * scale, 12.4, (302 * scale).roundToInt(), 8.0, (10413 * scale).roundToInt(), 11.0, 2.90, -2.7)
-            MetricsRange.LAST_30_DAYS -> RangeValues(128420.00 * scale, 23.8, (1142 * scale).roundToInt(), 16.0, (36405 * scale).roundToInt(), 12.0, 3.14, 3.6)
-        }
-
-        val rangeSeed = MetricsRange.entries.indexOf(range) * 4.0 + (if (isSecondaryStore) 3.0 else 0.0)
+        val firstDay = LocalDate.now().minusDays(29)
+        val dayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.US)
 
         val metrics = listOf(
             MetricSummary(
                 kind = MetricKind.TOTAL_SALES,
-                label = "Total sales",
-                value = v.sales,
-                formattedValue = CurrencyFormatter.format(v.sales, store.currencyCode),
-                deltaPercent = v.salesDelta,
-                series = makeSeries(rangeSeed, prior = false),
-                priorSeries = makeSeries(rangeSeed, prior = true),
+                label = "Revenue",
+                value = sales,
+                formattedValue = CurrencyFormatter.format(sales, store.currencyCode),
+                deltaPercent = 18.4,
+                series = salesSeries,
+                priorSeries = emptyList(),
             ),
             MetricSummary(
                 kind = MetricKind.ORDERS,
                 label = "Orders",
-                value = v.orders.toDouble(),
-                formattedValue = CurrencyFormatter.formatInteger(v.orders),
-                deltaPercent = v.ordersDelta,
-                series = makeSeries(rangeSeed + 1.0, prior = false),
-                priorSeries = makeSeries(rangeSeed + 1.0, prior = true),
+                value = orders.toDouble(),
+                formattedValue = CurrencyFormatter.formatInteger(orders),
+                deltaPercent = 12.0,
+                series = ordersSeries,
+                priorSeries = emptyList(),
             ),
             MetricSummary(
                 kind = MetricKind.SESSIONS,
-                label = "Sessions",
-                value = v.sessions.toDouble(),
-                formattedValue = CurrencyFormatter.formatInteger(v.sessions),
-                deltaPercent = v.sessionsDelta,
-                series = makeSeries(rangeSeed + 2.0, prior = false),
-                priorSeries = makeSeries(rangeSeed + 2.0, prior = true),
+                label = "Products live",
+                value = liveCount.toDouble(),
+                formattedValue = CurrencyFormatter.formatInteger(liveCount),
+                deltaPercent = 9.1,
+                series = emptyList(),
+                priorSeries = emptyList(),
             ),
             MetricSummary(
                 kind = MetricKind.CONVERSION,
-                label = "Conversion",
-                value = v.conversion,
-                formattedValue = CurrencyFormatter.formatPercent(v.conversion),
-                deltaPercent = v.conversionDelta,
-                series = makeSeries(rangeSeed + 3.0, prior = false),
-                priorSeries = makeSeries(rangeSeed + 3.0, prior = true),
+                label = "Low stock",
+                value = lowStockCount.toDouble(),
+                formattedValue = CurrencyFormatter.formatInteger(lowStockCount),
+                deltaPercent = 0.0,
+                series = emptyList(),
+                priorSeries = emptyList(),
             ),
         )
 
-        val attention = if (isSecondaryStore) {
-            AttentionCounts(ordersToShip = 3, unpaidOrders = 1, lowStock = 4)
+        val topIds = if (isSecondaryStore) {
+            listOf("SAV-TASK-LAMP-GRAPHITE" to 52, "SAV-WOOD-STOOL-GREY" to 41, "SAV-STONEWARE-CUPS-SAND" to 67)
         } else {
-            AttentionCounts(ordersToShip = 6, unpaidOrders = 2, lowStock = 5)
+            listOf("SAV-STUDIO-CHAIR-BLACK" to 58, "SAV-DOME-PENDANT-BRASS" to 47, "SAV-ROUND-VASE-IVORY" to 96)
         }
-
-        val units = when (range) {
-            MetricsRange.TODAY -> listOf(12, 9, 8)
-            MetricsRange.YESTERDAY -> listOf(18, 11, 7)
-            MetricsRange.LAST_7_DAYS -> listOf(64, 48, 35)
-            MetricsRange.LAST_30_DAYS -> listOf(201, 188, 121)
-        }
-
-        val topProducts = if (isSecondaryStore) {
-            listOf(
-                TopProductMetric("SAV-GRATIN-SAFFRON", "Gratin Pan", "Saffron", units[0], units[0] * 56.0, "#e0a52a"),
-                TopProductMetric("SAV-COLANDER-STD", "Colander", "22 cm", units[1], units[1] * 46.0, "#696a70"),
-                TopProductMetric("SAV-BUTTER-DISH", "Butter Dish", null, units[2], units[2] * 34.0, "#e8e0cc"),
-            )
-        } else {
-            listOf(
-                TopProductMetric("SAV-DUTCH-OVEN-TOMATO", "Dutch Oven", "Tomato", units[0], units[0] * 128.0, "#c94a32"),
-                TopProductMetric("SAV-COFFEE-POT-SAND", "Coffee Pot", "Sand", units[1], units[1] * 68.0, "#d4c1a3"),
-                TopProductMetric("SAV-ENAMEL-CUP-JADE", "Enamel Cup", "Jade", units[2], units[2] * 24.0, "#4f8a74"),
+        val topProducts = topIds.map { (id, units) ->
+            val listing = listings.first { it.id == id }
+            TopProductMetric(
+                id = id,
+                title = listing.title,
+                optionLabel = listing.optionLabel,
+                unitsSold = units,
+                revenue = units * listing.price,
+                swatchHex = listing.swatchHex,
+                imagePath = listing.imagePath,
             )
         }
 
         return HomeMetricsPayload(
             storeName = store.storeName,
             currency = store.currencyCode,
-            range = range,
-            axisLabels = axisLabels,
+            range = MetricsRange.LAST_30_DAYS,
+            axisLabels = listOf(0L, 9L, 19L, 29L).map { firstDay.plusDays(it).format(dayFormat) },
             metrics = metrics,
-            attention = attention,
+            attention = AttentionCounts(ordersToShip = 6, unpaidOrders = 2, lowStock = lowStockCount),
             topProducts = topProducts,
         )
     }
 
-    private fun makeSeries(seed: Double, prior: Boolean): List<Double> {
-        val base = if (prior) {
-            listOf(9.0, 15.0, 12.0, 17.0, 14.0, 31.0, 34.0, 32.0, 28.0, 34.0, 52.0, 48.0, 54.0, 46.0, 47.0, 63.0, 59.0, 61.0, 72.0, 64.0, 69.0)
-        } else {
-            listOf(7.0, 10.0, 9.0, 24.0, 30.0, 26.0, 22.0, 32.0, 48.0, 49.0, 44.0, 55.0, 72.0, 70.0, 62.0, 69.0, 83.0, 81.0, 75.0, 92.0, 98.0)
-        }
-        val effectiveSeed = seed + (if (prior) 9.0 else 0.0)
-        return base.mapIndexed { index, value ->
-            val offset = if (effectiveSeed == 0.0) 0.0 else sin(effectiveSeed * 1.6 * index) * 10.0
-            min(99.0, max(3.0, value + offset))
-        }
-    }
+    private val salesSeries = listOf(
+        22.0, 30.0, 27.0, 38.0, 46.0, 35.0, 29.0, 34.0, 42.0, 40.0, 51.0, 58.0, 45.0, 38.0, 44.0,
+        52.0, 49.0, 61.0, 70.0, 57.0, 48.0, 55.0, 66.0, 63.0, 74.0, 86.0, 72.0, 65.0, 78.0, 94.0,
+    )
+
+    private val ordersSeries = listOf(
+        28.0, 26.0, 33.0, 41.0, 39.0, 30.0, 34.0, 45.0, 43.0, 36.0, 48.0, 55.0, 50.0, 41.0, 47.0,
+        58.0, 54.0, 49.0, 63.0, 67.0, 52.0, 59.0, 71.0, 64.0, 69.0, 80.0, 76.0, 68.0, 83.0, 90.0,
+    )
 }

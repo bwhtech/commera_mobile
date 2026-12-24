@@ -286,6 +286,7 @@ object DemoCatalogSeed {
         val swatch: String?,
         val price: Double,
         val active: Boolean,
+        val photo: String,
         val units: List<UnitSeed>,
     )
 
@@ -294,59 +295,76 @@ object DemoCatalogSeed {
     fun makeListings(): List<ProductListing> {
         val products = listOf(
             ProductSeed(
-                "Dutch Oven",
+                "Studio Chair",
                 listOf(
-                    GroupSeed("Tomato", "#c94a32", 128.0, true, listOf(UnitSeed("22 cm", 12, "8901003110"), UnitSeed("26 cm", 3, "8901003111"))),
-                    GroupSeed("Onyx", "#2b2d30", 136.0, true, listOf(UnitSeed("22 cm", 8, "8901003112"), UnitSeed("26 cm", 0, "8901003113"))),
-                    GroupSeed("Cream", "#e8e0cc", 128.0, true, listOf(UnitSeed("22 cm", 6, "8901003114"), UnitSeed("26 cm", 9, "8901003115"))),
+                    GroupSeed("Black", "#2b2d30", 189.0, true, "chair", listOf(UnitSeed(null, 12, "8901003110"))),
                 ),
             ),
             ProductSeed(
-                "Coffee Pot",
+                "Dome Pendant",
                 listOf(
-                    GroupSeed("Sand", "#d4c1a3", 68.0, true, listOf(UnitSeed("600 ml", 3, "8901003120"), UnitSeed("1 L", 7, "8901003121"))),
-                    GroupSeed("White", "#eceae4", 68.0, true, listOf(UnitSeed("600 ml", 9, "8901003122"), UnitSeed("1 L", 4, "8901003123"))),
+                    GroupSeed("Brass", "#b0894f", 145.0, true, "pendant", listOf(UnitSeed("Small", 9, "8901003120"), UnitSeed("Large", 3, "8901003121"))),
+                    GroupSeed("White", "#eceae4", 145.0, true, "pendant-white", listOf(UnitSeed("Small", 14, "8901003122"), UnitSeed("Large", 8, "8901003123"))),
                 ),
             ),
             ProductSeed(
-                "Enamel Cup",
+                "Round Vase",
                 listOf(
-                    GroupSeed("Jade", "#4f8a74", 24.0, true, listOf(UnitSeed(null, 26, "8901003130"))),
-                    GroupSeed("Seafoam", "#9ac4b4", 24.0, true, listOf(UnitSeed(null, 16, "8901003131"))),
-                    GroupSeed("Sky", "#8db4d4", 26.0, false, listOf(UnitSeed(null, 10, "8901003132"))),
+                    GroupSeed("Ivory", "#e8e0d2", 68.0, true, "vase", listOf(UnitSeed("Medium", 11, "8901003124"), UnitSeed("Large", 0, "8901003125"))),
                 ),
             ),
             ProductSeed(
-                "Gratin Pan",
+                "Desk Planter",
                 listOf(
-                    GroupSeed("Saffron", "#e0a52a", 56.0, true, listOf(UnitSeed("Medium", 9, "8901003140"), UnitSeed("Large", 7, "8901003141"))),
-                    GroupSeed("Apricot", "#e39468", 56.0, true, listOf(UnitSeed("Medium", 11, "8901003142"), UnitSeed("Large", 6, "8901003143"))),
-                    GroupSeed("Tangerine", "#d65f34", 62.0, true, listOf(UnitSeed("Medium", 8, "8901003144"), UnitSeed("Large", 0, "8901003145"))),
+                    GroupSeed("Mint", "#a9dccb", 24.0, true, "planter", listOf(UnitSeed("Small", 26, "8901003126"), UnitSeed("Large", 12, "8901003127"))),
                 ),
             ),
             ProductSeed(
-                "Colander",
+                "Everyday Mug",
                 listOf(
-                    GroupSeed(null, null, 46.0, true, listOf(UnitSeed("18 cm", 2, "8901003150"), UnitSeed("22 cm", 11, "8901003151"), UnitSeed("26 cm", 6, "8901003152"))),
+                    GroupSeed("White", "#eceae4", 18.0, true, "mug", listOf(UnitSeed(null, 40, "8901003130"))),
                 ),
             ),
             ProductSeed(
-                "Delft Jug",
+                "Velvet Sofa",
                 listOf(
-                    GroupSeed(null, null, 58.0, true, listOf(UnitSeed(null, 0, "8901003160"))),
+                    GroupSeed("Forest", "#1f4f47", 1290.0, true, "sofa", listOf(UnitSeed("2 seat", 4, "8901003140"), UnitSeed("3 seat", 6, "8901003141"))),
                 ),
             ),
             ProductSeed(
-                "Saucepan",
+                "Dining Chair",
                 listOf(
-                    GroupSeed("Butter", "#ead074", 64.0, false, listOf(UnitSeed("16 cm", 10, "8901003170"), UnitSeed("20 cm", 8, "8901003171"))),
-                    GroupSeed("Sage", "#8ea48d", 68.0, false, listOf(UnitSeed("16 cm", 6, "8901003172"), UnitSeed("20 cm", 6, "8901003173"))),
+                    GroupSeed("Dove", "#8d8a88", 165.0, true, "dining", listOf(UnitSeed(null, 22, "8901003142"))),
                 ),
             ),
             ProductSeed(
-                "Butter Dish",
+                "Stoneware Cups",
                 listOf(
-                    GroupSeed(null, null, 34.0, true, listOf(UnitSeed(null, 14, "8901003180"))),
+                    GroupSeed("Sand", "#d8c3a0", 42.0, true, "cups", listOf(UnitSeed("Set of 2", 18, "8901003150"), UnitSeed("Set of 4", 3, "8901003151"))),
+                ),
+            ),
+            ProductSeed(
+                "Task Lamp",
+                listOf(
+                    GroupSeed("Graphite", "#4b4d50", 95.0, true, "task", listOf(UnitSeed(null, 16, "8901003152"))),
+                ),
+            ),
+            ProductSeed(
+                "Wood Stool",
+                listOf(
+                    GroupSeed("Grey", "#b9bcc0", 79.0, true, "stool", listOf(UnitSeed(null, 13, "8901003160"))),
+                ),
+            ),
+            ProductSeed(
+                "Amber Candle",
+                listOf(
+                    GroupSeed(null, null, 28.0, true, "candle", listOf(UnitSeed(null, 5, "8901003170"))),
+                ),
+            ),
+            ProductSeed(
+                "Steel Bottle",
+                listOf(
+                    GroupSeed("Sage", "#5f8a6b", 32.0, false, "bottle", listOf(UnitSeed("500 ml", 21, "8901003180"), UnitSeed("750 ml", 17, "8901003181"))),
                 ),
             ),
         )
@@ -364,6 +382,7 @@ object DemoCatalogSeed {
                     title = product.name,
                     optionLabel = group.label,
                     swatchHex = group.swatch,
+                    imagePaths = listOf("file:///android_asset/demo/${group.photo}.webp"),
                     defaultRate = group.price,
                     currency = CURRENCY,
                     isPublished = group.active,

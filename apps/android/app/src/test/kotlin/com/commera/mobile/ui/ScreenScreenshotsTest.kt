@@ -212,7 +212,7 @@ class ScreenScreenshotsTest {
             }
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Studio Chair").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage(filePath = outputFile("products_grid.png"))
 
@@ -235,14 +235,14 @@ class ScreenScreenshotsTest {
                 CompositionLocalProvider(LocalAppSession provides session) {
                     CommeraRootShell(
                         initialTab = AppTab.PRODUCTS,
-                        initialOverlay = NavOverlayRoute.EditProduct("SAV-DUTCH-OVEN-TOMATO", "8901003111"),
+                        initialOverlay = NavOverlayRoute.EditProduct("SAV-DOME-PENDANT-BRASS", "8901003121"),
                     )
                 }
             }
         }
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Edit product").fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("Dome Pendant").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage(filePath = outputFile("edit_product.png"))
     }
@@ -280,7 +280,7 @@ class ScreenScreenshotsTest {
             }
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Studio Chair").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage(filePath = outputFile("scan_inventory_matched.png"))
     }
