@@ -46,7 +46,7 @@ data class DashboardDestination(
             path = "/commera/settings",
         )
 
-        val allDestinations = listOf(flow, customers, discounts, analytics, storeSettings)
+        val allDestinations = listOf(customers, discounts, analytics, storeSettings)
     }
 }
 

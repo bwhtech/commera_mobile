@@ -40,9 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.ui.components.CommeraMark
 import com.commera.mobile.ui.components.MerchantCard
@@ -154,6 +159,17 @@ fun StoreSignInScreen(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                 }
+
+                Text(
+                    text = buildAnnotatedString {
+                        append("By continuing, you agree to the ")
+                        withLink(LinkAnnotation.Url("https://commera.app/terms/#mobile-app", TextLinkStyles(SpanStyle(color = colors.brand)))) {
+                            append("terms of use")
+                        }
+                    },
+                    color = colors.sub,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
 

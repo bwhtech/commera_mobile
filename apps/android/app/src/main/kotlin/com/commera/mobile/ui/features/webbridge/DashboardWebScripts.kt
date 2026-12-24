@@ -13,7 +13,7 @@ internal object DashboardWebScripts {
             ""
         } else {
             val flowBlock = if (!isFlowDestination) {
-                ""
+                "Object.defineProperty(window, 'can_use_flow', { value: false });"
             } else {
                 """
                 if ((location.pathname === '/flow' || location.pathname.startsWith('/flow/')) && !window.__commeraFlowPatched) {

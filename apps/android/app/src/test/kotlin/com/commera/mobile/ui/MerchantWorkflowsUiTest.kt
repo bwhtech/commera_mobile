@@ -230,6 +230,8 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("Privacy policy").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Next payout").assertDoesNotExist()
         composeRule.onNodeWithText("WebView Bridge Playground").assertDoesNotExist()
+        composeRule.onNodeWithText("Flow").assertDoesNotExist()
+        composeRule.onNodeWithText("Report content or user").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("Notifications").performScrollTo().performClick()
         composeRule.waitUntil(5_000) {

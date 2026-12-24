@@ -396,6 +396,7 @@ private fun DashboardWebContainer(
                         if (!request.isForMainFrame) return false
                         val url = request.url.toString()
                         val reqChecker = requests ?: return true
+                        if (reqChecker.isFlowPage(url)) return true
                         if (!reqChecker.isDashboard(url)) {
                             val path = request.url.path.orEmpty()
                             if (path == "/login" || path.startsWith("/login/")) {

@@ -235,6 +235,7 @@ internal class AndroidDashboardBridge(
                                     onFailure("Your store session has expired. Connect your store again to continue.")
                                     InterceptOutcome.Response(emptyHtmlResponse(401, "Unauthorized"))
                                 }
+                                !isFlowDestination && requests.isFlowPage(resolved) -> InterceptOutcome.Response(emptyHtmlResponse(403, "Forbidden"))
                                 hop < 2 && requests.isDashboard(resolved) -> InterceptOutcome.FollowRedirect(resolved)
                                 else -> InterceptOutcome.Response(emptyHtmlResponse(403, "Forbidden"))
                             }
@@ -247,6 +248,7 @@ internal class AndroidDashboardBridge(
                             val contentType = resp.header("Content-Type").orEmpty()
                             if (resp.code in 200..299 && contentType.contains("text/html", ignoreCase = true)) {
                                 val html = resp.body?.string().orEmpty()
+                                    .replace(Regex("<script[^>]*flow_launcher[^>]*></script>"), "")
                                 val patched = DashboardWebScripts.injectHeadScript(
                                     html,
                                     DashboardWebScripts.buildPreInjectScript(

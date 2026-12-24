@@ -57,6 +57,7 @@ class DashboardWebBridgeTest {
         val liveDashboard = DashboardWebScripts.buildPreInjectScript(isFlowDestination = false, isLive = true)
         assertTrue(liveDashboard.contains("callApi"))
         assertFalse(liveDashboard.contains("flowHandshake"))
+        assertTrue(liveDashboard.contains("'can_use_flow', { value: false }"))
 
         val demoScript = DashboardWebScripts.buildPreInjectScript(isFlowDestination = false, isLive = false)
         assertTrue(demoScript.contains("window.commeraMobile"))
@@ -215,6 +216,18 @@ class DashboardWebBridgeTest {
             assertNotNull(loginRedirectResp)
             assertEquals(401, loginRedirectResp!!.statusCode)
             assertTrue(failureMessage?.contains("session has expired") == true)
+            server.takeRequest(2, TimeUnit.SECONDS)
+
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/flow"))
+            val dashboardToFlowResp = AndroidDashboardBridge.interceptMainFrameDocument(
+                url = "$baseOrigin/commera/discounts",
+                requests = requests,
+                authorization = "token k:s",
+                isFlowDestination = false,
+                httpClient = httpClient,
+                onFailure = { failureMessage = it },
+            )
+            assertEquals(403, dashboardToFlowResp!!.statusCode)
             server.takeRequest(2, TimeUnit.SECONDS)
 
             // 5. HTTP 500 triggers failure and avoids WebView double fetch
