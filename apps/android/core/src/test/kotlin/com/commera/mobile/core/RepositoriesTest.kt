@@ -36,7 +36,7 @@ class RepositoriesTest {
     @Test
     fun `demo metrics, orders, and catalog support full merchant mutations`() = runTest {
         val metricsRepo = DemoMetricsRepository()
-        val payload = metricsRepo.fetchMetrics(StoreAccount.formaHomeDemo, MetricsRange.TODAY)
+        val payload = metricsRepo.fetchMetrics(StoreAccount.formaHomeDemo, MetricsRange.LAST_30_DAYS)
         assertEquals(4, payload.metrics.size)
         assertEquals(MetricKind.TOTAL_SALES, payload.metrics[0].kind)
         assertEquals(6, payload.attention.ordersToShip)
@@ -49,7 +49,7 @@ class RepositoriesTest {
         assertTrue(paid.isPaid)
         assertEquals(OrderTabFilter.TO_SHIP, paid.tabStatus)
 
-        // Partial multi-package shipment on #1048 (3 units across 2 lines)
+        // Partial multi-package shipment on #1048 (4 units across 3 lines)
         val detail1048 = ordersRepo.fetchOrder("1048")
         val firstLine = detail1048.items[0]
         val partial = ordersRepo.shipOrder(
@@ -70,8 +70,8 @@ class RepositoriesTest {
         assertEquals("delivered", delivered.packages[0].status)
 
         val catalogRepo = DemoCatalogRepository()
-        assertEquals(16, catalogRepo.fetchListings().size)
-        assertEquals(28, DemoCatalogSeed.makeSkus().size)
+        assertEquals(13, catalogRepo.fetchListings().size)
+        assertEquals(20, DemoCatalogSeed.makeSkus().size)
         val sku = catalogRepo.lookupSKU("8901003110")!!
         assertEquals(12, sku.stock)
         val updatedSku = catalogRepo.adjustStock(sku, StockAdjustMode.ADD, 5)

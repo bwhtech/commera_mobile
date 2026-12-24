@@ -421,18 +421,18 @@ class DemoOrdersRepository(
 
         private fun makeSeed(referenceDate: LocalDate): List<DemoOrderRecord> {
             val seed = listOf(
-                SeedRow("Olivia Bennett", 9, 38, OrderTabFilter.TO_SHIP, listOf(0, 10, 10)),
-                SeedRow("Noah Williams", 9, 21, OrderTabFilter.TO_SHIP, listOf(6)),
-                SeedRow("Amelia Chen", 8, 57, OrderTabFilter.SHIPPED, listOf(13, 11)),
-                SeedRow("James Wilson", 8, 34, OrderTabFilter.UNPAID, listOf(19, 2)),
-                SeedRow("Sofia Patel", 7, 56, OrderTabFilter.TO_SHIP, listOf(10, 11)),
-                SeedRow("Lucas Martin", 7, 12, OrderTabFilter.SHIPPED, listOf(4)),
-                SeedRow("Maya Davis", 18, 45, OrderTabFilter.UNPAID, listOf(6, 19)),
-                SeedRow("Ethan Brooks", 17, 10, OrderTabFilter.TO_SHIP, listOf(10, 15)),
-                SeedRow("Ava Johnson", 16, 35, OrderTabFilter.TO_SHIP, listOf(0, 27)),
-                SeedRow("Isaac Garcia", 13, 15, OrderTabFilter.CLOSED, listOf(20)),
-                SeedRow("Hana Kim", 11, 32, OrderTabFilter.TO_SHIP, listOf(17, 14)),
-                SeedRow("Leah Scott", 10, 9, OrderTabFilter.CLOSED, listOf(8, 8)),
+                SeedRow("Olivia Bennett", 9, 38, OrderTabFilter.TO_SHIP, listOf(0, 5, 9, 9)),
+                SeedRow("Noah Williams", 9, 21, OrderTabFilter.TO_SHIP, listOf(5)),
+                SeedRow("Amelia Chen", 8, 57, OrderTabFilter.SHIPPED, listOf(13, 7)),
+                SeedRow("James Wilson", 8, 34, OrderTabFilter.UNPAID, listOf(15, 17)),
+                SeedRow("Sofia Patel", 7, 56, OrderTabFilter.TO_SHIP, listOf(1, 1)),
+                SeedRow("Lucas Martin", 7, 12, OrderTabFilter.SHIPPED, listOf(11)),
+                SeedRow("Maya Davis", 18, 45, OrderTabFilter.UNPAID, listOf(16, 16)),
+                SeedRow("Ethan Brooks", 17, 10, OrderTabFilter.TO_SHIP, listOf(12, 12)),
+                SeedRow("Ava Johnson", 16, 35, OrderTabFilter.TO_SHIP, listOf(3, 9)),
+                SeedRow("Isaac Garcia", 13, 15, OrderTabFilter.CLOSED, listOf(7)),
+                SeedRow("Hana Kim", 11, 32, OrderTabFilter.TO_SHIP, listOf(0)),
+                SeedRow("Leah Scott", 10, 9, OrderTabFilter.CLOSED, listOf(14)),
             )
 
             val skus = DemoCatalogSeed.makeSkus()

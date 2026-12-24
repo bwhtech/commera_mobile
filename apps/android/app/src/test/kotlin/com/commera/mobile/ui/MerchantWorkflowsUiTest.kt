@@ -160,7 +160,7 @@ class MerchantWorkflowsUiTest {
 
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Products")).performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Studio Chair").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Menu")).performClick()
@@ -289,7 +289,7 @@ class MerchantWorkflowsUiTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Ship order").fetchSemanticsNodes().isNotEmpty()
         }
-        // Decrement Enamel Cup (qty 2 -> 1) so 1 unit remains unfulfilled for a later shipment.
+        // Decrement Everyday Mug (qty 2 -> 1) so 1 unit remains unfulfilled for a later shipment.
         composeRule.onNodeWithTag("decShipQty_8901003130").performClick()
         composeRule.onNodeWithText("1 item will remain unfulfilled for a later shipment.").assertIsDisplayed()
         composeRule.onNodeWithTag("trackingNumberField").performScrollTo().performTextInput("1Z999AA101")
@@ -320,7 +320,7 @@ class MerchantWorkflowsUiTest {
         }
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Dome Pendant").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNodeWithTag("toggleProductLayoutButton").performClick()
@@ -331,9 +331,9 @@ class MerchantWorkflowsUiTest {
 
         composeRule.onNodeWithText("All").performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Dome Pendant").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText("Dutch Oven").onFirst().performClick()
+        composeRule.onAllNodesWithText("Dome Pendant").onFirst().performClick()
 
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Edit product").fetchSemanticsNodes().isNotEmpty()
@@ -347,13 +347,13 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("Add stock").performClick()
 
         composeRule.waitUntil(5_000) {
-            val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dutch Oven" } }
-            saved.sizes.first().stock == 17
+            val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }
+            saved.sizes.first().stock == 14
         }
         composeRule.onNodeWithTag("saveProductChangesButton").assertIsEnabled().performClick()
 
         composeRule.waitUntil(5_000) {
-            val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dutch Oven" } }
+            val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }
             kotlin.math.abs(saved.price - 142.0) < 0.01
         }
     }
@@ -383,9 +383,9 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithTag("findVariantButton").performClick()
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Dutch Oven").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Studio Chair").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Tomato · 22 cm · 12 in stock").assertIsDisplayed()
+        composeRule.onNodeWithText("Black · 12 in stock").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
         composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
@@ -393,7 +393,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithTag("scannerSubmitButton").assertIsEnabled().performClick()
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Tomato · 22 cm · 14 in stock").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Black · 14 in stock").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNodeWithText("Add (+)").performClick()
@@ -401,7 +401,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithTag("scannerSubmitButton").performClick()
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Tomato · 22 cm · 15 in stock").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Black · 15 in stock").fetchSemanticsNodes().isNotEmpty()
         }
     }
 }

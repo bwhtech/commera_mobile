@@ -242,6 +242,7 @@ class AppSessionController(
 
     fun resolveMediaUrl(path: String?): String? {
         val store = activeStore
+        if (store?.isDemo == true) return path
         return if (store != null) {
             CommeraMediaUrlResolver(store.siteOrigin).resolve(path)
         } else {
