@@ -73,8 +73,9 @@ fun FloatingBottomBar(
                     modifier = Modifier.padding(horizontal = if (compact) 2.dp else 6.dp).size(if (compact) 48.dp else 52.dp),
                     onClick = onOpenSearch,
                     shape = CircleShape,
-                    color = colors.ink,
-                    contentColor = colors.paper,
+                    color = colors.paper,
+                    contentColor = colors.ink,
+                    border = BorderStroke(1.dp, colors.line),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
