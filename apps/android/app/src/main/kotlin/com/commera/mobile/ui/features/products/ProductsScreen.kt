@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -378,95 +379,69 @@ private fun ProductGridCard(
             .fillMaxWidth()
             .clickable(onClick = onClick),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.16f),
-        ) {
-            AuthenticatedProductImage(
-                path = listing.imagePath,
-                swatchHex = listing.swatchHex,
-                modifier = Modifier.fillMaxSize(),
-                cornerRadius = 16.dp,
-            )
-            listing.flagLabel?.let { flag ->
-                StatusPill(
-                    text = flag,
-                    tone = listing.stockTone.toPillTone(),
-                    showsDot = false,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(CommeraSpacing.sm),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            text = listing.title,
-            color = colors.ink,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        AuthenticatedProductImage(
+            path = listing.imagePath,
+            swatchHex = listing.swatchHex,
+            modifier = Modifier.fillMaxWidth().aspectRatio(0.82f),
+            cornerRadius = 16.dp,
         )
-
         Row(
-            modifier = Modifier.padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
         ) {
-            SwatchDot(hex = listing.swatchHex)
             Text(
-                text = listing.subtitle,
-                color = colors.sub,
-                style = MaterialTheme.typography.bodyMedium,
+                text = listing.title,
+                color = colors.ink,
+                style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
+                color = colors.ink,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
             )
         }
-
-        val priceFormatted = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency)
-        val defaultRate = listing.defaultRate
-        if (listing.isOnSale && defaultRate != null) {
-            Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = priceFormatted,
-                        color = colors.ink,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    )
-                    Text(
-                        text = CurrencyFormatter.formatCompactPrice(defaultRate, listing.currency),
-                        color = colors.sub,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            textDecoration = TextDecoration.LineThrough,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    )
-                }
+        Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+            val stockWord = if (listing.hasMultipleSizes && listing.lowStockSizes.isNotEmpty()) "total" else "in stock"
+            Text(
+                text = if (listing.totalStock > 0) "${listing.subtitle} · ${listing.totalStock} $stockWord" else listing.subtitle,
+                color = colors.sub,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                modifier = Modifier.weight(1f),
+            )
+            listing.defaultRate?.takeIf { listing.isOnSale }?.let { fullPrice ->
                 Text(
-                    text = listing.lowStockSummary,
-                    color = listing.stockTone.textColor(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = CurrencyFormatter.formatCompactPrice(fullPrice, listing.currency),
+                    color = colors.sub,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        textDecoration = TextDecoration.LineThrough,
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
             }
-        } else {
-            val stockScope = when {
-                !listing.hasMultipleSizes || listing.lowStockSizes.isEmpty() -> "in stock"
-                listing.sizes.any { it.isOutOfStock } -> "in other sizes"
-                else -> "across all sizes"
-            }
+        }
+        listing.flagLabel?.let { flag ->
+            val tone = listing.stockTone.textColor()
             Text(
-                text = if (listing.totalStock > 0) "$priceFormatted · ${listing.totalStock} $stockScope" else priceFormatted,
-                color = colors.ink,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp),
+                text = flag,
+                color = tone,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             )
+            listing.lowStockSizes.firstOrNull()?.let { lowest ->
+                Box(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(colors.line, CircleShape),
+                ) {
+                    val level = lowest.stock.toFloat() / (lowest.lowStockLevel * 2).coerceAtLeast(1)
+                    Box(Modifier.fillMaxWidth(level.coerceIn(0f, 1f)).height(4.dp).background(tone, CircleShape))
+                }
+            }
         }
     }
 }

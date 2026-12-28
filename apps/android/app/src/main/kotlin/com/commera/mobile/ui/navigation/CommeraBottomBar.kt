@@ -43,7 +43,8 @@ import kotlin.math.sqrt
 
 private val SearchButtonSize = 56.dp
 private val SearchArcRadius = 36.dp
-private val SearchArcFillet = 8.dp
+private val SearchArcFillet = 10.dp
+private val SearchCenterDrop = 14.dp
 
 @Composable
 fun CommeraBottomBar(
@@ -88,7 +89,7 @@ fun CommeraBottomBar(
 
         Surface(
             onClick = onOpenSearch,
-            modifier = Modifier.offset(y = -SearchButtonSize / 2).size(SearchButtonSize),
+            modifier = Modifier.offset(y = SearchCenterDrop - SearchButtonSize / 2).size(SearchButtonSize),
             shape = CircleShape,
             color = colors.ink,
             contentColor = colors.paper,
@@ -135,11 +136,13 @@ private fun DrawScope.topEdgePath() = Path().apply {
     val radius = SearchArcRadius.toPx()
     val fillet = SearchArcFillet.toPx()
     val centerX = size.width / 2
-    val filletOffset = sqrt((radius + fillet) * (radius + fillet) - fillet * fillet)
-    val angle = Math.toDegrees(atan2(fillet, filletOffset).toDouble()).toFloat()
+    val drop = SearchCenterDrop.toPx()
+    val rise = fillet + drop
+    val filletOffset = sqrt((radius + fillet) * (radius + fillet) - rise * rise)
+    val angle = Math.toDegrees(atan2(rise, filletOffset).toDouble()).toFloat()
     moveTo(0f, 0f)
     arcTo(Rect(Offset(centerX - filletOffset, -fillet), fillet), 90f, angle - 90f, false)
-    arcTo(Rect(Offset(centerX, 0f), radius), 180f + angle, 180f - 2 * angle, false)
+    arcTo(Rect(Offset(centerX, drop), radius), 180f + angle, 180f - 2 * angle, false)
     arcTo(Rect(Offset(centerX + filletOffset, -fillet), fillet), 180f - angle, angle - 90f, false)
     lineTo(size.width, 0f)
 }

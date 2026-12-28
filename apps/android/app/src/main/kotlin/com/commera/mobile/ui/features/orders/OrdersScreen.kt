@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -51,7 +51,6 @@ import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoaderIllustration
-import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.SearchFieldBar
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
@@ -224,12 +223,11 @@ fun OrdersScreen(
                                     )
                                 }
                             }
-                            itemsIndexed(
+                            items(
                                 items = group.orders,
-                                key = { _, o -> "${group.id}-${o.id}" },
-                            ) { idx, order ->
+                                key = { o -> "${group.id}-${o.id}" },
+                            ) { order ->
                                 Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-                                    if (idx > 0) MerchantHairlineDivider()
                                     OrderRow(
                                         order = order,
                                         caption = state.rowCaption(order),
@@ -292,59 +290,55 @@ private fun OrderRow(
     onClick: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
+    val (status, statusColor) = when {
+        order.tabStatus == OrderTabFilter.UNPAID -> order.paymentLabel to colors.bad
+        order.fulfilmentStateKey == "to_fulfil" -> "To ship" to colors.hot
+        order.tabStatus == OrderTabFilter.TO_SHIP -> order.fulfilmentLabel to colors.hot
+        else -> order.fulfilmentLabel to colors.sub
+    }
+    val owesPayment = !order.isPaid && order.tabStatus != OrderTabFilter.UNPAID && order.fulfilmentStateKey != "cancelled"
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(vertical = CommeraSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
             Text(
-                text = order.displayNumber,
+                text = order.customerName,
                 color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            if (caption.isNotEmpty()) {
-                Text(
-                    text = caption,
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                    overflow = TextOverflow.Ellipsis,
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
             Text(
                 text = CurrencyFormatter.format(order.grandTotal, order.currency),
                 color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
             )
         }
-
-        val itemWord = if (order.itemCount == 1) "item" else "items"
         Text(
-            text = "${order.customerName} · ${order.itemCount} $itemWord",
-            color = colors.ink,
+            text = if (order.itemCount == 1) "1 item" else "${order.itemCount} items",
+            color = colors.sub,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-
-        OrderStatusPills(
-            isPaid = order.isPaid,
-            paymentLabel = order.paymentLabel,
-            fulfilmentStateKey = order.fulfilmentStateKey,
-            fulfilmentLabel = order.fulfilmentLabel,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+            Text(
+                text = listOf(order.displayNumber, caption).filter { it.isNotEmpty() }.joinToString(" · "),
+                color = colors.sub,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = if (owesPayment) "${order.paymentLabel} · $status" else status,
+                color = statusColor,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
     }
 }
 

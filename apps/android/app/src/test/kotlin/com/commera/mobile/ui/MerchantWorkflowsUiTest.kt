@@ -346,7 +346,7 @@ class MerchantWorkflowsUiTest {
             composeRule.onAllNodesWithText("Olivia Bennett", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("To ship").performClick()
+        composeRule.onAllNodesWithText("To ship").onFirst().performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Amelia Chen", substring = true).fetchSemanticsNodes().isEmpty()
         }
