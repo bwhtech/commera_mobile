@@ -46,6 +46,17 @@ struct ProductGridCardView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var price: String {
+        ProductPriceFormatter.string(listing.price, currency: listing.currency)
+    }
+
+    private var stockLine: String? {
+        guard listing.totalStock > 0 else { return nil }
+        if !listing.hasMultipleSizes || listing.lowStockSizes.isEmpty { return "\(listing.totalStock) in stock" }
+        let scope = listing.lowStockSizes.contains(where: \.isOutOfStock) ? "in other sizes" : "across all sizes"
+        return "\(listing.totalStock) \(scope)"
+    }
+
     @ViewBuilder
     private var priceLine: some View {
         if listing.isOnSale, let defaultRate = listing.defaultRate {
@@ -65,14 +76,11 @@ struct ProductGridCardView: View {
             .font(.subheadline)
             .monospacedDigit()
         } else {
-            HStack(spacing: 4) {
-                Text(ProductPriceFormatter.string(listing.price, currency: listing.currency))
-                Text("· \(listing.lowStockSummary)")
-                    .lineLimit(1)
-            }
-            .font(.subheadline)
-            .foregroundStyle(listing.stockTone.textColor)
-            .monospacedDigit()
+            Text([price, stockLine].compactMap { $0 }.joined(separator: " · "))
+                .lineLimit(2)
+                .font(.subheadline)
+                .foregroundStyle(CommeraTheme.Colors.ink)
+                .monospacedDigit()
         }
     }
 }

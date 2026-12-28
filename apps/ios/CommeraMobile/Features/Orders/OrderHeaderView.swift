@@ -22,13 +22,20 @@ struct OrderHeaderView: View {
                     .multilineTextAlignment(.trailing)
             }
 
-            OrderStatusPillsView(
-                isPaid: order.isPaid,
-                paymentLabel: order.paymentLabel,
-                tabStatus: order.tabStatus,
-                fulfilmentStateKey: order.fulfilmentStateKey,
-                fulfilmentLabel: order.fulfilmentLabel
-            )
+            HStack {
+                OrderStatusPillsView(
+                    isPaid: order.isPaid,
+                    paymentLabel: order.paymentLabel,
+                    tabStatus: order.tabStatus,
+                    fulfilmentStateKey: order.fulfilmentStateKey,
+                    fulfilmentLabel: order.fulfilmentLabel
+                )
+                Spacer(minLength: CommeraTheme.Spacing.sm)
+                Text(order.grandTotal, format: .currency(code: order.currency))
+                    .font(.title3.bold())
+                    .monospacedDigit()
+                    .foregroundStyle(CommeraTheme.Colors.ink)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

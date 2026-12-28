@@ -96,7 +96,7 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         return sizes.filter(\.isLowStock).sorted { $0.stock < $1.stock }
     }
 
-    /// Prototype `listingNote` text: "Draft", "Sold out", "26 cm out", "3 sizes low", "14 in stock".
+    /// Prototype `listingNote` text: "Draft", "Sold out", "26 cm sold out", "3 sizes running low", "14 in stock".
     public var lowStockSummary: String {
         stockNote.text
     }
@@ -114,13 +114,13 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         let outs = lows.filter(\.isOutOfStock)
         if !outs.isEmpty {
             if outs.count == 1, hasMultipleSizes, let size = outs[0].sizeLabel {
-                return "\(size) out"
+                return "\(size) sold out"
             }
-            return "\(outs.count) out"
+            return "\(outs.count) sizes sold out"
         }
         if !lows.isEmpty {
             if lows.count == 1, hasMultipleSizes, let size = lows[0].sizeLabel {
-                return "\(size) low"
+                return "\(size) low on stock"
             }
             return "Low stock"
         }
@@ -154,18 +154,18 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         let outs = lows.filter(\.isOutOfStock)
         if !outs.isEmpty {
             if outs.count == 1, hasMultipleSizes, let size = outs[0].sizeLabel {
-                return ("\(size) out", .critical)
+                return ("\(size) sold out", .critical)
             }
-            return ("\(outs.count) sizes out", .critical)
+            return ("\(outs.count) sizes sold out", .critical)
         }
         if !lows.isEmpty {
             if lows.count == 1, hasMultipleSizes, let size = lows[0].sizeLabel {
-                return ("\(size) low", .warning)
+                return ("\(size) low on stock", .warning)
             }
             if !hasMultipleSizes {
                 return ("\(total) left", .warning)
             }
-            return ("\(lows.count) sizes low", .warning)
+            return ("\(lows.count) sizes running low", .warning)
         }
         return ("\(total) in stock", .normal)
     }

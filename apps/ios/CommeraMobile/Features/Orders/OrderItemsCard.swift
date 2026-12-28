@@ -1,12 +1,11 @@
 import CommeraCore
 import SwiftUI
 
-/// `Items (N)` / `To ship (N)` card listing order lines, with an optional status badge and bold `Total` row.
+/// `Items (N)` / `To ship (N)` card listing order lines, with an optional status badge.
 struct OrderItemsCard: View {
     let title: String
     let items: [OrderLineItem]
     let currency: String
-    var total: Double?
     var statusText: String? = nil
     var statusTone: StatusPillTone = .gold
 
@@ -31,20 +30,6 @@ struct OrderItemsCard: View {
                 }
                 OrderLineItemRowView(item: item, currency: currency)
             }
-
-            if let total {
-                OrderHairlineDivider()
-                HStack {
-                    Text("Total")
-                    Spacer()
-                    Text(total, format: .currency(code: currency))
-                        .monospacedDigit()
-                }
-                .font(.headline)
-                .foregroundStyle(CommeraTheme.Colors.ink)
-                .padding(.top, 8)
-                .accessibilityElement(children: .combine)
-            }
         }
     }
 }
@@ -53,8 +38,7 @@ struct OrderItemsCard: View {
     OrderItemsCard(
         title: "Items (3)",
         items: OrderPreviewData.detail.items,
-        currency: "USD",
-        total: 176
+        currency: "USD"
     )
     .padding()
     .background(CommeraTheme.Colors.surface)

@@ -129,7 +129,7 @@ struct LiveAdminDecodingTests {
         #expect(tomato.sizes[1].saleRate == 1499)
         #expect(tomato.sizes[1].lowStockLevel == 4)
         #expect(tomato.totalStock == 15)
-        #expect(tomato.lowStockSummary == "26 cm low")
+        #expect(tomato.lowStockSummary == "26 cm low on stock")
 
         let onyx = listings[1]
         #expect(!onyx.isPublished)

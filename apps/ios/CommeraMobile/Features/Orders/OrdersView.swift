@@ -15,25 +15,37 @@ struct OrdersView: View {
     @State private var isShowingPaymentSheet = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    header
+                        .id("top")
 
-                SearchFieldBar(text: $viewModel.searchText, prompt: "Search orders")
-                    .padding(.horizontal, CommeraTheme.Spacing.xl)
+                    SearchFieldBar(text: $viewModel.searchText, prompt: "Search orders")
+                        .padding(.horizontal, CommeraTheme.Spacing.xl)
 
-                FilterTabStripView(
-                    tabs: OrderTabFilter.allCases,
-                    selection: $viewModel.selectedTab,
-                    title: \.title
-                )
-                .padding(.top, 10)
-
-                results
-                    .padding(.horizontal, CommeraTheme.Spacing.xl)
-                    .padding(.top, CommeraTheme.Spacing.md)
+                    Section {
+                        results
+                            .padding(.horizontal, CommeraTheme.Spacing.xl)
+                            .padding(.top, CommeraTheme.Spacing.md)
+                    } header: {
+                        FilterTabStripView(
+                            tabs: OrderTabFilter.allCases,
+                            selection: $viewModel.selectedTab,
+                            title: \.title
+                        )
+                        .padding(.vertical, 8)
+                        .background(CommeraTheme.Colors.paper)
+                    }
+                }
+                .padding(.bottom, CommeraTheme.Spacing.xl)
             }
-            .padding(.bottom, CommeraTheme.Spacing.xl)
+            .overlay(alignment: .top) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(CommeraTheme.Colors.paper, ignoresSafeAreaEdges: .top)
+            }
+            .onChange(of: viewModel.selectedTab) { proxy.scrollTo("top", anchor: .top) }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(CommeraTheme.Colors.paper)

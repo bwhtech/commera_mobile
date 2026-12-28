@@ -3,6 +3,7 @@ import SwiftUI
 /// Replaces the default text-tinted navigation back button with the prototype's white circular
 /// chevron button (`IconCircleButton`) on grouped surface screens.
 struct CommeraBackButtonModifier: ViewModifier {
+    var action: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
 
     func body(content: Content) -> some View {
@@ -15,7 +16,7 @@ struct CommeraBackButtonModifier: ViewModifier {
                         icon: .commeraIconChevronLeft,
                         isOnGroupedBackground: true
                     ) {
-                        dismiss()
+                        if let action { action() } else { dismiss() }
                     }
                 }
             }
@@ -23,7 +24,7 @@ struct CommeraBackButtonModifier: ViewModifier {
 }
 
 extension View {
-    func commeraBackButton() -> some View {
-        modifier(CommeraBackButtonModifier())
+    func commeraBackButton(action: (() -> Void)? = nil) -> some View {
+        modifier(CommeraBackButtonModifier(action: action))
     }
 }

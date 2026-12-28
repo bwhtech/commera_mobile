@@ -17,28 +17,40 @@ struct ProductsView: View {
     ]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                    .padding(.horizontal, CommeraTheme.Spacing.xl)
-                    .padding(.top, CommeraTheme.Spacing.sm)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                    header
+                        .padding(.horizontal, CommeraTheme.Spacing.xl)
+                        .padding(.top, CommeraTheme.Spacing.sm)
+                        .id("top")
 
-                SearchFieldBar(text: $viewModel.searchText, prompt: viewModel.searchPrompt)
-                    .padding(.horizontal, CommeraTheme.Spacing.xl)
-                    .padding(.top, CommeraTheme.Spacing.lg)
+                    SearchFieldBar(text: $viewModel.searchText, prompt: viewModel.searchPrompt)
+                        .padding(.horizontal, CommeraTheme.Spacing.xl)
+                        .padding(.top, CommeraTheme.Spacing.lg)
 
-                FilterTabStripView(
-                    tabs: ProductTabFilter.allCases,
-                    selection: $viewModel.selectedTab,
-                    title: \.title
-                )
-                .padding(.top, CommeraTheme.Spacing.sm)
-
-                content
-                    .padding(.horizontal, CommeraTheme.Spacing.xl)
-                    .padding(.top, CommeraTheme.Spacing.md)
+                    Section {
+                        content
+                            .padding(.horizontal, CommeraTheme.Spacing.xl)
+                            .padding(.top, CommeraTheme.Spacing.md)
+                    } header: {
+                        FilterTabStripView(
+                            tabs: ProductTabFilter.allCases,
+                            selection: $viewModel.selectedTab,
+                            title: \.title
+                        )
+                        .padding(.vertical, CommeraTheme.Spacing.sm)
+                        .background(CommeraTheme.Colors.paper)
+                    }
+                }
+                .padding(.bottom, 110)
             }
-            .padding(.bottom, 110)
+            .overlay(alignment: .top) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(CommeraTheme.Colors.paper, ignoresSafeAreaEdges: .top)
+            }
+            .onChange(of: viewModel.selectedTab) { proxy.scrollTo("top", anchor: .top) }
         }
         .scrollDismissesKeyboard(.immediately)
         .background(CommeraTheme.Colors.paper)
@@ -80,11 +92,13 @@ struct ProductsView: View {
 
             Spacer()
 
-            IconCircleButton(
-                title: viewModel.isListView ? "Show as grid" : "Show as list",
-                icon: viewModel.isListView ? .commeraIconLayoutGrid : .commeraIconList,
-                action: toggleLayout
-            )
+            if !viewModel.selectedTab.showsSKURows {
+                IconCircleButton(
+                    title: viewModel.isListView ? "Show as grid" : "Show as list",
+                    icon: viewModel.isListView ? .commeraIconLayoutGrid : .commeraIconList,
+                    action: toggleLayout
+                )
+            }
 
             IconCircleButton(title: "Scan inventory", icon: .commeraIconScanBarcode, action: openScanner)
         }

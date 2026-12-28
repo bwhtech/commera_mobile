@@ -49,6 +49,10 @@ struct OrderPackageCard: View {
                         Link("Track", destination: link)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(CommeraTheme.Colors.brand)
+                            .frame(minHeight: 44)
+                    }
+                    if let tracking = package.trackingNumber, !tracking.isEmpty {
+                        CopyButton(title: "Copy tracking number", text: tracking)
                     }
                 }
                 .padding(.top, 2)
@@ -86,7 +90,7 @@ struct OrderPackageCard: View {
                             .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(CommeraTheme.Colors.brand)
-                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

@@ -137,7 +137,7 @@ struct ShipOrderView: View {
             if selectedCount > 0 && selectedCount < totalCount {
                 let leftOver = totalCount - selectedCount
                 OrderHairlineDivider()
-                Text("^[\(leftOver) item](inflect: true) will remain unfulfilled for a later shipment.")
+                Text("^[\(leftOver) item](inflect: true) will ship later.")
                     .font(.footnote)
                     .foregroundStyle(CommeraTheme.Colors.sub)
                     .padding(.top, 6)

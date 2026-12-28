@@ -90,7 +90,7 @@ final class EditProductViewModel {
         }
     }
 
-    /// Switches to a sibling colour. Unsaved edits of the previous colour are discarded, as in the prototype.
+    /// Switches to a sibling colour. The view confirms before unsaved edits are discarded.
     func select(siblingID: String) {
         guard siblingID != currentID, siblings.contains(where: { $0.id == siblingID }) else { return }
         currentID = siblingID
@@ -108,6 +108,10 @@ final class EditProductViewModel {
         }
         guard draftPrice > 0 else {
             errorMessage = CatalogRepositoryError.invalidPrice.userMessage
+            return
+        }
+        guard current.sizes.allSatisfy({ self[draftStockFor: $0.itemCode] >= $0.stock }) else {
+            errorMessage = CatalogRepositoryError.stockDecreaseNotSupported.userMessage
             return
         }
 

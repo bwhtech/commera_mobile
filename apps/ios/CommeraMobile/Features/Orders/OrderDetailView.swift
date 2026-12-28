@@ -89,7 +89,6 @@ struct OrderDetailView: View {
                         title: String(localized: "Items (\(order.itemCount))"),
                         items: order.items,
                         currency: order.currency,
-                        total: order.grandTotal,
                         statusText: order.fulfilmentStateKey == "cancelled" ? "Cancelled" : "To ship",
                         statusTone: order.fulfilmentStateKey == "cancelled" ? .red : .gold
                     )
@@ -101,9 +100,7 @@ struct OrderDetailView: View {
                         OrderItemsCard(
                             title: String(localized: "To ship (\(remainingUnits))"),
                             items: remainingItems,
-                            currency: order.currency,
-                            statusText: "To ship",
-                            statusTone: .gold
+                            currency: order.currency
                         )
                     }
 
@@ -114,27 +111,14 @@ struct OrderDetailView: View {
                             currency: order.currency,
                             fallbackToAllItems: order.packages.count == 1 && remainingItems.isEmpty,
                             isMarkingDelivered: deliveringPackageID == package.deliveryNote,
-                            onMarkDelivered: package.canMarkDelivered ? {
+                            onMarkDelivered: package.canMarkDelivered && OrderDetailAction(order: order) != .markDelivered(package) ? {
                                 triggerMarkDelivered(package, for: order)
                             } : nil
                         )
                     }
-
-                    OrderPanel(spacing: 8) {
-                        HStack {
-                            Text("Order total")
-                            Spacer()
-                            Text(order.grandTotal, format: .currency(code: order.currency))
-                                .monospacedDigit()
-                        }
-                        .font(.headline)
-                        .foregroundStyle(CommeraTheme.Colors.ink)
-                    }
                 }
 
                 OrderCustomerCard(order: order)
-
-                OrderShipToCard(addressLines: order.shippingAddressLines)
             }
         } else if let errorMessage {
             OrdersLoadErrorView(message: errorMessage) {

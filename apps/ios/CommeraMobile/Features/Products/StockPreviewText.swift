@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// Live stock preview under a stepper (prototype `stockPreviewText`):
-/// `New on hand: 17 in stock (12 + 5)`, `Change: +3 → 15 in stock`, or `No change from 12 in stock`.
+/// `New on hand: 17 in stock (12 + 5)`, `Change: +3 → 15 in stock`, or the current stock.
 struct StockPreviewText: View {
     let currentStock: Int
     let mode: StockAdjustMode
@@ -26,7 +26,7 @@ struct StockPreviewText: View {
         case .setExact:
             let difference = quantity - currentStock
             if difference == 0 {
-                return Text("No change from \(emphasis("\(currentStock) in stock"))")
+                return Text("\(emphasis("\(currentStock) in stock")). Stock can only be increased here.")
             }
             let signed = difference > 0 ? "+\(difference)" : "\(difference)"
             return Text("Change: \(emphasis(signed)) → \(emphasis("\(quantity) in stock"))")

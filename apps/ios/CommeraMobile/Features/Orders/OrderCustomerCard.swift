@@ -1,35 +1,33 @@
 import CommeraCore
 import SwiftUI
 
-/// `Customer` card: name, then email and phone in muted text.
+/// Customer name with tappable email and phone, then the shipping address.
 struct OrderCustomerCard: View {
     let order: OrderDetail
 
     var body: some View {
-        OrderPanel {
-            Text("Customer")
+        OrderPanel(spacing: 6) {
+            Text(order.customerName)
                 .font(.headline)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .accessibilityAddTraits(.isHeader)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(order.customerName)
-                    .font(.body)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
+            if let email = order.email { contactLink(email, scheme: "mailto") }
+            if let phone = order.phone { contactLink(phone, scheme: "tel") }
 
-                if let email = order.email {
-                    Text(email)
-                        .font(.subheadline)
-                        .foregroundStyle(CommeraTheme.Colors.sub)
-                }
+            OrderHairlineDivider()
 
-                if let phone = order.phone {
-                    Text(phone)
-                        .font(.subheadline)
-                        .foregroundStyle(CommeraTheme.Colors.sub)
-                }
-            }
-            .textSelection(.enabled)
+            OrderAddressView(addressLines: order.shippingAddressLines)
+        }
+    }
+
+    @ViewBuilder
+    private func contactLink(_ value: String, scheme: String) -> some View {
+        if let url = URL(string: "\(scheme):\(value.filter { !$0.isWhitespace })") {
+            Link(value, destination: url)
+                .foregroundStyle(CommeraTheme.Colors.hot)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
         }
     }
 }

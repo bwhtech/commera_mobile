@@ -10,7 +10,7 @@ final class ScanInventoryViewModel {
     private(set) var lookupError: String?
     private(set) var needsRescan = false
     private(set) var saveError: String?
-    var mode: StockAdjustMode = .setExact
+    var mode: StockAdjustMode = .add
     var quantity = 0
     var toastMessage: String?
 
@@ -31,7 +31,7 @@ final class ScanInventoryViewModel {
         lookupError = nil
         saveError = nil
         toastMessage = nil
-        mode = .setExact
+        mode = .add
     }
 
     func lookup(using repository: any CatalogRepositoryProtocol) async {

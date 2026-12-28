@@ -135,6 +135,7 @@ struct ScanInventoryView: View {
                 StockStepperView(
                     value: $viewModel.quantity,
                     range: viewModel.mode.minimumQuantity ... 99_999,
+                    decreaseFloor: viewModel.mode == .add ? 1 : sku.stock,
                     label: viewModel.mode == .add ? "Quantity to add" : "Stock on hand"
                 )
             }

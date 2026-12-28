@@ -10,6 +10,8 @@ struct EditProductView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @State private var viewModel: EditProductViewModel
     @State private var isShowingAddToAll = false
+    @State private var pendingLeave: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
     @FocusState private var isPriceFocused: Bool
 
     init(listingID: String, focusSKU: String? = nil) {
@@ -46,11 +48,18 @@ struct EditProductView: View {
         .background(CommeraTheme.Colors.surface)
         .navigationTitle("Edit product")
         .navigationBarTitleDisplayMode(.inline)
-        .commeraBackButton()
+        .commeraBackButton { leave { dismiss() } }
+        .alert("Discard changes?", isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } })) {
+            Button("Discard", role: .destructive) { [pendingLeave] in pendingLeave?() }
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text("Your edits to \(viewModel.listing?.fullName ?? "this product") haven't been saved.")
+        }
         .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.listing != nil {
                 PrimaryCapsuleButton(title: "Save changes", isLoading: viewModel.isSaving, action: save)
+                    .disabled(!viewModel.hasChanges && !isPriceFocused)
                 .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.sm)
@@ -78,6 +87,14 @@ struct EditProductView: View {
         }
         .task {
             await viewModel.load(using: sessionStore.makeCatalogRepository())
+        }
+    }
+
+    private func leave(_ action: @escaping () -> Void) {
+        isPriceFocused = false
+        Task {
+            guard !viewModel.isSaving else { return }
+            if viewModel.hasChanges { pendingLeave = action } else { action() }
         }
     }
 
@@ -125,8 +142,11 @@ struct EditProductView: View {
             HStack(spacing: CommeraTheme.Spacing.sm) {
                 ForEach(viewModel.siblings) { sibling in
                     SiblingVariantPill(listing: sibling, isSelected: sibling.id == selectedID) {
-                        withAnimation(.snappy) {
-                            viewModel.select(siblingID: sibling.id)
+                        guard sibling.id != selectedID else { return }
+                        leave {
+                            withAnimation(.snappy) {
+                                viewModel.select(siblingID: sibling.id)
+                            }
                         }
                     }
                 }
@@ -188,12 +208,14 @@ struct EditProductView: View {
                     .font(.title3.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(CommeraTheme.Colors.ink)
+                    .padding(.horizontal, 14)
                     .frame(maxWidth: 140, minHeight: 44)
+                    .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: 12))
                     .focused($isPriceFocused)
             }
 
             if listing.hasMultipleSizes {
-                Text("Applies to all \(listing.sizes.count) sizes of \(listing.fullName).")
+                Text("Applies to all \(listing.sizes.count) sizes.")
                     .font(.footnote)
                     .foregroundStyle(CommeraTheme.Colors.sub)
             }
@@ -276,6 +298,7 @@ struct EditProductView: View {
                     Spacer()
                     StockStepperView(
                         value: stockBinding(for: size),
+                        decreaseFloor: size.stock,
                         label: "Stock on hand"
                     )
                 }
@@ -294,6 +317,10 @@ struct EditProductView: View {
                     .frame(minHeight: 44)
                 }
             }
+
+            Text("Stock can only be increased here.")
+                .font(.footnote)
+                .foregroundStyle(CommeraTheme.Colors.sub)
         }
         .padding(CommeraTheme.Spacing.lg)
         .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 20))
