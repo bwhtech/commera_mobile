@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -53,81 +53,73 @@ fun FloatingBottomBar(
             .navigationBarsPadding()
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Row(
+        Surface(
             modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            shape = CircleShape,
+            color = colors.paper,
+            shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+            border = BorderStroke(1.dp, colors.line),
         ) {
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = CircleShape,
-                color = colors.paper,
-                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-                border = BorderStroke(1.dp, colors.line),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                BottomBarTab(AppTab.HOME, selectedTab, onSelectTab)
+                BottomBarTab(AppTab.ORDERS, selectedTab, onSelectTab)
+                Surface(
+                    modifier = Modifier.padding(horizontal = if (compact) 2.dp else 6.dp).size(if (compact) 48.dp else 52.dp),
+                    onClick = onOpenSearch,
+                    shape = CircleShape,
+                    color = colors.ink,
+                    contentColor = colors.paper,
                 ) {
-                    AppTab.entries.filter { it != AppTab.FLOW }.forEach { tab ->
-                        val isSelected = tab == selectedTab
-                        Box(
-                            modifier = Modifier
-                                .weight(if (tab == AppTab.PRODUCTS) 1.2f else 1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(animateColorAsState(if (isSelected) colors.tint else Color.Transparent).value)
-                                .selectable(isSelected, role = Role.Tab) { onSelectTab(tab) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(tab.iconRes),
-                                    contentDescription = null,
-                                    tint = if (isSelected) colors.hot else colors.ink,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                BasicText(
-                                    text = tab.title,
-                                    modifier = Modifier.padding(horizontal = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = if (isSelected) colors.hot else colors.ink,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    ),
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(8.sp, 12.sp),
-                                )
-                            }
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_commera_search),
+                            contentDescription = "Search store",
+                            modifier = Modifier.size(23.dp),
+                        )
                     }
                 }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .size(if (compact) 48.dp else 56.dp),
-                onClick = onOpenSearch,
-                shape = CircleShape,
-                color = colors.paper,
-                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
-                border = BorderStroke(1.dp, colors.line),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_commera_search),
-                        contentDescription = "Search store",
-                        tint = colors.ink,
-                        modifier = Modifier.size(23.dp),
-                    )
-                }
+                BottomBarTab(AppTab.PRODUCTS, selectedTab, onSelectTab)
+                BottomBarTab(AppTab.MENU, selectedTab, onSelectTab)
             }
         }
+    }
+}
+
+@Composable
+private fun RowScope.BottomBarTab(tab: AppTab, selectedTab: AppTab, onSelectTab: (AppTab) -> Unit) {
+    val colors = CommeraThemeTokens.colors
+    val isSelected = tab == selectedTab
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(animateColorAsState(if (isSelected) colors.tint else Color.Transparent).value)
+            .selectable(isSelected, role = Role.Tab) { onSelectTab(tab) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Icon(
+            painter = painterResource(tab.iconRes),
+            contentDescription = null,
+            tint = if (isSelected) colors.hot else colors.ink,
+            modifier = Modifier.size(22.dp),
+        )
+        BasicText(
+            text = tab.title,
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = if (isSelected) colors.hot else colors.ink,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(8.sp, 12.sp),
+        )
     }
 }
