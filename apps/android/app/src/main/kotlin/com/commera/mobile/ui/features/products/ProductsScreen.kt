@@ -248,7 +248,7 @@ fun ProductsScreen(
                     columns = GridCells.Fixed(2),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 44.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     item(span = { GridItemSpan(2) }, key = "grid_header_block") {
@@ -300,7 +300,7 @@ fun ProductsScreen(
             message = state.toastMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 44.dp),
+                .padding(bottom = 16.dp),
         )
     }
 

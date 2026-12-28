@@ -116,7 +116,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .verticalScroll(scrollState)
                 .padding(horizontal = CommeraSpacing.lg)
-                .padding(top = CommeraSpacing.sm, bottom = 44.dp),
+                .padding(top = CommeraSpacing.sm, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
             HomeHeader(

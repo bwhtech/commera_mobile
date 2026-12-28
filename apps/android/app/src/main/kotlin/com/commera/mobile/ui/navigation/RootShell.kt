@@ -284,7 +284,7 @@ fun CommeraRootShell(
                         }
                     }
                     if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-                        CommeraBottomBar(
+                        FloatingBottomBar(
                             selectedTab = selectedTab,
                             onSelectTab = { if (it == selectedTab) scrollToTop.tryEmit(Unit) else selectedTab = it },
                             onOpenSearch = { isShowingSearchSheet = true },

@@ -249,7 +249,7 @@ fun OrdersScreen(
             message = state.toastMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 44.dp),
+                .padding(bottom = 16.dp),
         )
     }
 
