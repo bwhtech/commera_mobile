@@ -429,11 +429,16 @@ private fun ProductGridCard(
                 )
             }
         } else {
+            val stockScope = when {
+                !listing.hasMultipleSizes || listing.flagLabel == null -> "in stock"
+                listing.sizes.any { it.isOutOfStock } -> "in other sizes"
+                else -> "across all sizes"
+            }
             Text(
-                text = if (listing.totalStock > 0) "$priceFormatted · ${listing.totalStock} in stock" else priceFormatted,
+                text = if (listing.totalStock > 0) "$priceFormatted · ${listing.totalStock} $stockScope" else priceFormatted,
                 color = colors.ink,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )

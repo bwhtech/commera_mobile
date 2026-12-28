@@ -471,14 +471,14 @@ data class ProductListing(
             val outs = lows.filter { it.isOutOfStock }
             if (outs.isNotEmpty()) {
                 return if (outs.size == 1 && hasMultipleSizes && outs[0].sizeLabel != null) {
-                    "${outs[0].sizeLabel} · Sold out"
+                    "${outs[0].sizeLabel} sold out"
                 } else {
                     "${outs.size} sizes sold out"
                 }
             }
             if (lows.isNotEmpty()) {
                 return if (lows.size == 1 && hasMultipleSizes && lows[0].sizeLabel != null) {
-                    "${lows[0].sizeLabel} · Low stock"
+                    "${lows[0].sizeLabel} low on stock"
                 } else {
                     "Low stock"
                 }
@@ -515,7 +515,7 @@ data class ProductListing(
             val outs = lows.filter { it.isOutOfStock }
             if (outs.isNotEmpty()) {
                 return if (outs.size == 1 && hasMultipleSizes && outs[0].sizeLabel != null) {
-                    "${outs[0].sizeLabel} · Sold out" to ProductStockTone.CRITICAL
+                    "${outs[0].sizeLabel} sold out" to ProductStockTone.CRITICAL
                 } else {
                     "${outs.size} sizes sold out" to ProductStockTone.CRITICAL
                 }
@@ -523,7 +523,7 @@ data class ProductListing(
             if (lows.isNotEmpty()) {
                 return when {
                     lows.size == 1 && hasMultipleSizes && lows[0].sizeLabel != null ->
-                        "${lows[0].sizeLabel} · Low stock" to ProductStockTone.WARNING
+                        "${lows[0].sizeLabel} low on stock" to ProductStockTone.WARNING
                     !hasMultipleSizes -> "$total left" to ProductStockTone.WARNING
                     else -> "${lows.size} sizes running low" to ProductStockTone.WARNING
                 }
