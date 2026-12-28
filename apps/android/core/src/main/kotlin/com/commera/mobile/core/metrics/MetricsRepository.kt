@@ -188,6 +188,7 @@ class LiveMetricsRepository(
                     lowStock = lowStockCount,
                 ),
                 topProducts = mappedTopProducts,
+                salesToday = revenueReport?.months?.lastOrNull()?.revenue,
             )
         }
 
@@ -290,6 +291,7 @@ class DemoMetricsRepository : MetricsRepository {
             metrics = metrics,
             attention = AttentionCounts(ordersToShip = 6, unpaidOrders = 2, lowStock = lowStockCount),
             topProducts = topProducts,
+            salesToday = sales * salesSeries.last() / salesSeries.sum(),
         )
     }
 

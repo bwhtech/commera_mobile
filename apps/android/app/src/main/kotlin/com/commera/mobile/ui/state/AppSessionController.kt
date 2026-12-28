@@ -58,6 +58,7 @@ import com.commera.mobile.data.PushPreferencesStore
 import com.commera.mobile.data.SharedPreferencesStoreAccountStore
 import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.AppearancePreferences
+import com.commera.mobile.widget.showInSalesWidget
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -478,6 +479,7 @@ class AppSessionController(
         if (store == null) {
             homeMetrics = null
             metricsErrorMessage = null
+            context?.showInSalesWidget(null)
             return
         }
 
@@ -486,6 +488,7 @@ class AppSessionController(
         try {
             val payload = makeMetricsRepository(store).fetchMetrics(store, MetricsRange.LAST_30_DAYS)
             homeMetrics = payload
+            context?.showInSalesWidget(payload)
             syncStoreMetadataIfNeeded(store, payload)
         } catch (_: CommeraApiException.Unauthorized) {
             metricsErrorMessage = "Session expired for ${store.storeName}. Sign in again from the store switcher."

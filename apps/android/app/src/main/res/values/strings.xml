@@ -5,4 +5,13 @@
     <string name="shortcut_scan">Scan inventory</string>
     <string name="shortcut_to_ship">Orders to ship</string>
     <string name="shortcut_low_stock">Low stock</string>
+    <string name="widget_name">Today\'s sales</string>
+    <string name="widget_description">Today\'s sales and orders to ship</string>
+    <string name="widget_sales_today">Sales today</string>
+    <string name="widget_empty">Open Commera to see today\'s sales</string>
+    <string name="widget_updated">As of %s</string>
+    <plurals name="widget_to_ship">
+        <item quantity="one">%d order to ship</item>
+        <item quantity="other">%d orders to ship</item>
+    </plurals>
 </resources>

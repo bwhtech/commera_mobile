@@ -135,6 +135,7 @@ class RepositoriesTest {
             assertEquals(19, payload.attention.ordersToShip)
             assertEquals(2, payload.attention.unpaidOrders)
             assertEquals(5, payload.attention.lowStock)
+            assertEquals(79650.0, payload.salesToday)
             assertEquals("Revenue", payload.metrics[0].label)
             assertEquals(2, payload.metrics[0].series.size)
             assertTrue(payload.metrics[3].series.isEmpty())

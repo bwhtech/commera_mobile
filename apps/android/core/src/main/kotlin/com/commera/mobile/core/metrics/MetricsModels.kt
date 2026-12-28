@@ -73,6 +73,7 @@ data class HomeMetricsPayload(
     val metrics: List<MetricSummary>,
     val attention: AttentionCounts,
     @SerialName("top_products") val topProducts: List<TopProductMetric>,
+    @SerialName("sales_today") val salesToday: Double? = null,
 ) {
     fun metric(forKind: MetricKind): MetricSummary? = metrics.firstOrNull { it.kind == forKind }
 }
