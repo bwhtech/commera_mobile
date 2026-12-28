@@ -95,7 +95,7 @@ class ScreenScreenshotsTest {
             }
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Top products").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Needs attention").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage(filePath = outputFile("home_light.png"))
     }
@@ -111,7 +111,7 @@ class ScreenScreenshotsTest {
             }
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Top products").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Needs attention").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage(filePath = outputFile("home_dark.png"))
     }
@@ -127,7 +127,7 @@ class ScreenScreenshotsTest {
             }
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Top products").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Needs attention").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("homeNotificationsButton").performClick()
         composeRule.waitUntil(5_000) {

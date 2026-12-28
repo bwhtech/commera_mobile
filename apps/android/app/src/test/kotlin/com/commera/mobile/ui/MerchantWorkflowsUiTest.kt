@@ -15,7 +15,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -26,7 +25,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -109,7 +107,7 @@ class MerchantWorkflowsUiTest {
             session.activeStore?.isDemo == true &&
                 composeRule.onAllNodesWithText("Forma Home").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Top products").assertExists()
+        composeRule.onNodeWithText("Needs attention").assertIsDisplayed()
     }
 
     @Test
@@ -159,7 +157,7 @@ class MerchantWorkflowsUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Low stock").assertExists()
+        composeRule.onNodeWithText("5 items low on stock").assertExists()
         composeRule.onNodeWithText("+18.4%").assertIsDisplayed()
         composeRule.onNodeWithText("312").performClick()
         composeRule.onNodeWithContentDescription("Orders trend chart").assertIsDisplayed()
@@ -167,9 +165,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithContentDescription("Revenue trend chart").assertIsDisplayed()
         composeRule.onNodeWithText("$48,260.00").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Top products").performScrollTo()
-        composeRule.onNodeWithTag("topProducts").performScrollTo().performScrollToNode(hasText("Round Vase"))
-        composeRule.onNodeWithText("Round Vase").performClick()
+        composeRule.onNodeWithText("Round Vase").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("Search products, colors, sizes").assertTextContains("Round Vase")
         composeRule.onAllNodesWithText("Studio Chair").assertCountEquals(0)
     }
@@ -188,7 +184,7 @@ class MerchantWorkflowsUiTest {
         }
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Top products").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Needs attention").fetchSemanticsNodes().isNotEmpty()
         }
 
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Orders")).performClick()
@@ -248,7 +244,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("Items (4)").assertIsDisplayed()
 
         composeRule.runOnIdle { backDispatcher.onBackPressed() }
-        composeRule.onNodeWithText("Top products").assertExists()
+        composeRule.onNodeWithText("Needs attention").assertIsDisplayed()
         composeRule.runOnIdle { assertFalse(backDispatcher.hasEnabledCallbacks()) }
     }
 

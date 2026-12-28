@@ -5,23 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -34,15 +30,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,9 +53,11 @@ import com.commera.mobile.R
 import com.commera.mobile.core.metrics.HomeMetricsPayload
 import com.commera.mobile.core.metrics.MetricKind
 import com.commera.mobile.core.metrics.MetricSummary
+import com.commera.mobile.core.catalog.FlatInventorySku
+import com.commera.mobile.core.orders.OrderListItem
+import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.core.support.CurrencyFormatter
-import com.commera.mobile.ui.components.AttentionRow
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.CommeraMark
@@ -62,9 +66,13 @@ import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
+import com.commera.mobile.ui.state.AppSessionController
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -90,6 +98,9 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     val payload = session.homeMetrics
+    val attentionPreview by produceState(AttentionPreview(), session.activeStore, payload) {
+        if (payload != null) value = loadAttentionPreview(session)
+    }
     val activeMetric = payload?.metric(session.selectedMetricKind) ?: payload?.metrics?.firstOrNull()
 
     PullToRefreshBox(
@@ -97,15 +108,16 @@ fun HomeScreen(
         onRefresh = { scope.launch { session.loadMetrics() } },
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.paper)
+            .background(colors.surface)
             .statusBarsPadding(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(top = CommeraSpacing.sm, bottom = 44.dp),
-            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
             HomeHeader(
                 storeName = session.activeStore?.storeName ?: "Commera",
@@ -116,13 +128,14 @@ fun HomeScreen(
 
             when {
                 payload != null && activeMetric != null -> {
-                    SalesSection(
+                    SalesCard(
                         payload = payload,
                         activeMetric = activeMetric,
                         onSelectMetric = { kind -> session.selectedMetricKind = kind },
                     )
                     AttentionSection(
                         payload = payload,
+                        preview = attentionPreview,
                         onOpenOrders = onSelectOrdersFilter,
                         onOpenLowStock = onSelectLowStock,
                     )
@@ -156,7 +169,7 @@ private fun HomeHeader(
 ) {
     val colors = CommeraThemeTokens.colors
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = CommeraSpacing.xl),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -196,6 +209,7 @@ private fun HomeHeader(
             contentDescription = "Notifications",
             iconRes = R.drawable.ic_commera_bell,
             showsDot = hasUnreadNotifications,
+            isOnGroupedBackground = true,
             onClick = onOpenNotifications,
             modifier = Modifier.testTag("homeNotificationsButton"),
         )
@@ -203,7 +217,7 @@ private fun HomeHeader(
 }
 
 @Composable
-private fun SalesSection(
+private fun SalesCard(
     payload: HomeMetricsPayload,
     activeMetric: MetricSummary,
     onSelectMetric: (MetricKind) -> Unit,
@@ -211,13 +225,27 @@ private fun SalesSection(
     val colors = CommeraThemeTokens.colors
     val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind && it.label != "Low stock" }
 
-    Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
-        Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-            Text(
-                text = if (activeMetric.series.isEmpty()) activeMetric.label else "${activeMetric.label}, ${payload.range.displayLabel.lowercase()}",
-                color = colors.sub,
-                style = MaterialTheme.typography.bodyLarge,
-            )
+    MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = activeMetric.label,
+                    color = colors.sub,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                if (activeMetric.series.isNotEmpty()) {
+                    Text(
+                        text = payload.range.displayLabel,
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -225,44 +253,59 @@ private fun SalesSection(
                 BasicText(
                     text = activeMetric.formattedValue,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        color = colors.ink,
-                        letterSpacing = (-1.4).sp,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    autoSize = TextAutoSize.StepBased(20.sp, 44.sp),
+                    style = MaterialTheme.typography.displaySmall.copy(color = colors.ink, fontFeatureSettings = "tnum"),
+                    autoSize = TextAutoSize.StepBased(18.sp, MaterialTheme.typography.displaySmall.fontSize),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 TrendBadge(activeMetric.deltaPercent)
             }
-        }
 
-        if (activeMetric.series.isNotEmpty()) {
-            SalesMetricChart(metric = activeMetric, axisLabels = payload.axisLabels)
-        }
+            if (activeMetric.series.isNotEmpty()) {
+                SalesMetricChart(metric = activeMetric, axisLabels = payload.axisLabels)
+            }
 
-        Row(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-            secondaryMetrics.forEach { metric ->
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(enabled = metric.series.isNotEmpty()) { onSelectMetric(metric.kind) }
-                        .padding(vertical = CommeraSpacing.xs),
-                ) {
-                    Text(text = metric.label, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
+            MerchantHairlineDivider(modifier = Modifier.padding(top = CommeraSpacing.xs))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(top = CommeraSpacing.xs),
+            ) {
+                secondaryMetrics.forEachIndexed { index, metric ->
+                    if (index > 0) {
+                        VerticalDivider(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 6.dp),
+                            thickness = 0.8.dp,
+                            color = colors.line,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(enabled = metric.series.isNotEmpty()) { onSelectMetric(metric.kind) },
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        Text(
+                            text = metric.label,
+                            modifier = Modifier.weight(1f),
+                            color = colors.sub,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         BasicText(
                             text = if (metric.kind == MetricKind.TOTAL_SALES) {
                                 CurrencyFormatter.formatCompactPrice(metric.value, payload.currency)
                             } else metric.formattedValue,
-                            modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.headlineMedium.copy(color = colors.ink, fontFeatureSettings = "tnum"),
                             autoSize = TextAutoSize.StepBased(14.sp, MaterialTheme.typography.headlineMedium.fontSize),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         TrendBadge(deltaPercent = metric.deltaPercent)
                     }
@@ -282,74 +325,164 @@ private fun TrendBadge(deltaPercent: Double) {
     }
 }
 
+private data class AttentionPreview(
+    val toShip: List<OrderListItem> = emptyList(),
+    val unpaid: List<OrderListItem> = emptyList(),
+    val lowStock: List<FlatInventorySku> = emptyList(),
+)
+
+private suspend fun loadAttentionPreview(session: AppSessionController): AttentionPreview = coroutineScope {
+    val orders = session.makeOrdersRepository()
+    suspend fun firstOrders(tab: OrderTabFilter) = try {
+        orders.fetchOrders(OrderListQuery(tab = tab, pageLength = 3)).orders.take(3)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+    val toShip = async { firstOrders(OrderTabFilter.TO_SHIP) }
+    val unpaid = async { firstOrders(OrderTabFilter.UNPAID) }
+    val lowStock = async {
+        try {
+            session.makeCatalogRepository().fetchLowStockSKUs().sortedBy { it.stock }.distinctBy { it.variantName }.take(3)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    AttentionPreview(toShip.await(), unpaid.await(), lowStock.await())
+}
+
 @Composable
 private fun AttentionSection(
     payload: HomeMetricsPayload,
+    preview: AttentionPreview,
     onOpenOrders: (OrderTabFilter) -> Unit,
     onOpenLowStock: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-        val toShip = payload.attention.ordersToShip
-        if (toShip > 0) {
-            ReadyToShipCard(count = toShip, onClick = { onOpenOrders(OrderTabFilter.TO_SHIP) })
-            Spacer(Modifier.height(CommeraSpacing.sm))
+    val (toShip, unpaid, lowStock) = payload.attention
+    val rows = buildList<@Composable () -> Unit> {
+        if (toShip > 0) add {
+            AttentionPreviewRow(
+                title = if (toShip == 1) "1 order to ship" else "$toShip orders to ship",
+                names = preview.toShip.map { it.customerName.substringBefore(' ') },
+                total = toShip,
+                onClick = { onOpenOrders(OrderTabFilter.TO_SHIP) },
+            ) { preview.toShip.forEach { CustomerInitials(it.customerName, colors.tint) } }
         }
-        AttentionRow(
-            title = "Unpaid orders",
-            iconRes = R.drawable.ic_commera_credit_card,
-            iconColor = colors.cool,
-            badgeFill = colors.ice,
-            trailingValue = payload.attention.unpaidOrders.toString(),
-            onClick = { onOpenOrders(OrderTabFilter.UNPAID) },
+        if (unpaid > 0) add {
+            AttentionPreviewRow(
+                title = if (unpaid == 1) "1 unpaid order" else "$unpaid unpaid orders",
+                names = preview.unpaid.map { it.customerName.substringBefore(' ') },
+                total = unpaid,
+                onClick = { onOpenOrders(OrderTabFilter.UNPAID) },
+            ) { preview.unpaid.forEach { CustomerInitials(it.customerName, colors.ice) } }
+        }
+        if (lowStock > 0) add {
+            AttentionPreviewRow(
+                title = if (lowStock == 1) "1 item low on stock" else "$lowStock items low on stock",
+                names = preview.lowStock.take(1).map { it.productTitle },
+                total = lowStock,
+                onClick = onOpenLowStock,
+            ) {
+                preview.lowStock.forEach {
+                    AuthenticatedProductImage(
+                        path = it.imagePath,
+                        swatchHex = it.swatchHex,
+                        modifier = Modifier.attentionAvatar(colors.paper),
+                        cornerRadius = 18.dp,
+                    )
+                }
+            }
+        }
+    }
+    Column(
+        modifier = Modifier.padding(top = CommeraSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+    ) {
+        Text(
+            text = "Needs attention",
+            color = colors.ink,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
         )
-        MerchantHairlineDivider()
-        AttentionRow(
-            title = "Low stock",
-            iconRes = R.drawable.ic_commera_package,
-            iconColor = colors.warn,
-            badgeFill = colors.yellow,
-            trailingValue = payload.attention.lowStock.toString(),
-            onClick = onOpenLowStock,
-        )
+        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+            if (rows.isEmpty()) {
+                Text(
+                    text = "All caught up. New orders and low stock will show here.",
+                    color = colors.sub,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(vertical = CommeraSpacing.md),
+                )
+            }
+            rows.forEachIndexed { index, row ->
+                if (index > 0) MerchantHairlineDivider()
+                row()
+            }
+        }
     }
 }
 
 @Composable
-private fun ReadyToShipCard(count: Int, onClick: () -> Unit) {
+private fun AttentionPreviewRow(
+    title: String,
+    names: List<String>,
+    total: Int,
+    onClick: () -> Unit,
+    avatars: @Composable () -> Unit,
+) {
     val colors = CommeraThemeTokens.colors
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.tint)
-            .padding(CommeraSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
+            .defaultMinSize(minHeight = 72.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = CommeraSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_commera_truck),
-                contentDescription = null,
-                tint = colors.hot,
-                modifier = Modifier.size(26.dp),
-            )
-            Text(
-                text = if (count == 1) "1 order to ship" else "$count orders to ship",
-                color = colors.ink,
-                style = MaterialTheme.typography.titleLarge,
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = title, color = colors.ink, style = MaterialTheme.typography.titleMedium)
+            if (names.isNotEmpty()) {
+                Text(text = namesSummary(names, total), color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        Button(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.hot, contentColor = colors.paper),
-        ) {
-            Text("Start shipping", style = MaterialTheme.typography.titleMedium)
-        }
+        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) { avatars() }
+        Icon(
+            painter = painterResource(R.drawable.ic_commera_chevron_right),
+            contentDescription = null,
+            tint = colors.sub,
+            modifier = Modifier.size(15.dp),
+        )
+    }
+}
+
+private fun namesSummary(names: List<String>, total: Int): String {
+    val shown = names.distinct().take(2)
+    val more = total - shown.size
+    return if (more > 0) "${shown.joinToString(", ")} and $more more" else shown.joinToString(" and ")
+}
+
+private fun Modifier.attentionAvatar(ring: Color) = size(40.dp).background(ring, CircleShape).padding(2.dp)
+
+@Composable
+private fun CustomerInitials(name: String, fill: Color) {
+    val colors = CommeraThemeTokens.colors
+    Box(
+        modifier = Modifier.attentionAvatar(colors.paper).background(fill, CircleShape).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = name.split(' ').filter { it.isNotEmpty() }.let { listOfNotNull(it.firstOrNull(), it.drop(1).lastOrNull()) }
+                .joinToString("") { it.take(1).uppercase() },
+            color = colors.ink,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = with(LocalDensity.current) { 13.dp.toSp() },
+                fontWeight = FontWeight.SemiBold,
+            ),
+        )
     }
 }
 
@@ -361,17 +494,18 @@ private fun TopProductsSection(
 ) {
     if (payload.topProducts.isEmpty()) return
     val colors = CommeraThemeTokens.colors
-    val railState = rememberLazyListState()
     Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = CommeraSpacing.xl, end = CommeraSpacing.sm),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "Top products",
                 color = colors.ink,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = CommeraSpacing.xs),
             )
             TextButton(onClick = onSelectProductsTab) {
                 Text(
@@ -382,38 +516,52 @@ private fun TopProductsSection(
             }
         }
 
-        LazyRow(
-            state = railState,
-            flingBehavior = rememberSnapFlingBehavior(railState, SnapPosition.Start),
-            contentPadding = PaddingValues(horizontal = CommeraSpacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-            modifier = Modifier.testTag("topProducts"),
-        ) {
-            items(payload.topProducts, key = { it.id }) { product ->
-                Column(
-                    modifier = Modifier
-                        .width(152.dp)
-                        .clickable { onSelectTopProduct(product.title) },
-                ) {
-                    AuthenticatedProductImage(
-                        path = product.imagePath,
-                        swatchHex = product.swatchHex,
-                        modifier = Modifier.fillMaxWidth().height(184.dp),
-                        cornerRadius = 16.dp,
-                    )
-                    Text(
-                        text = product.title,
-                        color = colors.ink,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = CommeraSpacing.sm),
-                    )
-                    Text(
-                        text = "${CurrencyFormatter.format(product.revenue, payload.currency, fractionDigits = 0)} · ${product.unitsSold} sold",
-                        color = colors.sub,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    )
+        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+            Column {
+                payload.topProducts.forEachIndexed { index, product ->
+                    if (index > 0) MerchantHairlineDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 56.dp)
+                            .clickable { onSelectTopProduct(product.title) }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+                    ) {
+                        AuthenticatedProductImage(
+                            path = product.imagePath,
+                            swatchHex = product.swatchHex,
+                            modifier = Modifier.size(48.dp),
+                            cornerRadius = 12.dp,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = product.title,
+                                color = colors.ink,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val sub = product.optionLabel?.let { "$it · ${product.unitsSold} sold" }
+                                ?: "${product.unitsSold} sold"
+                            Text(
+                                text = sub,
+                                color = colors.sub,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = CurrencyFormatter.format(product.revenue, payload.currency, fractionDigits = 0),
+                            color = colors.ink,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -427,7 +575,7 @@ private fun HomeErrorCard(
     onSwitchStore: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    MerchantCard(modifier = Modifier.padding(horizontal = CommeraSpacing.lg).padding(top = 24.dp)) {
+    MerchantCard(modifier = Modifier.padding(top = 24.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
