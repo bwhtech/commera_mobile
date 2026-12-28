@@ -61,6 +61,8 @@ import com.commera.mobile.ui.components.LoaderIllustration
 import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.StatusPill
+import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.ToastBanner
@@ -239,7 +241,7 @@ fun EditProductScreen(
 
                                 if (listing.hasMultipleSizes) {
                                     Text(
-                                        text = "Applies to all ${listing.sizes.size} sizes of ${listing.fullName}.",
+                                        text = "Applies to all ${listing.sizes.size} sizes.",
                                         color = colors.sub,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
@@ -356,6 +358,14 @@ fun EditProductScreen(
                                                     color = colors.sub,
                                                     style = MaterialTheme.typography.bodySmall,
                                                 )
+                                                if (size.isOutOfStock || size.isLowStock) {
+                                                    StatusPill(
+                                                        text = if (size.isOutOfStock) "Sold out" else "Low stock",
+                                                        tone = if (size.isOutOfStock) StatusPillTone.RED else StatusPillTone.GOLD,
+                                                        showsDot = false,
+                                                        modifier = Modifier.padding(top = 4.dp),
+                                                    )
+                                                }
                                             }
                                             StockStepper(
                                                 value = state.draftStockFor(size.itemCode),
@@ -426,6 +436,11 @@ fun EditProductScreen(
                                         }
                                     }
                                 }
+                                Text(
+                                    text = "Stock can only be increased here.",
+                                    color = colors.sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                         }
 

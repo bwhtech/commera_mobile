@@ -299,7 +299,7 @@ fun StockPreviewText(
     val text = when (mode) {
         StockAdjustMode.ADD -> "New on hand: $target in stock ($currentStock + $quantity)"
         StockAdjustMode.SET_EXACT -> when {
-            target == currentStock -> "No change from $currentStock in stock"
+            target == currentStock -> "$currentStock in stock. Stock can only be increased here."
             target > currentStock -> "Change: +${target - currentStock} -> $target in stock"
             else -> "Change: -${currentStock - target} -> $target in stock"
         }
