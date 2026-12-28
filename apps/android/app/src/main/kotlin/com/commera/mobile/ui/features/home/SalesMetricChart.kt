@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +21,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,7 +34,7 @@ import kotlin.math.roundToInt
 
 /**
  * Smooth Catmull-Rom line/area chart in Commera orange,
- * horizontal dashed gridlines, touch scrubbing, and evenly spaced bottom axis labels.
+ * edge to edge, with touch scrubbing, and evenly spaced bottom axis labels.
  */
 @Composable
 fun SalesMetricChart(
@@ -53,7 +53,7 @@ fun SalesMetricChart(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(112.dp)
+                .height(140.dp)
                 .semantics { contentDescription = "${metric.label} trend chart" }
                 .pointerInput(metric) {
                     if (count < 2) return@pointerInput
@@ -73,20 +73,8 @@ fun SalesMetricChart(
                     }
                 },
         ) {
-            val w = size.width
+            val w = size.width - 14.dp.toPx()
             val h = size.height
-            val gridDash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
-            for (step in 0..3) {
-                val y = h * (step / 3f) * 0.92f + h * 0.04f
-                drawLine(
-                    color = colors.line,
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = gridDash,
-                )
-            }
-
             if (count < 2) return@Canvas
 
             fun toPoint(index: Int, value: Double): Offset {
@@ -131,7 +119,7 @@ fun SalesMetricChart(
 
         if (axisLabels.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = CommeraSpacing.xl),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 axisLabels.forEach { label ->

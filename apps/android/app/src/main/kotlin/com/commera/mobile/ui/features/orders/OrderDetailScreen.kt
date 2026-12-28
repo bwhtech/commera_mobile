@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -46,9 +48,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -184,15 +189,15 @@ fun OrderDetailScreen(
     }
 
     Scaffold(
-        containerColor = colors.surface,
+        containerColor = colors.paper,
         topBar = {
-            OrderTopBar(title = "Order details", onBack = onBack)
+            OrderTopBar(title = order?.displayNumber ?: "Order details", onBack = onBack, containerColor = colors.paper)
         },
         bottomBar = {
             order?.let { loadedOrder ->
                 val action = OrderDetailAction.resolve(loadedOrder)
                 Surface(
-                    color = colors.surface,
+                    color = colors.paper,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
@@ -243,29 +248,27 @@ fun OrderDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = CommeraSpacing.lg)
+                        .padding(horizontal = CommeraSpacing.xl)
                         .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
                 ) {
                     val current = order
                     when {
                         current != null -> {
-                            OrderHeaderBlock(order = current)
+                            OrderSummaryBlock(order = current)
 
                             if (current.packages.isEmpty()) {
-                                OrderItemsCard(
+                                OrderItemsSection(
                                     title = "Items (${current.itemCount})",
                                     items = current.items,
                                     currency = current.currency,
-                                    statusText = if (current.fulfilmentStateKey == "cancelled") "Cancelled" else "To ship",
-                                    statusTone = if (current.fulfilmentStateKey == "cancelled") StatusPillTone.RED else StatusPillTone.GOLD,
                                 )
                             } else {
                                 val remainingItems = unfulfilledItems(current)
                                 val remainingUnits = remainingItems.sumOf { it.quantity }
 
                                 if (remainingItems.isNotEmpty() && current.fulfilmentStateKey != "cancelled") {
-                                    OrderItemsCard(
+                                    OrderItemsSection(
                                         title = "To ship ($remainingUnits)",
                                         items = remainingItems,
                                         currency = current.currency,
@@ -273,7 +276,8 @@ fun OrderDetailScreen(
                                 }
 
                                 current.packages.forEach { pkg ->
-                                    OrderPackageCard(
+                                    MerchantHairlineDivider()
+                                    OrderPackageSection(
                                         pkg = pkg,
                                         orderItems = current.items,
                                         currency = current.currency,
@@ -288,7 +292,8 @@ fun OrderDetailScreen(
                                 }
                             }
 
-                            OrderCustomerCard(order = current)
+                            MerchantHairlineDivider()
+                            OrderCustomerSection(order = current)
                         }
                         errorMessage != null -> {
                             Column(
@@ -352,12 +357,13 @@ fun OrderDetailScreen(
 fun OrderTopBar(
     title: String,
     onBack: () -> Unit,
+    containerColor: Color = CommeraThemeTokens.colors.surface,
 ) {
     val colors = CommeraThemeTokens.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.surface)
+            .background(containerColor)
             .statusBarsPadding()
             .padding(horizontal = CommeraSpacing.lg, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -365,7 +371,7 @@ fun OrderTopBar(
         IconCircleButton(
             contentDescription = "Back",
             iconRes = R.drawable.ic_commera_chevron_left,
-            isOnGroupedBackground = true,
+            isOnGroupedBackground = containerColor != colors.paper,
             onClick = onBack,
             modifier = Modifier.testTag("navBackButton"),
         )
@@ -424,36 +430,91 @@ fun OrderHeaderBlock(order: OrderDetail) {
 }
 
 @Composable
-fun OrderItemsCard(
+private fun OrderSummaryBlock(order: OrderDetail) {
+    val colors = CommeraThemeTokens.colors
+    Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
+        if (order.placedDateLabel.isNotEmpty()) {
+            Text(text = order.placedDateLabel, color = colors.sub, style = MaterialTheme.typography.bodyLarge)
+        }
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+        ) {
+            Text(
+                text = order.customerName,
+                color = colors.ink,
+                style = MaterialTheme.typography.headlineLarge,
+                modifier = Modifier.weight(1f).alignByBaseline(),
+            )
+            Text(
+                text = CurrencyFormatter.format(order.grandTotal, order.currency),
+                color = colors.ink,
+                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        if (order.fulfilmentStateKey in setOf("cancelled", "returned")) {
+            OrderStatusPills(order.isPaid, order.paymentLabel, order.fulfilmentStateKey, order.fulfilmentLabel)
+        } else {
+            OrderProgress(order)
+        }
+    }
+}
+
+@Composable
+private fun OrderProgress(order: OrderDetail) {
+    val colors = CommeraThemeTokens.colors
+    val allPacked = order.packages.isNotEmpty() && unfulfilledItems(order).isEmpty()
+    val delivered = order.fulfilmentStateKey in setOf("delivered", "closed") || allPacked && order.packages.all { it.status == "delivered" }
+    val shipped = delivered || allPacked && order.packages.all { it.isShipped && !it.isHeld }
+    val payment = order.paymentLabel to order.isPaid
+    val shipping = when {
+        shipped -> "Shipped"
+        order.fulfilmentStateKey == "to_fulfil" -> "To ship"
+        else -> order.fulfilmentLabel
+    } to shipped
+    val delivery = (if (delivered) "Delivered" else "To deliver") to delivered
+    val steps = if (order.isCod) listOf(shipping, delivery, payment) else listOf(payment, shipping, delivery)
+    val current = steps.indexOfFirst { !it.second }
+
+    Row(
+        modifier = Modifier.padding(top = CommeraSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
+    ) {
+        steps.forEachIndexed { index, (label, isDone) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                        stateDescription = if (isDone) "Done" else if (index == current) "Current step" else "Not yet"
+                    },
+                verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .background(if (isDone) colors.good else if (index == current) colors.brand else colors.line, CircleShape),
+                )
+                Text(
+                    text = label,
+                    color = if (isDone) colors.ink else if (index == current) colors.hot else colors.sub,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrderItemsSection(
     title: String,
     items: List<OrderLineItem>,
     currency: String,
-    statusText: String? = null,
-    statusTone: StatusPillTone = StatusPillTone.GOLD,
 ) {
-    val colors = CommeraThemeTokens.colors
-    MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = title,
-                    color = colors.ink,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.weight(1f),
-                )
-                statusText?.let {
-                    StatusPill(text = it, tone = statusTone)
-                }
-            }
-
-            items.forEachIndexed { index, item ->
-                if (index > 0) MerchantHairlineDivider()
-                OrderLineItemRow(item = item, currency = currency)
-            }
-        }
+    Column {
+        Text(text = title, color = CommeraThemeTokens.colors.ink, style = MaterialTheme.typography.titleLarge)
+        items.forEach { OrderLineItemRow(item = it, currency = currency) }
     }
 }
 
@@ -473,15 +534,15 @@ fun OrderLineItemRow(
         AuthenticatedProductImage(
             path = item.imagePath,
             swatchHex = item.swatchHex,
-            modifier = Modifier.size(52.dp),
-            cornerRadius = 12.dp,
+            modifier = Modifier.size(68.dp),
+            cornerRadius = 14.dp,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = item.title,
                 color = colors.ink,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             val qtyText = "Qty ${item.quantity}"
@@ -490,7 +551,7 @@ fun OrderLineItemRow(
                 text = sub,
                 color = colors.sub,
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -503,7 +564,7 @@ fun OrderLineItemRow(
 }
 
 @Composable
-fun OrderPackageCard(
+private fun OrderPackageSection(
     pkg: OrderPackage,
     orderItems: List<OrderLineItem>,
     currency: String,
@@ -560,7 +621,7 @@ fun OrderPackageCard(
         }
     }
 
-    MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
+    Column {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -656,15 +717,11 @@ fun OrderPackageCard(
 }
 
 @Composable
-fun OrderCustomerCard(order: OrderDetail) {
+private fun OrderCustomerSection(order: OrderDetail) {
     val colors = CommeraThemeTokens.colors
     val context = LocalContext.current
-    MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
-        Text(
-            text = order.customerName,
-            color = colors.ink,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        )
+    Column {
+        OrderAddress(order.shippingAddressLines)
         listOfNotNull(order.email?.let { "mailto" to it }, order.phone?.let { "tel" to it }).forEach { (scheme, value) ->
             Text(
                 text = value,
@@ -680,8 +737,6 @@ fun OrderCustomerCard(order: OrderDetail) {
                     .wrapContentHeight(),
             )
         }
-        MerchantHairlineDivider(Modifier.padding(vertical = 6.dp))
-        OrderAddress(order.shippingAddressLines)
     }
 }
 
