@@ -46,7 +46,7 @@ fun FloatingBottomBar(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
-            .background(if (selectedTab == AppTab.ORDERS || selectedTab == AppTab.PRODUCTS) colors.paper else colors.surface)
+            .background(colors.paper)
             .navigationBarsPadding()
             .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {

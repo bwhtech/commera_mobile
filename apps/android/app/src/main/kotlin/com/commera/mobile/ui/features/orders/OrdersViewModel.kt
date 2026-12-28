@@ -15,6 +15,7 @@ import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.core.orders.OrdersRepository
 import com.commera.mobile.core.orders.OrdersRepositoryException
 import com.commera.mobile.core.support.CommeraDateParser
+import com.commera.mobile.ui.components.ToastMessage
 
 data class OrderDayGroup(
     val id: String,
@@ -35,8 +36,7 @@ class OrdersState(
     var isLoading by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
-    var toastMessage by mutableStateOf<String?>(null)
-    var shippedMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
     var reloadToken by mutableIntStateOf(0)
         private set
 
@@ -111,7 +111,7 @@ class OrdersState(
         } catch (e: Exception) {
             if (generation != loadGeneration) return
             val msg = formatOrderError(e)
-            if (hasDisplayablePage) toastMessage = msg else errorMessage = msg
+            if (hasDisplayablePage) toast = ToastMessage(msg) else errorMessage = msg
         } finally {
             if (generation == loadGeneration) isLoading = false
         }

@@ -39,12 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.ui.components.CommeraMark
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
@@ -63,8 +64,8 @@ fun StoreSwitcherSheet(
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.paper,
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier
@@ -74,9 +75,9 @@ fun StoreSwitcherSheet(
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
-            MerchantSheetHeader(title = "Stores", onDismiss = onDismiss, isOnGroupedBackground = true)
+            MerchantSheetHeader(title = "Stores", onDismiss = onDismiss)
 
-            MerchantCard {
+            MerchantSection {
                 Column {
                     session.stores.forEachIndexed { index, store ->
                         if (index > 0) MerchantHairlineDivider()
@@ -185,13 +186,11 @@ fun StoreSwitcherSheet(
             }
 
             session.activeStore?.let { active ->
-                MerchantCard {
+                MerchantSection {
                     Column {
                         StoreMetadataRow("Location", active.locationName)
                         MerchantHairlineDivider()
                         StoreMetadataRow("Currency", active.currencyCode)
-                        MerchantHairlineDivider()
-                        StoreMetadataRow("Auth", active.authMode.displayLabel)
                     }
                 }
             }

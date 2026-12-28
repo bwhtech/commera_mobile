@@ -95,7 +95,7 @@ object CommeraSpacing {
 }
 
 object CommeraRadii {
-    val badge = 10.dp
+    val chip = 8.dp
     val control = 12.dp
     val card = 18.dp
     val sheet = 28.dp
@@ -137,6 +137,7 @@ object CommeraThemeTokens {
 private val CommeraTypography = Typography(
     displaySmall = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
     headlineMedium = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
     titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
     titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
     titleSmall = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),

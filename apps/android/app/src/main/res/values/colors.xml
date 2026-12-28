@@ -1,3 +1,4 @@
 <resources>
     <color name="commera_launcher_bg">#F57519</color>
+    <color name="commera_window">#FFFFFF</color>
 </resources>

@@ -105,7 +105,12 @@ class PushPreferencesStore(context: Context) {
         prefs.edit().putString(KEY_PREFS, encoded).apply()
     }
 
+    fun loadReadIds(siteOrigin: String?): Set<String> = prefs.getStringSet("$KEY_READ_IDS:$siteOrigin", null).orEmpty()
+
+    fun saveReadIds(siteOrigin: String?, ids: Set<String>) = prefs.edit().putStringSet("$KEY_READ_IDS:$siteOrigin", ids).apply()
+
     companion object {
+        private const val KEY_READ_IDS = "commera.readNotifications.v1"
         private const val KEY_PREFS = "commera.notificationPreferences.v1"
     }
 }

@@ -5,17 +5,16 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -44,15 +42,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
-import com.commera.mobile.ui.components.AttentionRow
+import com.commera.mobile.ui.components.MenuRow
 import com.commera.mobile.ui.components.CommeraMark
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesUnderHeader
 import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
-import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.flow.Flow
@@ -78,21 +76,22 @@ fun MenuScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.surface)
+            .background(colors.paper)
             .statusBarsPadding()
+            .fadesUnderHeader(scrollState, colors.paper)
             .verticalScroll(scrollState)
             .padding(horizontal = CommeraSpacing.lg)
             .padding(top = CommeraSpacing.sm, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
     ) {
         Text(
             text = "Menu",
             color = colors.ink,
             style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
+            modifier = Modifier.asHeading(),
         )
 
-        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+        MerchantSection {
             Column {
                 Row(
                     modifier = Modifier
@@ -122,107 +121,87 @@ fun MenuScreen(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                MerchantHairlineDivider()
-                AttentionRow(
+                MenuRow(
                     title = "Connect another store",
                     iconRes = R.drawable.ic_commera_plus,
-                    iconColor = colors.hot,
-                    badgeFill = colors.tint,
                     onClick = onOpenSignIn,
                 )
             }
         }
 
-        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+        MerchantHairlineDivider()
+
+        MerchantSection {
             Column {
-                AttentionRow(
+                MenuRow(
                     title = "Notifications",
                     iconRes = R.drawable.ic_commera_bell,
-                    iconColor = colors.hot,
-                    badgeFill = colors.tint,
                     onClick = onOpenNotifications,
                 )
-                MerchantHairlineDivider()
-                AttentionRow(
+                MenuRow(
                     title = "Notification settings",
                     iconRes = R.drawable.ic_commera_settings2,
-                    iconColor = colors.ink,
-                    badgeFill = colors.light,
                     onClick = onOpenPushSettings,
                 )
             }
         }
 
-        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+        MerchantHairlineDivider()
+
+        MerchantSection {
             Column {
-                AttentionRow(
+                MenuRow(
                     title = "Scan inventory",
                     iconRes = R.drawable.ic_commera_scan_barcode,
-                    iconColor = colors.cool,
-                    badgeFill = colors.ice,
                     onClick = onOpenScanner,
                 )
             }
         }
 
+        MerchantHairlineDivider()
+
         AppearanceCard()
 
-        Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+        MerchantHairlineDivider()
+
+        Column(Modifier.padding(top = CommeraSpacing.sm), verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
             Text(
                 text = "Store dashboard",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
+                modifier = Modifier.asHeading(),
             )
-            MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+            MerchantSection {
                 Column {
-                    DashboardMenuRow("Customers", R.drawable.ic_commera_customers) { onOpenDestination(DashboardDestination.customers) }
-                    MerchantHairlineDivider()
-                    DashboardMenuRow("Discounts", R.drawable.ic_commera_discounts) { onOpenDestination(DashboardDestination.discounts) }
-                    MerchantHairlineDivider()
-                    DashboardMenuRow("Full analytics", R.drawable.ic_commera_analytics) { onOpenDestination(DashboardDestination.analytics) }
-                    MerchantHairlineDivider()
-                    DashboardMenuRow("Store settings", R.drawable.ic_commera_storefront) { onOpenDestination(DashboardDestination.storeSettings) }
+                    MenuRow("Customers", R.drawable.ic_commera_customers) { onOpenDestination(DashboardDestination.customers) }
+                    MenuRow("Discounts", R.drawable.ic_commera_discounts) { onOpenDestination(DashboardDestination.discounts) }
+                    MenuRow("Full analytics", R.drawable.ic_commera_analytics) { onOpenDestination(DashboardDestination.analytics) }
+                    MenuRow("Store settings", R.drawable.ic_commera_storefront) { onOpenDestination(DashboardDestination.storeSettings) }
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+        MerchantHairlineDivider()
+
+        Column(Modifier.padding(top = CommeraSpacing.sm), verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
             Text(
                 text = "Help and legal",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
+                modifier = Modifier.asHeading(),
             )
-            MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+            MerchantSection {
                 Column {
-                    DashboardMenuRow("Privacy policy", R.drawable.ic_commera_receipt_text) {
+                    MenuRow("Privacy policy", R.drawable.ic_commera_receipt_text, opensBrowser = true) {
                         runCatching { uriHandler.openUri("https://commera.app/privacy") }
                     }
-                    MerchantHairlineDivider()
-                    DashboardMenuRow("Report content or user", R.drawable.ic_commera_receipt_text) {
+                    MenuRow("Report content or user", R.drawable.ic_commera_triangle_alert, opensBrowser = true) {
                         runCatching { CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("https://commera.app/report/")) }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun DashboardMenuRow(
-    title: String,
-    iconRes: Int,
-    onClick: () -> Unit,
-) {
-    val colors = CommeraThemeTokens.colors
-    AttentionRow(
-        title = title,
-        iconRes = iconRes,
-        iconColor = colors.ink,
-        badgeFill = colors.light,
-        onClick = onClick,
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -238,21 +217,13 @@ fun AppearanceCard() {
         AppAppearance.DARK -> Icons.Outlined.DarkMode
     }
 
-    MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 14.dp)) {
+    MerchantSection {
         Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(CommeraRadii.badge))
-                        .background(colors.light),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
-                }
+                Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.width(34.dp).height(22.dp))
                 Text(
                     text = "Appearance",
                     color = colors.ink,

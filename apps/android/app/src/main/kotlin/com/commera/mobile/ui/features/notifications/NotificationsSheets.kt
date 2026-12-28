@@ -42,12 +42,14 @@ import com.commera.mobile.core.notifications.MerchantNotification
 import com.commera.mobile.core.notifications.MerchantNotificationKind
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.MenuRow
 import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlinx.coroutines.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,23 +62,25 @@ fun NotificationsSheet(
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
 
-    var notifications by remember { mutableStateOf<List<MerchantNotification>>(emptyList()) }
-    var hasLoaded by remember { mutableStateOf(false) }
-    var readIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var notifications by remember { mutableStateOf<List<MerchantNotification>?>(null) }
+    var hasFailed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(session.activeStore?.siteOrigin) {
-        notifications = session.makeNotificationsRepository().fetchNotifications(
-            ordersRepository = session.makeOrdersRepository(),
-            catalogRepository = session.makeCatalogRepository(),
-        )
-        hasLoaded = true
+    LaunchedEffect(session.activeStore?.siteOrigin, hasFailed) {
+        if (hasFailed) return@LaunchedEffect
+        try {
+            notifications = session.fetchNotifications().also(session::markNotificationsRead)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            hasFailed = true
+        }
     }
 
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier
@@ -88,12 +92,17 @@ fun NotificationsSheet(
         ) {
             MerchantSheetHeader(title = "Notifications", onDismiss = onDismiss)
 
-            if (!hasLoaded && notifications.isEmpty()) {
-                CommeraLoadingView(title = "Loading notifications")
+            val loaded = notifications
+            if (loaded == null && !hasFailed) {
+                CommeraLoadingView(title = "Loading notifications", rows = 2)
             } else {
                 Column {
-                    if (notifications.isEmpty()) StateNotice("All caught up", "New orders and low stock will appear here.")
-                    notifications.forEach { item ->
+                    if (hasFailed) {
+                        StateNotice("Couldn't load notifications", "Check your connection and try again.", "Try again") { hasFailed = false }
+                    } else if (loaded.isNullOrEmpty()) {
+                        StateNotice("All caught up", "New orders and low stock will appear here.")
+                    }
+                    loaded.orEmpty().forEach { item ->
                         val (iconRes, iconColor, badgeFill) = when (item.kind) {
                             MerchantNotificationKind.NEW_ORDER -> Triple(R.drawable.ic_commera_orders, colors.hot, colors.tint)
                             MerchantNotificationKind.LOW_STOCK -> Triple(R.drawable.ic_commera_package, colors.warn, colors.yellow)
@@ -104,9 +113,8 @@ fun NotificationsSheet(
                             iconRes = iconRes,
                             iconColor = iconColor,
                             badgeFill = badgeFill,
-                            isUnread = item.isUnread && item.id !in readIds,
+                            isUnread = item.isUnread,
                             onClick = {
-                                readIds = readIds + item.id
                                 when (item.kind) {
                                     MerchantNotificationKind.NEW_ORDER -> {
                                         item.targetOrderId?.let { id ->
@@ -126,18 +134,10 @@ fun NotificationsSheet(
                         MerchantHairlineDivider()
                     }
 
-                    NotificationRow(
-                        title = "Notification settings",
-                        subtitle = null,
-                        iconRes = R.drawable.ic_commera_settings2,
-                        iconColor = colors.ink,
-                        badgeFill = colors.light,
-                        isUnread = false,
-                        onClick = {
-                            onDismiss()
-                            onOpenPushSettings()
-                        },
-                    )
+                    MenuRow("Notification settings", R.drawable.ic_commera_settings2) {
+                        onDismiss()
+                        onOpenPushSettings()
+                    }
                 }
             }
         }
@@ -147,7 +147,7 @@ fun NotificationsSheet(
 @Composable
 private fun NotificationRow(
     title: String,
-    subtitle: String?,
+    subtitle: String,
     iconRes: Int,
     iconColor: Color,
     badgeFill: Color,
@@ -168,7 +168,7 @@ private fun NotificationRow(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(RoundedCornerShape(CommeraRadii.badge))
+                .clip(RoundedCornerShape(CommeraRadii.control))
                 .background(badgeFill),
             contentAlignment = Alignment.Center,
         ) {
@@ -187,15 +187,13 @@ private fun NotificationRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            subtitle?.let {
-                Text(
-                    text = it,
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = subtitle,
+                color = colors.sub,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (isUnread) {
             Box(

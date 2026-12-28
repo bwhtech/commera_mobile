@@ -63,7 +63,7 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
-import com.commera.mobile.ui.components.LoaderIllustration
+import com.commera.mobile.ui.components.LoadingLayout
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
@@ -75,6 +75,7 @@ import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.components.stockLine
 import com.commera.mobile.ui.components.textColor
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
@@ -112,10 +113,10 @@ fun ProductsScreen(
         }
     }
 
-    LaunchedEffect(state.toastMessage) {
-        if (state.toastMessage != null) {
+    LaunchedEffect(state.toast) {
+        if (state.toast != null) {
             delay(2400)
-            state.toastMessage = null
+            state.toast = null
         }
     }
 
@@ -149,8 +150,8 @@ fun ProductsScreen(
                                     item(key = "loading") {
                                         CommeraLoadingView(
                                             title = "Loading catalog",
-                                            illustration = LoaderIllustration.CATALOG_SHUFFLE,
-                                            modifier = Modifier.padding(top = 40.dp),
+                                            layout = if (state.isListView || state.selectedTab.showsSkuRows) LoadingLayout.ROWS else LoadingLayout.GRID,
+                                            modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
                                         )
                                     }
                                 }
@@ -181,7 +182,7 @@ fun ProductsScreen(
                                             }
                                         }
                                         itemsIndexed(skus, key = { _, s -> s.id }) { idx, sku ->
-                                            Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
+                                            Column(modifier = Modifier.animateItem().padding(horizontal = CommeraSpacing.xl)) {
                                                 if (idx > 0) MerchantHairlineDivider()
                                                 LowStockSkuRow(
                                                     sku = sku,
@@ -245,7 +246,7 @@ fun ProductsScreen(
         }
 
         ToastBanner(
-            message = state.toastMessage,
+            toast = state.toast,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp),
@@ -338,7 +339,7 @@ private fun ProductGridCard(
             path = listing.imagePath,
             swatchHex = listing.swatchHex,
             modifier = Modifier.fillMaxWidth().aspectRatio(0.82f),
-            cornerRadius = 16.dp,
+            cornerRadius = CommeraRadii.card,
         )
         Row(
             modifier = Modifier.padding(top = 10.dp),
@@ -408,7 +409,7 @@ private fun ProductListRow(
             path = listing.imagePath,
             swatchHex = listing.swatchHex,
             modifier = Modifier.size(56.dp),
-            cornerRadius = 12.dp,
+            cornerRadius = CommeraRadii.control,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -481,7 +482,7 @@ private fun SizeStockChip(size: ProductSizeSku) {
             fontFeatureSettings = "tnum",
         ),
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(CommeraRadii.chip))
             .background(bg)
             .padding(horizontal = 7.dp, vertical = 3.dp),
     )
@@ -514,14 +515,14 @@ fun LowStockSkuRow(
                 path = sku.imagePath,
                 swatchHex = sku.swatchHex,
                 modifier = Modifier.size(56.dp),
-                cornerRadius = 12.dp,
+                cornerRadius = CommeraRadii.control,
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = sku.productTitle,
                     color = colors.ink,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
@@ -537,7 +538,7 @@ fun LowStockSkuRow(
                         text = subtitle,
                         color = colors.sub,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -547,7 +548,7 @@ fun LowStockSkuRow(
         Row(
             modifier = Modifier
                 .defaultMinSize(minWidth = 112.dp, minHeight = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CommeraRadii.control))
                 .background(tone.background())
                 .clickable(role = Role.Button, onClick = onRestock)
                 .padding(horizontal = 14.dp, vertical = 8.dp),

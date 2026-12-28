@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.ui.components.CommeraMark
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.announced
@@ -89,7 +89,7 @@ fun StoreSignInScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.surface)
+            .background(colors.paper)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -98,7 +98,7 @@ fun StoreSignInScreen(
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
     ) {
         if (isModal && onDismiss != null) {
-            MerchantSheetHeader(title = "Connect a store", onDismiss = onDismiss, isOnGroupedBackground = true)
+            MerchantSheetHeader(title = "Connect a store", onDismiss = onDismiss)
         }
 
         Column(
@@ -121,7 +121,7 @@ fun StoreSignInScreen(
             )
         }
 
-        MerchantCard(cornerRadius = CommeraRadii.card) {
+        MerchantSection {
             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 Text(
                     text = "Store URL",

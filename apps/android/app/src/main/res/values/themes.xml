@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.Commera" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Commera" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/commera_window</item>
+    </style>
 </resources>

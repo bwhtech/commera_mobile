@@ -52,6 +52,7 @@ import com.commera.mobile.core.webbridge.DashboardRequests
 import com.commera.mobile.core.webbridge.WebBridgeMessage
 import com.commera.mobile.core.webbridge.WebBridgeParser
 import com.commera.mobile.ui.components.CommeraLoadingView
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.navigation.DashboardDestination
@@ -138,20 +139,20 @@ fun DashboardWebScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(colors.surface),
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.TopCenter,
                     ) {
                         val label = if (destination == DashboardDestination.flow) {
                             "Loading Flow"
                         } else {
                             "Loading ${destination.title.lowercase()}"
                         }
-                        CommeraLoadingView(title = label)
+                        CommeraLoadingView(title = label, modifier = Modifier.padding(CommeraSpacing.xl))
                     }
                 }
             }
 
             ToastBanner(
-                message = toastMessage,
+                toast = toastMessage?.let { ToastMessage(it) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = CommeraSpacing.xl),

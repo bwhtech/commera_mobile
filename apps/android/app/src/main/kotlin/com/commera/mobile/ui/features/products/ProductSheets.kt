@@ -42,6 +42,7 @@ import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ fun StockAdjustSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSaving) onDismiss() },
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier
@@ -85,7 +86,7 @@ fun StockAdjustSheet(
                     path = sku.imagePath,
                     swatchHex = sku.swatchHex,
                     modifier = Modifier.size(52.dp),
-                    cornerRadius = 12.dp,
+                    cornerRadius = CommeraRadii.control,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -200,7 +201,7 @@ fun AddStockToAllSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSaving) onDismiss() },
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier

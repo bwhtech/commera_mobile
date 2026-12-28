@@ -3,7 +3,6 @@ package com.commera.mobile.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,7 +13,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +30,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +47,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,11 +69,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -103,8 +105,6 @@ import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import com.commera.mobile.ui.theme.parseHexColor
-import kotlin.math.PI
-import kotlin.math.sin
 
 enum class StatusPillTone {
     GREEN,
@@ -175,22 +175,8 @@ fun CommeraMark(size: Dp = 32.dp, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MerchantCard(
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = CommeraRadii.card,
-    contentPadding: PaddingValues = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 14.dp),
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val colors = CommeraThemeTokens.colors
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(cornerRadius),
-        color = colors.paper,
-        shadowElevation = if (colors.isDark) 0.dp else 1.5.dp,
-        border = if (colors.isDark) BorderStroke(1.dp, colors.line.copy(alpha = 0.6f)) else null,
-    ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
-    }
+fun MerchantSection(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = CommeraSpacing.xs), content = content)
 }
 
 @Composable
@@ -213,7 +199,7 @@ fun StatusPill(
     val bg = tone.background()
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CommeraRadii.chip))
             .background(bg)
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -269,10 +255,8 @@ fun IconCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     dotDescription: String? = null,
-    isOnGroupedBackground: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
-    val fill = if (isOnGroupedBackground) colors.paper else colors.light
     Box(
         modifier = modifier
             .size(48.dp)
@@ -284,8 +268,7 @@ fun IconCircleButton(
         Surface(
             modifier = Modifier.size(40.dp),
             shape = CircleShape,
-            color = fill,
-            shadowElevation = if (isOnGroupedBackground && !colors.isDark) 1.5.dp else 0.dp,
+            color = colors.light,
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -359,11 +342,10 @@ fun SearchFieldBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    isOnGroupedBackground: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
     val focusManager = LocalFocusManager.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(CommeraRadii.control)
     var focused by remember { mutableStateOf(false) }
 
     BasicTextField(
@@ -378,7 +360,7 @@ fun SearchFieldBar(
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = placeholder }
-            .background(if (isOnGroupedBackground) colors.paper else colors.light, shape)
+            .background(colors.light, shape)
             .then(if (focused) Modifier.border(1.5.dp, colors.brand, shape) else Modifier),
         decorationBox = { input ->
             Row(
@@ -479,7 +461,7 @@ fun StockStepper(
 
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CommeraRadii.control))
             .background(colors.light)
             .semantics { contentDescription = "$label: $value" },
         verticalAlignment = Alignment.CenterVertically,
@@ -545,12 +527,10 @@ fun StockStepper(
 }
 
 @Composable
-fun AttentionRow(
+fun MenuRow(
     title: String,
     @DrawableRes iconRes: Int,
-    iconColor: Color,
-    badgeFill: Color,
-    trailingValue: String = "",
+    opensBrowser: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
@@ -558,26 +538,11 @@ fun AttentionRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 52.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 10.dp),
+            .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(CommeraRadii.badge))
-                .background(badgeFill),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-
+        Icon(painterResource(iconRes), null, Modifier.width(34.dp).height(22.dp), tint = colors.ink)
         Text(
             text = title,
             color = colors.ink,
@@ -585,20 +550,9 @@ fun AttentionRow(
             modifier = Modifier.weight(1f),
         )
 
-        if (trailingValue.isNotEmpty()) {
-            Text(
-                text = trailingValue,
-                color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-            )
-        }
-
         Icon(
-            painter = painterResource(R.drawable.ic_commera_chevron_right),
-            contentDescription = null,
+            painter = if (opensBrowser) rememberVectorPainter(Icons.AutoMirrored.Outlined.OpenInNew) else painterResource(R.drawable.ic_commera_chevron_right),
+            contentDescription = if (opensBrowser) "Opens in browser" else null,
             tint = colors.sub,
             modifier = Modifier.size(15.dp),
         )
@@ -609,7 +563,6 @@ fun AttentionRow(
 fun MerchantSheetHeader(
     title: String,
     onDismiss: () -> Unit,
-    isOnGroupedBackground: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
     Row(
@@ -626,7 +579,6 @@ fun MerchantSheetHeader(
             contentDescription = "Close",
             iconRes = R.drawable.ic_commera_x,
             onClick = onDismiss,
-            isOnGroupedBackground = isOnGroupedBackground,
             modifier = Modifier.offset(x = 4.dp),
         )
     }
@@ -669,17 +621,14 @@ fun ScrollEdge(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier) {
-        content()
-        BottomFade(
-            color = color,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .graphicsLayer {
-                    scaleY = -1f
-                    alpha = if (state.canScrollBackward) 1f else 0f
-                },
-        )
+    Box(modifier.fadesUnderHeader(state, color), content = content)
+}
+
+fun Modifier.fadesUnderHeader(state: ScrollableState, color: Color) = drawWithContent {
+    drawContent()
+    val height = 16.dp.toPx()
+    if (state.canScrollBackward) {
+        drawRect(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), endY = height), size = size.copy(height = height))
     }
 }
 
@@ -690,30 +639,24 @@ fun BottomFade(color: Color, modifier: Modifier = Modifier) {
 
 val StrongEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
+data class ToastMessage(val message: String, val isSuccess: Boolean = false)
+
 @Composable
-fun ToastBanner(
-    message: String?,
-    modifier: Modifier = Modifier,
-    isSuccess: Boolean = false,
-) {
+fun ToastBanner(toast: ToastMessage?, modifier: Modifier = Modifier) {
     val colors = CommeraThemeTokens.colors
     val haptics = LocalHapticFeedback.current
-    var shownMessage by remember { mutableStateOf("") }
-    var showsCheck by remember { mutableStateOf(false) }
-    if (message != null) {
-        shownMessage = message
-        showsCheck = isSuccess
-    }
-    LaunchedEffect(isSuccess) { if (isSuccess) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    var shown by remember { mutableStateOf(ToastMessage("")) }
+    if (toast != null) shown = toast
+    LaunchedEffect(toast) { if (toast?.isSuccess == true) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     AnimatedVisibility(
-        visible = message != null,
+        visible = toast != null,
         enter = slideInVertically(tween(200, easing = StrongEaseOut)) { it / 2 } + fadeIn(tween(200)),
         exit = slideOutVertically(tween(150, easing = StrongEaseOut)) { it / 2 } + fadeOut(tween(150)),
         modifier = modifier,
     ) {
         Surface(
             modifier = Modifier.padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(CommeraRadii.card),
             color = colors.ink,
             shadowElevation = 6.dp,
         ) {
@@ -722,13 +665,13 @@ fun ToastBanner(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
             ) {
-                if (showsCheck) {
+                if (shown.isSuccess) {
                     Box(Modifier.size(20.dp).background(colors.good, CircleShape), Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_commera_check), null, Modifier.size(12.dp), tint = colors.paper)
                     }
                 }
                 Text(
-                    text = shownMessage,
+                    text = shown.message,
                     modifier = Modifier.announced(),
                     color = colors.paper,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -738,69 +681,64 @@ fun ToastBanner(
     }
 }
 
-enum class LoaderIllustration {
-    STOREFRONT,
-    CATALOG_SHUFFLE,
-    ON_THE_MOVE,
-}
+enum class LoadingLayout { ROWS, GRID, CARDS }
 
 @Composable
 fun CommeraLoadingView(
     title: String,
-    illustration: LoaderIllustration = LoaderIllustration.STOREFRONT,
     modifier: Modifier = Modifier,
+    layout: LoadingLayout = LoadingLayout.ROWS,
+    rows: Int = 6,
 ) {
-    val colors = CommeraThemeTokens.colors
-    val transition = rememberInfiniteTransition(label = "commera_loader")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "loader_phase",
+    val pulse by rememberInfiniteTransition(label = "loading").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.5f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "loading_pulse",
     )
-
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+            .semantics { contentDescription = title }
+            .graphicsLayer { alpha = pulse },
+        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xxl),
     ) {
-        val bounce = sin(phase * 2f * PI.toFloat())
-        Box(
-            modifier = Modifier
-                .size(92.dp)
-                .graphicsLayer { translationY = bounce * 4.dp.toPx() },
-            contentAlignment = Alignment.Center,
-        ) {
-            val iconRes = when (illustration) {
-                LoaderIllustration.STOREFRONT -> R.drawable.ic_commera_storefront
-                LoaderIllustration.CATALOG_SHUFFLE -> R.drawable.ic_commera_products
-                LoaderIllustration.ON_THE_MOVE -> R.drawable.ic_commera_truck
+        when (layout) {
+            LoadingLayout.ROWS -> repeat(rows) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    LoadingBlock(Modifier.size(64.dp), CommeraRadii.control)
+                    LoadingLines()
+                    Spacer(Modifier.weight(1f))
+                    LoadingBlock(Modifier.size(width = 48.dp, height = 14.dp))
+                }
             }
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(colors.tint),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = colors.brand,
-                    modifier = Modifier.size(34.dp),
-                )
+            LoadingLayout.GRID -> repeat(2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    repeat(2) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                            LoadingBlock(Modifier.fillMaxWidth().aspectRatio(0.82f), CommeraRadii.card)
+                            LoadingLines()
+                        }
+                    }
+                }
+            }
+            LoadingLayout.CARDS -> repeat(2) {
+                LoadingBlock(Modifier.fillMaxWidth().height(240.dp), CommeraRadii.card)
+                LoadingLines()
             }
         }
-        Text(
-            text = title,
-            color = colors.ink,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            textAlign = TextAlign.Center,
-        )
     }
+}
+
+@Composable
+private fun LoadingLines() {
+    Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+        LoadingBlock(Modifier.size(width = 136.dp, height = 14.dp))
+        LoadingBlock(Modifier.size(width = 88.dp, height = 12.dp))
+    }
+}
+
+@Composable
+private fun LoadingBlock(modifier: Modifier, radius: Dp = CommeraRadii.chip) {
+    Box(modifier.background(CommeraThemeTokens.colors.line, RoundedCornerShape(radius)))
 }

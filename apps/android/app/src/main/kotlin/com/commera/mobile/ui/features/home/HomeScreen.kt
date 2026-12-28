@@ -62,16 +62,19 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.CommeraMark
 import com.commera.mobile.ui.components.IconCircleButton
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.LoadingLayout
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.state.AppSessionController
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import java.util.Locale
@@ -122,7 +125,7 @@ fun HomeScreen(
         onRefresh = { scope.launch { session.loadMetrics() } },
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.surface)
+            .background(colors.paper)
             .statusBarsPadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -134,14 +137,14 @@ fun HomeScreen(
                 onOpenNotifications = onOpenNotifications,
                 modifier = Modifier.padding(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.sm),
             )
-            ScrollEdge(scrollState, colors.surface) {
+            ScrollEdge(scrollState, colors.paper) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState)
                         .padding(horizontal = CommeraSpacing.lg)
                         .padding(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
                 ) {
                     when {
                         payload != null && activeMetric != null -> {
@@ -173,14 +176,14 @@ fun HomeScreen(
                             )
                         }
                         else -> {
-                            CommeraLoadingView(title = "Loading store", modifier = Modifier.padding(top = 40.dp))
+                            CommeraLoadingView(title = "Loading store", layout = LoadingLayout.CARDS)
                         }
                     }
                 }
             }
         }
         ToastBanner(
-            message = refreshError,
+            toast = refreshError?.let { ToastMessage(it) },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
         )
     }
@@ -208,7 +211,7 @@ private fun HomeHeader(
             Row(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CommeraRadii.control))
                     .clickable(role = Role.Button, onClick = onOpenStoreSwitcher)
                     .padding(end = 8.dp)
                     .testTag("homeStoreSwitcherButton"),
@@ -236,7 +239,6 @@ private fun HomeHeader(
         IconCircleButton(
             contentDescription = "Search store",
             iconRes = R.drawable.ic_commera_search,
-            isOnGroupedBackground = true,
             onClick = onOpenSearch,
             modifier = Modifier.offset(x = 4.dp),
         )
@@ -244,7 +246,6 @@ private fun HomeHeader(
             contentDescription = "Notifications",
             iconRes = R.drawable.ic_commera_bell,
             dotDescription = "Unread".takeIf { hasUnreadNotifications },
-            isOnGroupedBackground = true,
             onClick = onOpenNotifications,
             modifier = Modifier.offset(x = 4.dp).testTag("homeNotificationsButton"),
         )
@@ -260,7 +261,7 @@ private fun SalesCard(
     val colors = CommeraThemeTokens.colors
     val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind && it.label != "Low stock" }
 
-    MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 14.dp)) {
+    MerchantSection {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -428,7 +429,7 @@ private fun AttentionSection(
                         path = it.imagePath,
                         swatchHex = it.swatchHex,
                         modifier = Modifier.attentionAvatar(colors.paper),
-                        cornerRadius = 18.dp,
+                        cornerRadius = CommeraRadii.card,
                     )
                 }
             }
@@ -442,9 +443,9 @@ private fun AttentionSection(
             text = "Needs attention",
             color = colors.ink,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
+            modifier = Modifier.asHeading(),
         )
-        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+        MerchantSection {
             if (rows.isEmpty()) {
                 Text(
                     text = "All caught up. New orders and low stock will show here.",
@@ -541,10 +542,9 @@ private fun TopProductsSection(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier
                     .asHeading()
-                    .weight(1f)
-                    .padding(horizontal = CommeraSpacing.xs),
+                    .weight(1f),
             )
-            TextButton(onClick = onSelectProductsTab, contentPadding = PaddingValues(start = 12.dp, end = 4.dp)) {
+            TextButton(onClick = onSelectProductsTab, contentPadding = PaddingValues(start = 12.dp)) {
                 Text(
                     text = "View all",
                     color = colors.hot,
@@ -553,7 +553,7 @@ private fun TopProductsSection(
             }
         }
 
-        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+        MerchantSection {
             Column {
                 payload.topProducts.forEachIndexed { index, product ->
                     if (index > 0) MerchantHairlineDivider()
@@ -570,7 +570,7 @@ private fun TopProductsSection(
                             path = product.imagePath,
                             swatchHex = product.swatchHex,
                             modifier = Modifier.size(48.dp),
-                            cornerRadius = 12.dp,
+                            cornerRadius = CommeraRadii.control,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

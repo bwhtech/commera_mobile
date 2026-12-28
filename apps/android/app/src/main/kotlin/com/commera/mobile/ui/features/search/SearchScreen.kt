@@ -66,6 +66,7 @@ import com.commera.mobile.ui.features.products.ProductsState
 import com.commera.mobile.ui.features.products.StockAdjustSheet
 import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
@@ -154,10 +155,10 @@ fun SearchScreen(
     LaunchedEffect(session.activeStore?.siteOrigin, attempt) {
         if (state.scope != SearchScope.ORDERS) productsState.load(session.makeCatalogRepository(), session.activeStore?.siteOrigin)
     }
-    LaunchedEffect(productsState.toastMessage) {
-        if (productsState.toastMessage != null) {
+    LaunchedEffect(productsState.toast) {
+        if (productsState.toast != null) {
             delay(2400)
-            productsState.toastMessage = null
+            productsState.toast = null
         }
     }
     LaunchedEffect(session.activeStore?.siteOrigin, query, state.orderFilters, attempt) {
@@ -351,7 +352,7 @@ fun SearchScreen(
     }
 
     Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = CommeraSpacing.lg), Alignment.BottomCenter) {
-        ToastBanner(message = productsState.toastMessage)
+        ToastBanner(toast = productsState.toast)
     }
 
     restockSku?.let { sku ->
@@ -379,7 +380,7 @@ private fun ProductResultRow(listing: ProductListing, onClick: () -> Unit) {
             path = listing.imagePath,
             swatchHex = listing.swatchHex,
             modifier = Modifier.size(64.dp),
-            cornerRadius = 14.dp,
+            cornerRadius = CommeraRadii.control,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(

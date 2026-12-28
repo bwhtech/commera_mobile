@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,14 +62,16 @@ import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
-import com.commera.mobile.ui.components.LoaderIllustration
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.LoadingLayout
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.announced
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesUnderHeader
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlin.math.max
@@ -126,13 +127,14 @@ fun ShipOrderScreen(
     val totalUnitCount = items.sumOf { remainingQuantity(it) }
     val canSubmit = loadedOrder != null && (loadedOrder.canShip || loadedOrder.needsConfirmation) && selectedUnitCount > 0
 
+    val scrollState = rememberScrollState()
     Scaffold(
         modifier = Modifier.imePadding(),
-        containerColor = colors.surface,
+        containerColor = colors.paper,
         topBar = { OrderTopBar(title = loadedOrder?.let { "Ship ${it.displayNumber}" } ?: "Ship order", onBack = onBack) },
         bottomBar = {
             if (loadedOrder != null) {
-                Surface(color = colors.surface, modifier = Modifier.fillMaxWidth()) {
+                Surface(color = colors.paper, modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .navigationBarsPadding()
@@ -190,17 +192,18 @@ fun ShipOrderScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .fadesUnderHeader(scrollState, colors.paper)
+                    .verticalScroll(scrollState)
                     .padding(horizontal = CommeraSpacing.lg)
                     .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
-                verticalArrangement = Arrangement.spacedBy(15.dp),
+                verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
             ) {
                 when {
                     loadedOrder != null -> {
-                        Column(Modifier.padding(horizontal = CommeraSpacing.xs)) { OrderSummaryBlock(order = loadedOrder) }
+                        OrderSummaryBlock(order = loadedOrder)
 
                         val allSelected = selectedUnitCount == totalUnitCount && totalUnitCount > 0
-                        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.sm)) {
+                        MerchantSection {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -262,9 +265,9 @@ fun ShipOrderScreen(
                             }
                         }
 
-                        OrderShipToCard(addressLines = loadedOrder.shippingAddressLines)
+                        OrderShipToSection(addressLines = loadedOrder.shippingAddressLines)
 
-                        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 6.dp)) {
+                        MerchantSection {
                             Column {
                                 Row(
                                     modifier = Modifier
@@ -326,7 +329,7 @@ fun ShipOrderScreen(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .background(colors.light, RoundedCornerShape(12.dp))
+                                            .background(colors.light, RoundedCornerShape(CommeraRadii.control))
                                             .padding(horizontal = 14.dp, vertical = 10.dp),
                                         contentAlignment = Alignment.CenterEnd,
                                     ) {
@@ -366,13 +369,12 @@ fun ShipOrderScreen(
                     else -> {
                         CommeraLoadingView(
                             title = "Loading order",
-                            illustration = LoaderIllustration.ON_THE_MOVE,
-                            modifier = Modifier.padding(top = 60.dp),
+                            layout = LoadingLayout.CARDS,
                         )
                     }
                 }
             }
-            BottomFade(colors.surface, Modifier.align(Alignment.BottomCenter))
+            BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -437,7 +439,7 @@ private fun ShipPackageItemRow(
                 modifier = Modifier
                     .size(50.dp)
                     .alpha(if (isSelected) 1f else 0.48f),
-                cornerRadius = 12.dp,
+                cornerRadius = CommeraRadii.control,
             )
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -445,22 +447,20 @@ private fun ShipPackageItemRow(
                     text = item.title,
                     color = if (isSelected) colors.ink else colors.sub,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val qtyText = if (remainingQuantity > 1) {
-                    val count = "${if (isSelected) selectedQuantity else 0} of $remainingQuantity"
+                    val count = "${if (isSelected) selectedQuantity else 0}\u00A0of\u00A0$remainingQuantity"
                     if (isSelected) "${CurrencyFormatter.format(displayAmount, currency)} · $count" else count
                 } else {
-                    "Qty $remainingQuantity"
+                    "Qty\u00A0$remainingQuantity"
                 }
                 val subtitle = item.variantLabel?.let { "$it · $qtyText" } ?: qtyText
                 Text(
                     text = subtitle,
                     color = colors.sub,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -468,7 +468,7 @@ private fun ShipPackageItemRow(
         if (remainingQuantity > 1 && isSelected) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CommeraRadii.control))
                     .background(colors.light),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

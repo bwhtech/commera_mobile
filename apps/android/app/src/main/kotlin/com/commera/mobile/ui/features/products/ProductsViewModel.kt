@@ -11,6 +11,7 @@ import com.commera.mobile.core.catalog.ProductListing
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.core.catalog.StockAdjustMode
 import com.commera.mobile.core.networking.CommeraApiException
+import com.commera.mobile.ui.components.ToastMessage
 
 @Stable
 class ProductsState(
@@ -25,7 +26,7 @@ class ProductsState(
     var hasLoaded by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
-    var toastMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
 
     private var repository: CatalogRepository? = null
     private var loadedStoreOrigin: String? = null
@@ -70,7 +71,7 @@ class ProductsState(
             errorMessage = null
         } catch (e: Exception) {
             val msg = formatCatalogError(e)
-            if (!hasLoaded) errorMessage = msg else toastMessage = msg
+            if (!hasLoaded) errorMessage = msg else toast = ToastMessage(msg)
         } finally {
             isLoading = false
         }
@@ -84,7 +85,7 @@ class ProductsState(
             hasLoaded = true
             errorMessage = null
         } catch (e: Exception) {
-            toastMessage = formatCatalogError(e)
+            toast = ToastMessage(formatCatalogError(e))
         } finally {
             isLoading = false
         }
@@ -108,7 +109,7 @@ class ProductsState(
                 )
             }
         }
-        toastMessage = "Stock updated · ${updated.stock} in stock"
+        toast = ToastMessage("Stock updated · ${updated.stock} in stock", isSuccess = true)
     }
 
     fun setPreviewListingsForTesting(items: List<ProductListing>) {
@@ -135,7 +136,7 @@ class EditProductState(private val initialListingId: String) {
         private set
     var loadErrorMessage by mutableStateOf<String?>(null)
     var errorMessage by mutableStateOf<String?>(null)
-    var toastMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
 
     private var repository: CatalogRepository? = null
 
@@ -209,7 +210,7 @@ class EditProductState(private val initialListingId: String) {
         val repo = repository ?: return
         var current = listing ?: return
         if (!hasChanges) {
-            toastMessage = "No changes to save"
+            toast = ToastMessage("No changes to save")
             return
         }
         val price = draftPrice
@@ -254,7 +255,7 @@ class EditProductState(private val initialListingId: String) {
                 replace(current)
             }
             resetDraft()
-            toastMessage = "Changes saved"
+            toast = ToastMessage("Changes saved", isSuccess = true)
         } catch (e: Exception) {
             errorMessage = formatCatalogError(e)
         } finally {
@@ -273,7 +274,7 @@ class EditProductState(private val initialListingId: String) {
         draftStocks = nextStocks
         replace(updated)
         errorMessage = null
-        toastMessage = "Added $quantity to all ${updated.sizes.size} sizes"
+        toast = ToastMessage("Added $quantity to all ${updated.sizes.size} sizes", isSuccess = true)
     }
 
     private fun resetDraft() {

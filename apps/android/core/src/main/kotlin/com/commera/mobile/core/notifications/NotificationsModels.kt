@@ -42,12 +42,12 @@ data class MerchantNotification(
         )
 
         fun lowStock(sku: FlatInventorySku): MerchantNotification {
-            val stockText = if (sku.isOutOfStock) "0 in stock" else "${sku.stock} in stock"
+            val stockText = if (sku.isOutOfStock) null else "${sku.stock} left"
             val parts = listOfNotNull(sku.optionLabel, sku.sizeLabel, stockText).joinToString(" · ")
             return MerchantNotification(
                 id = "stock-${sku.itemCode}",
                 kind = MerchantNotificationKind.LOW_STOCK,
-                title = "${sku.productTitle} low stock",
+                title = "${sku.productTitle} ${if (sku.isOutOfStock) "sold out" else "low on stock"}",
                 subtitle = parts,
                 targetSkuCode = sku.itemCode,
             )
@@ -72,15 +72,21 @@ class DefaultNotificationsRepository : NotificationsRepository {
                 ordersRepository.fetchOrders(
                     OrderListQuery(tab = OrderTabFilter.ALL, sort = OrderSortOption.NEWEST, pageLength = 1),
                 ).orders.firstOrNull()
-            }.getOrNull()
+            }
         }
         val lowSkuTask = async {
-            runCatching { catalogRepository.fetchLowStockSKUs().firstOrNull() }.getOrNull()
+            runCatching { catalogRepository.fetchLowStockSKUs().firstOrNull() }
         }
 
-        buildList {
-            latestOrderTask.await()?.let { add(MerchantNotification.newOrder(it)) }
-            lowSkuTask.await()?.let { add(MerchantNotification.lowStock(it)) }
+        val latestOrder = latestOrderTask.await()
+        val lowSku = lowSkuTask.await()
+        listOfNotNull(
+            latestOrder.getOrNull()?.let(MerchantNotification::newOrder),
+            lowSku.getOrNull()?.let(MerchantNotification::lowStock),
+        ).ifEmpty {
+            latestOrder.getOrThrow()
+            lowSku.getOrThrow()
+            emptyList()
         }
     }
 }

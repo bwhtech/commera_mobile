@@ -43,7 +43,6 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
-import com.commera.mobile.ui.components.LoaderIllustration
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
@@ -51,6 +50,7 @@ import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
@@ -82,11 +82,10 @@ fun OrdersScreen(
 
     LaunchedEffect(scrollToTop) { scrollToTop.collect { listState.animateScrollToItem(0) } }
 
-    LaunchedEffect(state.toastMessage, state.shippedMessage) {
-        if (state.toastMessage != null || state.shippedMessage != null) {
+    LaunchedEffect(state.toast) {
+        if (state.toast != null) {
             delay(2400)
-            state.toastMessage = null
-            state.shippedMessage = null
+            state.toast = null
         }
     }
 
@@ -162,8 +161,7 @@ fun OrdersScreen(
                                 item(key = "loading") {
                                     CommeraLoadingView(
                                         title = "Loading orders",
-                                        illustration = LoaderIllustration.ON_THE_MOVE,
-                                        modifier = Modifier.padding(top = 40.dp),
+                                        modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
                                     )
                                 }
                             }
@@ -232,8 +230,7 @@ fun OrdersScreen(
         }
 
         ToastBanner(
-            message = state.shippedMessage ?: state.toastMessage,
-            isSuccess = state.shippedMessage != null,
+            toast = state.toast,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp),
@@ -266,7 +263,7 @@ fun OrderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
     ) {
-        order.imagePath?.let { AuthenticatedProductImage(path = it, swatchHex = null, modifier = Modifier.size(64.dp), cornerRadius = 14.dp) }
+        order.imagePath?.let { AuthenticatedProductImage(path = it, swatchHex = null, modifier = Modifier.size(64.dp), cornerRadius = CommeraRadii.control) }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 Text(
@@ -292,7 +289,7 @@ fun OrderRow(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 Text(
-                    text = listOf(order.displayNumber, caption).filter { it.isNotEmpty() }.joinToString(" · "),
+                    text = listOf(order.displayNumber, caption.replace(' ', '\u00A0')).filter { it.isNotEmpty() }.joinToString(" · "),
                     color = colors.sub,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),

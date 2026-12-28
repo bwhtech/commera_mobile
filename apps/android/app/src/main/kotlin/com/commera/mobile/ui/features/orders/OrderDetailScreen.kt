@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -48,7 +47,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -68,16 +66,18 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.IconCircleButton
-import com.commera.mobile.ui.components.LoaderIllustration
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesUnderHeader
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
@@ -131,7 +131,7 @@ fun OrderDetailScreen(
     var order by remember { mutableStateOf(initialOrder) }
     var isRefreshing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var toastMessage by remember { mutableStateOf<String?>(null) }
+    var toast by remember { mutableStateOf<ToastMessage?>(null) }
     var isShowingMarkPaidSheet by remember { mutableStateOf(false) }
     var packageToDeliver by remember { mutableStateOf<OrderPackage?>(null) }
     var deliveringPackageId by remember { mutableStateOf<String?>(null) }
@@ -145,7 +145,7 @@ fun OrderDetailScreen(
             errorMessage = null
         } catch (e: Exception) {
             val msg = formatOrderError(e)
-            if (order == null) errorMessage = msg else toastMessage = msg
+            if (order == null) errorMessage = msg else toast = ToastMessage(msg)
         } finally {
             isRefreshing = false
         }
@@ -157,16 +157,16 @@ fun OrderDetailScreen(
         }
     }
 
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
+    LaunchedEffect(toast) {
+        if (toast != null) {
             delay(2400)
-            toastMessage = null
+            toast = null
         }
     }
 
     fun didUpdate(updated: OrderDetail, message: String) {
         order = updated
-        toastMessage = message
+        toast = ToastMessage(message, isSuccess = true)
         onOrderUpdated(updated)
     }
 
@@ -183,7 +183,7 @@ fun OrderDetailScreen(
                     )
                     didUpdate(updated, "Package ${pkg.packageNumber} marked as delivered")
                 } catch (e: Exception) {
-                    toastMessage = formatOrderError(e)
+                    toast = ToastMessage(formatOrderError(e))
                 } finally {
                     deliveringPackageId = null
                 }
@@ -191,10 +191,11 @@ fun OrderDetailScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
     Scaffold(
         containerColor = colors.paper,
         topBar = {
-            OrderTopBar(title = order?.displayNumber ?: "Order details", onBack = onBack, containerColor = colors.paper)
+            OrderTopBar(title = order?.displayNumber ?: "Order details", onBack = onBack)
         },
         bottomBar = {
             order?.let { loadedOrder ->
@@ -220,7 +221,7 @@ fun OrderDetailScreen(
                                             val updated = session.makeOrdersRepository().confirmOrder(loadedOrder.name)
                                             didUpdate(updated, "Order confirmed")
                                         } catch (e: Exception) {
-                                            toastMessage = formatOrderError(e)
+                                            toast = ToastMessage(formatOrderError(e))
                                         } finally {
                                             isConfirming = false
                                         }
@@ -250,7 +251,8 @@ fun OrderDetailScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .fadesUnderHeader(scrollState, colors.paper)
+                        .verticalScroll(scrollState)
                         .padding(horizontal = CommeraSpacing.xl)
                         .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
                     verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
@@ -307,8 +309,6 @@ fun OrderDetailScreen(
                         else -> {
                             CommeraLoadingView(
                                 title = "Loading order",
-                                illustration = LoaderIllustration.ON_THE_MOVE,
-                                modifier = Modifier.padding(top = 60.dp),
                             )
                         }
                     }
@@ -317,7 +317,7 @@ fun OrderDetailScreen(
 
             BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
             ToastBanner(
-                message = toastMessage,
+                toast = toast,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 16.dp),
@@ -352,13 +352,12 @@ fun OrderDetailScreen(
 fun OrderTopBar(
     title: String,
     onBack: () -> Unit,
-    containerColor: Color = CommeraThemeTokens.colors.surface,
 ) {
     val colors = CommeraThemeTokens.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(containerColor)
+            .background(colors.paper)
             .statusBarsPadding()
             .padding(horizontal = CommeraSpacing.lg, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -366,7 +365,6 @@ fun OrderTopBar(
         IconCircleButton(
             contentDescription = "Back",
             iconRes = R.drawable.ic_commera_chevron_left,
-            isOnGroupedBackground = containerColor != colors.paper,
             onClick = onBack,
             modifier = Modifier.testTag("navBackButton"),
         )
@@ -427,6 +425,7 @@ private fun OrderProgress(order: OrderDetail) {
     val delivery = (if (delivered) "Delivered" else "To deliver") to delivered
     val steps = if (order.isCod) listOf(shipping, delivery, payment) else listOf(payment, shipping, delivery)
     val current = steps.indexOfFirst { !it.second }
+    val owesNow = steps.getOrNull(current) == payment
 
     Row(
         modifier = Modifier.padding(top = CommeraSpacing.md),
@@ -445,11 +444,11 @@ private fun OrderProgress(order: OrderDetail) {
                     Modifier
                         .fillMaxWidth()
                         .height(5.dp)
-                        .background(if (isDone) colors.good else if (index == current) colors.brand else colors.line, CircleShape),
+                        .background(if (isDone) colors.good else if (index == current) { if (owesNow) colors.bad else colors.brand } else colors.line, CircleShape),
                 )
                 Text(
                     text = label,
-                    color = if (isDone) colors.ink else if (index == current) colors.hot else colors.sub,
+                    color = if (isDone) colors.ink else if (index == current) { if (owesNow) colors.bad else colors.hot } else colors.sub,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -486,7 +485,7 @@ fun OrderLineItemRow(
             path = item.imagePath,
             swatchHex = item.swatchHex,
             modifier = Modifier.size(68.dp),
-            cornerRadius = 14.dp,
+            cornerRadius = CommeraRadii.control,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -496,7 +495,7 @@ fun OrderLineItemRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val qtyText = "Qty ${item.quantity}"
+            val qtyText = "Qty\u00A0${item.quantity}"
             val sub = item.variantLabel?.let { "$it · $qtyText" } ?: qtyText
             Text(
                 text = sub,
@@ -692,8 +691,8 @@ private fun OrderCustomerSection(order: OrderDetail) {
 }
 
 @Composable
-fun OrderShipToCard(addressLines: List<String>) {
-    MerchantCard(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 18.dp)) {
+fun OrderShipToSection(addressLines: List<String>) {
+    MerchantSection {
         OrderAddress(addressLines)
     }
 }

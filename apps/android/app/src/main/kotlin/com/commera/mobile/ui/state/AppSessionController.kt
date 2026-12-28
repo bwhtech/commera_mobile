@@ -3,7 +3,6 @@ package com.commera.mobile.ui.state
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,13 +32,12 @@ import com.commera.mobile.core.metrics.MetricsRepository
 import com.commera.mobile.core.models.AdminHomeResponse
 import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.networking.CommeraApiClient
-import com.commera.mobile.core.networking.CommeraApiClientProtocol
 import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.core.networking.CommeraClientConfiguration
 import com.commera.mobile.core.networking.CommeraEndpoint
 import com.commera.mobile.core.networking.request
 import com.commera.mobile.core.notifications.DefaultNotificationsRepository
-import com.commera.mobile.core.notifications.NotificationsRepository
+import com.commera.mobile.core.notifications.MerchantNotification
 import com.commera.mobile.core.orders.DemoOrdersRepository
 import com.commera.mobile.core.orders.LiveOrdersRepository
 import com.commera.mobile.core.orders.OrdersRepository
@@ -132,6 +130,7 @@ class AppSessionController(
     var appearance by mutableStateOf(appearancePrefs?.load() ?: AppAppearance.SYSTEM)
         private set
 
+    var hasUnreadNotifications by mutableStateOf(false)
     var notificationPreferences by mutableStateOf(pushPrefs?.load() ?: NotificationPreferences())
         private set
 
@@ -238,7 +237,17 @@ class AppSessionController(
         return if (store.isDemo) DemoSettingsRepository(store) else LiveSettingsRepository(makeApiClient(store))
     }
 
-    fun makeNotificationsRepository(): NotificationsRepository = DefaultNotificationsRepository()
+    suspend fun fetchNotifications(): List<MerchantNotification> {
+        val readIds = pushPrefs?.loadReadIds(activeStore?.siteOrigin).orEmpty()
+        return DefaultNotificationsRepository().fetchNotifications(makeOrdersRepository(), makeCatalogRepository())
+            .map { it.copy(isUnread = it.id !in readIds) }
+            .also { hasUnreadNotifications = it.any(MerchantNotification::isUnread) }
+    }
+
+    fun markNotificationsRead(notifications: List<MerchantNotification>) {
+        hasUnreadNotifications = false
+        pushPrefs?.saveReadIds(activeStore?.siteOrigin, notifications.map { it.id }.toSet())
+    }
 
     fun resolveMediaUrl(path: String?): String? {
         val store = activeStore

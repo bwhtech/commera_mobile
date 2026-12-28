@@ -43,6 +43,7 @@ import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.announced
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
@@ -55,7 +56,7 @@ fun OrderFilterSheet(state: OrdersState, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier
@@ -109,7 +110,7 @@ fun MarkPaidSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier
@@ -192,7 +193,7 @@ fun MarkDeliveredSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier

@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.IntOffset
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.StrongEaseOut
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.features.auth.StoreSignInScreen
 import com.commera.mobile.ui.features.home.HomeScreen
 import com.commera.mobile.ui.features.menu.MenuScreen
@@ -92,7 +93,6 @@ fun CommeraRootShell(
     val ordersState = remember { OrdersState() }
     val productsState = remember { ProductsState(initialProductsFilter) }
 
-    var hasUnreadNotifications by remember { mutableStateOf(true) }
     var isShowingStoreSwitcher by remember { mutableStateOf(false) }
     var isShowingSignInSheet by remember { mutableStateOf(false) }
     var isShowingNotificationsSheet by remember { mutableStateOf(false) }
@@ -100,7 +100,9 @@ fun CommeraRootShell(
 
     LaunchedEffect(session.activeStore?.siteOrigin) {
         if (session.activeStore != null) {
-            session.loadMetrics()
+            launch { session.loadMetrics() }
+            session.hasUnreadNotifications = false
+            runCatching { session.fetchNotifications() }
         }
     }
 
@@ -139,7 +141,7 @@ fun CommeraRootShell(
         overlayStack.removeLastOrNull()
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(CommeraThemeTokens.colors.surface)) {
+    Box(modifier = Modifier.fillMaxSize().background(CommeraThemeTokens.colors.paper)) {
         AnimatedContent(
             targetState = currentOverlay,
             transitionSpec = {
@@ -182,7 +184,7 @@ fun CommeraRootShell(
                                     // Partial shipment: return to OrderDetailScreen to show To ship + Package N
                                     overlayStack.remove(overlay)
                                 } else {
-                                    ordersState.shippedMessage = "Order ${shipped.displayNumber} shipped"
+                                    ordersState.toast = ToastMessage("Order ${shipped.displayNumber} shipped", isSuccess = true)
                                     selectedTab = AppTab.ORDERS
                                     overlayStack.clear()
                                 }
@@ -237,7 +239,7 @@ fun CommeraRootShell(
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().background(CommeraThemeTokens.colors.surface)) {
+                Column(Modifier.fillMaxSize().background(CommeraThemeTokens.colors.paper)) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         tabState.SaveableStateProvider("${session.activeStore?.siteOrigin}:$selectedTab") {
                             when (selectedTab) {
@@ -247,10 +249,9 @@ fun CommeraRootShell(
                                         onOpenSearch = { openSearch(SearchState(SearchScope.STORE)) },
                                         onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
                                         onOpenNotifications = {
-                                            hasUnreadNotifications = false
                                             isShowingNotificationsSheet = true
                                         },
-                                        hasUnreadNotifications = hasUnreadNotifications,
+                                        hasUnreadNotifications = session.hasUnreadNotifications,
                                         onSelectOrdersFilter = { filter ->
                                             ordersState.clearFilters()
                                             ordersState.selectedTab = filter
@@ -298,7 +299,6 @@ fun CommeraRootShell(
                                         onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
                                         onOpenSignIn = { isShowingSignInSheet = true },
                                         onOpenNotifications = {
-                                            hasUnreadNotifications = false
                                             isShowingNotificationsSheet = true
                                         },
                                         onOpenPushSettings = { push(NavOverlayRoute.PushSettings) },
@@ -317,7 +317,7 @@ fun CommeraRootShell(
                             }
                         }
                         BottomFade(
-                            color = if (selectedTab == AppTab.ORDERS || selectedTab == AppTab.PRODUCTS) CommeraThemeTokens.colors.paper else CommeraThemeTokens.colors.surface,
+                            color = CommeraThemeTokens.colors.paper,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
