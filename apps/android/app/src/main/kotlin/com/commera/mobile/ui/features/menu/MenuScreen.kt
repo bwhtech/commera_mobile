@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +61,6 @@ import kotlinx.coroutines.flow.emptyFlow
 fun MenuScreen(
     onOpenStoreSwitcher: () -> Unit,
     onOpenSignIn: () -> Unit,
-    onOpenNotifications: () -> Unit,
     onOpenPushSettings: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenDestination: (DashboardDestination) -> Unit,
@@ -134,23 +134,6 @@ fun MenuScreen(
         MerchantSection {
             Column {
                 MenuRow(
-                    title = "Notifications",
-                    iconRes = R.drawable.ic_commera_bell,
-                    onClick = onOpenNotifications,
-                )
-                MenuRow(
-                    title = "Notification settings",
-                    iconRes = R.drawable.ic_commera_settings2,
-                    onClick = onOpenPushSettings,
-                )
-            }
-        }
-
-        MerchantHairlineDivider()
-
-        MerchantSection {
-            Column {
-                MenuRow(
                     title = "Scan inventory",
                     iconRes = R.drawable.ic_commera_scan_barcode,
                     onClick = onOpenScanner,
@@ -160,7 +143,15 @@ fun MenuScreen(
 
         MerchantHairlineDivider()
 
-        AppearanceCard()
+        MerchantSection {
+            MenuRow(
+                title = "Notification settings",
+                iconRes = R.drawable.ic_commera_settings2,
+                onClick = onOpenPushSettings,
+            )
+            Spacer(Modifier.height(CommeraSpacing.sm))
+            AppearanceCard()
+        }
 
         MerchantHairlineDivider()
 

@@ -298,9 +298,6 @@ fun CommeraRootShell(
                                         scrollToTop = scrollToTop,
                                         onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
                                         onOpenSignIn = { isShowingSignInSheet = true },
-                                        onOpenNotifications = {
-                                            isShowingNotificationsSheet = true
-                                        },
                                         onOpenPushSettings = { push(NavOverlayRoute.PushSettings) },
                                         onOpenScanner = {
                                             push(NavOverlayRoute.Scanner(null))

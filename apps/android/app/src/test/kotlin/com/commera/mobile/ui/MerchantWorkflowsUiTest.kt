@@ -300,7 +300,8 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("Report content or user").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Menu").assertDoesNotExist()
 
-        composeRule.onNodeWithText("Notifications").performScrollTo().performClick()
+        composeRule.onNode(tab and hasText("Home")).performClick()
+        composeRule.onNodeWithContentDescription("Notifications").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("New order", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
