@@ -41,7 +41,7 @@ class OrdersState(
     var reloadToken by mutableIntStateOf(0)
         private set
 
-    private var loadedQuery: OrderListQuery? = null
+    private var loadedQuery by mutableStateOf<OrderListQuery?>(null)
     private var loadedStoreOrigin: String? = null
     private var loadGeneration = 0
 
@@ -54,6 +54,10 @@ class OrdersState(
         )
 
     val orders: List<OrderListItem> get() = page?.orders ?: emptyList()
+    val hasDisplayablePage: Boolean
+        get() = page != null && (orders.isNotEmpty() || loadedQuery == null || loadedQuery == query)
+    val hasActiveFilters: Boolean
+        get() = searchText.isNotBlank() || selectedTab != OrderTabFilter.ALL || hasPaymentFilter
     val hasCustomSort: Boolean get() = sortOption != OrderSortOption.NEWEST
     val hasPaymentFilter: Boolean get() = paymentFilter != OrderPaymentFilter.ALL
     val showsDayHeaders: Boolean get() = sortOption.groupsByDay
@@ -118,7 +122,7 @@ class OrdersState(
         } catch (e: Exception) {
             if (generation != loadGeneration) return
             val msg = formatOrderError(e)
-            if (page == null) errorMessage = msg else toastMessage = msg
+            if (hasDisplayablePage) toastMessage = msg else errorMessage = msg
         } finally {
             if (generation == loadGeneration) isLoading = false
         }

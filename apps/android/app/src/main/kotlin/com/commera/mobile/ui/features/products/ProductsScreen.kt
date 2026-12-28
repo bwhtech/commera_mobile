@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -112,9 +113,7 @@ fun ProductsScreen(
             onRefresh = { scope.launch { state.refresh() } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (!state.hasLoaded || state.errorMessage != null || state.selectedTab.showsSkuRows || state.isListView ||
-                state.filteredListings.isEmpty()
-            ) {
+            if (!state.hasLoaded || state.errorMessage != null || state.selectedTab.showsSkuRows || state.isListView) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     item(key = "header") {
                         ProductsHeader(
@@ -214,16 +213,7 @@ fun ProductsScreen(
                         else -> {
                             val items = state.filteredListings
                             if (items.isEmpty()) {
-                                item(key = "empty_list") {
-                                    ProductsEmptyNotice(
-                                        title = "No products",
-                                        subtitle = if (state.hasSearchQuery) {
-                                            "No results for \"${state.searchText}\"."
-                                        } else {
-                                            "Nothing to show in ${state.selectedTab.title}."
-                                        },
-                                    )
-                                }
+                                item(key = "empty_list") { EmptyProductListings(state) }
                             } else {
                                 itemsIndexed(items, key = { _, l -> l.id }) { idx, listing ->
                                     Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
@@ -274,6 +264,9 @@ fun ProductsScreen(
                         }
                     }
 
+                    if (listings.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "empty_grid") { EmptyProductListings(state) }
+                    }
                     items(listings, key = { it.id }) { listing ->
                         val colIndex = listings.indexOf(listing) % 2
                         ProductGridCard(
@@ -634,6 +627,15 @@ private fun LowStockSkuRow(
 }
 
 @Composable
+private fun EmptyProductListings(state: ProductsState) {
+    if (state.hasSearchQuery) {
+        ProductsEmptyNotice("No matching products", "Try a different name, color, or size.")
+    } else {
+        ProductsEmptyNotice("No products", "Nothing to show in ${state.selectedTab.title}.")
+    }
+}
+
+@Composable
 private fun ProductsEmptyNotice(title: String, subtitle: String) {
     val colors = CommeraThemeTokens.colors
     Column(
@@ -644,6 +646,6 @@ private fun ProductsEmptyNotice(title: String, subtitle: String) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        Text(subtitle, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+        Text(subtitle, color = colors.sub, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
     }
 }

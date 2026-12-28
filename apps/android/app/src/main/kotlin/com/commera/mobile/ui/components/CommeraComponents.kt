@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -45,6 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +64,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -291,6 +295,7 @@ fun <T> FilterTabStrip(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
+            .selectableGroup()
             .padding(horizontal = CommeraSpacing.xl, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -300,7 +305,7 @@ fun <T> FilterTabStrip(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 36.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Tab) { onSelect(tab) },
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(tab) },
                 shape = CircleShape,
                 color = if (selected) colors.ink else colors.light,
             ) {
@@ -328,64 +333,58 @@ fun SearchFieldBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = CommeraThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    val shape = RoundedCornerShape(14.dp)
     var focused by remember { mutableStateOf(false) }
 
-    Row(
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.brand),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.light)
-            .then(
-                if (focused) {
-                    Modifier.border(1.5.dp, colors.brand, RoundedCornerShape(14.dp))
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_commera_search),
-            contentDescription = null,
-            tint = colors.sub,
-            modifier = Modifier.size(18.dp),
-        )
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = placeholder }
+            .background(colors.light, shape)
+            .then(if (focused) Modifier.border(1.5.dp, colors.brand, shape) else Modifier),
+        decorationBox = { input ->
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(start = 14.dp, end = if (query.isEmpty()) 14.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_commera_search),
+                    contentDescription = null,
+                    tint = colors.sub,
+                    modifier = Modifier.size(18.dp),
                 )
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = colors.sub,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    input()
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Close, "Clear search", Modifier.size(18.dp), tint = colors.sub)
+                    }
+                }
             }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.ink),
-                cursorBrush = SolidColor(colors.brand),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { focused = it.isFocused },
-            )
-        }
-        if (query.isNotEmpty()) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Clear search",
-                tint = colors.sub,
-                modifier = Modifier
-                    .size(18.dp)
-                    .clickable { onQueryChange("") },
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable

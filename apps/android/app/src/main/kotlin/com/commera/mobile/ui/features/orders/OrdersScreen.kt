@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,7 +95,7 @@ fun OrdersScreen(
             .statusBarsPadding(),
     ) {
         PullToRefreshBox(
-            isRefreshing = state.isLoading && state.page != null,
+            isRefreshing = state.isLoading && state.hasDisplayablePage,
             onRefresh = {
                 scope.launch { state.load(session.makeOrdersRepository(), storeOrigin, debounceSearch = false) }
             },
@@ -165,7 +166,7 @@ fun OrdersScreen(
                 }
 
                 when {
-                    state.errorMessage != null && state.page == null -> {
+                    state.errorMessage != null && !state.hasDisplayablePage -> {
                         item(key = "error") {
                             OrdersStateNotice(
                                 title = "Couldn't load orders",
@@ -175,7 +176,7 @@ fun OrdersScreen(
                             )
                         }
                     }
-                    state.page == null -> {
+                    !state.hasDisplayablePage -> {
                         item(key = "loading") {
                             CommeraLoadingView(
                                 title = "Loading orders",
@@ -186,12 +187,16 @@ fun OrdersScreen(
                     }
                     state.orders.isEmpty() -> {
                         item(key = "empty") {
-                            OrdersStateNotice(
-                                title = "No matching orders",
-                                message = "Try clearing your search or status filter.",
-                                actionTitle = "Clear search and filters",
-                                onAction = state::clearSearchAndFilters,
-                            )
+                            if (state.hasActiveFilters) {
+                                OrdersStateNotice(
+                                    title = "No matching orders",
+                                    message = "Try another search or change your filters.",
+                                    actionTitle = "Clear search and filters",
+                                    onAction = state::clearSearchAndFilters,
+                                )
+                            } else {
+                                OrdersStateNotice("No orders yet", "New orders will appear here.")
+                            }
                         }
                     }
                     else -> {
@@ -354,8 +359,8 @@ fun OrderStatusPills(
 private fun OrdersStateNotice(
     title: String,
     message: String,
-    actionTitle: String,
-    onAction: () -> Unit,
+    actionTitle: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     val colors = CommeraThemeTokens.colors
     Column(
@@ -366,9 +371,11 @@ private fun OrdersStateNotice(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(text = title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        Text(text = message, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onAction, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
-            Text(text = actionTitle, color = colors.hot, fontWeight = FontWeight.SemiBold)
+        Text(text = message, color = colors.sub, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        if (actionTitle != null && onAction != null) {
+            OutlinedButton(onClick = onAction, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                Text(text = actionTitle, color = colors.hot, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

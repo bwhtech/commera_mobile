@@ -9,6 +9,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,13 +21,18 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import com.commera.mobile.core.auth.FrappeSiteDiscoveryClient
 import com.commera.mobile.core.catalog.DemoCatalogRepository
 import com.commera.mobile.core.orders.DemoOrdersRepository
+import com.commera.mobile.core.orders.OrderListPage
 import com.commera.mobile.ui.features.auth.StoreSignInScreen
+import com.commera.mobile.ui.features.orders.OrdersScreen
+import com.commera.mobile.ui.features.orders.OrdersState
 import com.commera.mobile.ui.features.scanner.ScanInventoryScreen
 import com.commera.mobile.ui.navigation.AppTab
 import com.commera.mobile.ui.navigation.CommeraRootShell
@@ -257,6 +266,32 @@ class MerchantWorkflowsUiTest {
     }
 
     @Test
+    fun orders_onlyOffersToClearActiveFilters() {
+        val session = AppSessionController(context = null)
+        val state = OrdersState().apply { setPreviewPageForTesting(OrderListPage()) }
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    OrdersScreen(state, onSelectOrder = {})
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("No orders yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Clear search and filters").assertDoesNotExist()
+        composeRule.onNodeWithText("To ship").performClick().assertIsSelected()
+        composeRule.onNodeWithText("No matching orders").assertIsDisplayed()
+        composeRule.onNodeWithText("Clear search and filters").performClick()
+        composeRule.onNodeWithText("All").assertIsSelected()
+        composeRule.onNodeWithText("No orders yet").assertIsDisplayed()
+
+        state.searchText = "no-such-order"
+        runBlocking { state.load(DemoOrdersRepository(), "demo") }
+        composeRule.onNodeWithText("Clear search and filters").performClick()
+        composeRule.onNodeWithText("No orders yet").assertDoesNotExist()
+    }
+
+    @Test
     fun orders_filtersAndPartialMultiPackageShipment() {
         val ordersRepo = DemoOrdersRepository()
         val session = AppSessionController(
@@ -324,6 +359,20 @@ class MerchantWorkflowsUiTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Dome Pendant").fetchSemanticsNodes().isNotEmpty()
         }
+
+        val search = composeRule.onNode(hasSetTextAction())
+        search.performTouchInput { click(percentOffset(0.06f, 0.5f)) }
+        search.assertIsFocused()
+        search.performTextInput("no-such-product")
+        search.assertIsFocused()
+        composeRule.onNodeWithText("No matching products").assertIsDisplayed()
+        search.performTextReplacement("Dome")
+        search.assertIsFocused()
+        search.performImeAction()
+        composeRule.onNodeWithText("Studio Chair").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Dome Pendant").onFirst().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Clear search").performClick()
+        composeRule.onNodeWithText("Studio Chair").assertIsDisplayed()
 
         composeRule.onNodeWithTag("toggleProductLayoutButton").performClick()
         composeRule.onNodeWithText("Low stock").performClick()
