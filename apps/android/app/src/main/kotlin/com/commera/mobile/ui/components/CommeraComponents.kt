@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -213,7 +212,8 @@ fun StatusPill(
             text = text,
             color = fg,
             style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -248,7 +248,7 @@ fun IconCircleButton(
     val fill = if (isOnGroupedBackground) colors.paper else colors.light
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -331,6 +331,7 @@ fun SearchFieldBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    isOnGroupedBackground: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
     val focusManager = LocalFocusManager.current
@@ -349,7 +350,7 @@ fun SearchFieldBar(
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = placeholder }
-            .background(colors.light, shape)
+            .background(if (isOnGroupedBackground) colors.paper else colors.light, shape)
             .then(if (focused) Modifier.border(1.5.dp, colors.brand, shape) else Modifier),
         decorationBox = { input ->
             Row(
@@ -401,7 +402,7 @@ fun PrimaryCapsuleButton(
         enabled = enabled && !isLoading,
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp),
+            .defaultMinSize(minHeight = 54.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.ink,
@@ -409,7 +410,7 @@ fun PrimaryCapsuleButton(
             disabledContainerColor = colors.ink.copy(alpha = 0.35f),
             disabledContentColor = colors.paper.copy(alpha = 0.7f),
         ),
-        contentPadding = PaddingValues(horizontal = 24.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -421,7 +422,7 @@ fun PrimaryCapsuleButton(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                maxLines = 1,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -434,9 +435,10 @@ fun StockStepper(
     label: String,
     modifier: Modifier = Modifier,
     range: IntRange = 0..99_999,
+    decreaseFloor: Int = range.first,
 ) {
     val colors = CommeraThemeTokens.colors
-    val decEnabled = value > range.first
+    val decEnabled = value > decreaseFloor
     val incEnabled = value < range.last
 
     Row(
@@ -448,7 +450,7 @@ fun StockStepper(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clickable(enabled = decEnabled, role = Role.Button) {
                     onValueChange((value - 1).coerceIn(range))
                 },
@@ -490,7 +492,7 @@ fun StockStepper(
 
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clickable(enabled = incEnabled, role = Role.Button) {
                     onValueChange((value + 1).coerceIn(range))
                 },
@@ -545,8 +547,6 @@ fun AttentionRow(
             color = colors.ink,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
 
         if (trailingValue.isNotEmpty()) {

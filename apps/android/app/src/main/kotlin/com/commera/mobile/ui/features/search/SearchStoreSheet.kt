@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +108,7 @@ fun SearchStoreSheet(
     }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -114,7 +116,7 @@ fun SearchStoreSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 380.dp, max = 680.dp)
+                .height(680.dp)
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -124,6 +126,7 @@ fun SearchStoreSheet(
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = "Orders, customers, products",
+                isOnGroupedBackground = true,
             )
 
             Column(
@@ -146,7 +149,7 @@ fun SearchStoreSheet(
                     }
                     else -> {
                         if (matchingOrders.isNotEmpty()) {
-                            SearchSectionTitle("Orders")
+                            SearchSectionTitle(if (trimmed.isEmpty()) "Recent orders" else "Orders")
                             MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
                                 Column {
                                     matchingOrders.forEachIndexed { idx, order ->
@@ -186,7 +189,7 @@ fun SearchStoreSheet(
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                                 Text(
-                                                    text = CurrencyFormatter.format(order.grandTotal, order.currency),
+                                                    text = "${CurrencyFormatter.format(order.grandTotal, order.currency)} · ${order.fulfilmentLabel}",
                                                     color = colors.sub,
                                                     style = MaterialTheme.typography.bodySmall,
                                                 )

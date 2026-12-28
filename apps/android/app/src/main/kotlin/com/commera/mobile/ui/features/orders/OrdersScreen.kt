@@ -231,7 +231,7 @@ fun OrdersScreen(
                 }
 
                 item(key = "bottom_spacer") {
-                    Spacer(Modifier.height(108.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -240,7 +240,7 @@ fun OrdersScreen(
             message = state.toastMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 104.dp),
+                .padding(bottom = 16.dp),
         )
     }
 
@@ -299,13 +299,16 @@ private fun OrderRow(
             )
             if (caption.isNotEmpty()) {
                 Text(
-                    text = "  $caption",
+                    text = caption,
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                    overflow = TextOverflow.Ellipsis,
                     color = colors.sub,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                 )
+            } else {
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.weight(1f))
             Text(
                 text = CurrencyFormatter.format(order.grandTotal, order.currency),
                 color = colors.ink,

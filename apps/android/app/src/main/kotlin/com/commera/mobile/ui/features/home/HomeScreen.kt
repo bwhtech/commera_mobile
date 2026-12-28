@@ -73,6 +73,7 @@ fun HomeScreen(
     onSelectOrdersFilter: (OrderTabFilter) -> Unit,
     onSelectLowStock: () -> Unit,
     onSelectProductsTab: () -> Unit,
+    onSelectTopProduct: (String) -> Unit,
 ) {
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
@@ -94,7 +95,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.lg)
-                .padding(top = CommeraSpacing.sm, bottom = 104.dp),
+                .padding(top = CommeraSpacing.sm, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
             HomeHeader(
@@ -119,6 +120,7 @@ fun HomeScreen(
                     TopProductsSection(
                         payload = payload,
                         onSelectProductsTab = onSelectProductsTab,
+                        onSelectTopProduct = onSelectTopProduct,
                     )
                 }
                 session.metricsErrorMessage != null -> {
@@ -199,7 +201,7 @@ private fun SalesCard(
     onSelectMetric: (MetricKind) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind }
+    val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind && it.label != "Low stock" }
 
     MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -263,7 +265,7 @@ private fun SalesCard(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable { onSelectMetric(metric.kind) },
+                            .clickable(enabled = metric.series.isNotEmpty()) { onSelectMetric(metric.kind) },
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
@@ -355,6 +357,7 @@ private fun AttentionSection(
 private fun TopProductsSection(
     payload: HomeMetricsPayload,
     onSelectProductsTab: () -> Unit,
+    onSelectTopProduct: (String) -> Unit,
 ) {
     if (payload.topProducts.isEmpty()) return
     val colors = CommeraThemeTokens.colors
@@ -388,7 +391,7 @@ private fun TopProductsSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 56.dp)
-                            .clickable(onClick = onSelectProductsTab)
+                            .clickable { onSelectTopProduct(product.title) }
                             .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),

@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -118,6 +118,7 @@ fun ProductsScreen(
                     item(key = "header") {
                         ProductsHeader(
                             isListView = state.isListView,
+                            showsLayoutToggle = !state.selectedTab.showsSkuRows,
                             onToggleLayout = { state.isListView = !state.isListView },
                             onOpenScanner = onOpenScanner,
                         )
@@ -228,14 +229,14 @@ fun ProductsScreen(
                         }
                     }
 
-                    item(key = "spacer") { Spacer(Modifier.height(108.dp)) }
+                    item(key = "spacer") { Spacer(Modifier.height(16.dp)) }
                 }
             } else {
                 val listings = state.filteredListings
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 108.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
@@ -243,6 +244,7 @@ fun ProductsScreen(
                         Column {
                             ProductsHeader(
                                 isListView = state.isListView,
+                                showsLayoutToggle = !state.selectedTab.showsSkuRows,
                                 onToggleLayout = { state.isListView = !state.isListView },
                                 onOpenScanner = onOpenScanner,
                             )
@@ -267,8 +269,8 @@ fun ProductsScreen(
                     if (listings.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "empty_grid") { EmptyProductListings(state) }
                     }
-                    items(listings, key = { it.id }) { listing ->
-                        val colIndex = listings.indexOf(listing) % 2
+                    itemsIndexed(listings, key = { _, listing -> listing.id }) { index, listing ->
+                        val colIndex = index % 2
                         ProductGridCard(
                             listing = listing,
                             onClick = { onOpenProduct(listing.id, null) },
@@ -286,7 +288,7 @@ fun ProductsScreen(
             message = state.toastMessage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 104.dp),
+                .padding(bottom = 16.dp),
         )
     }
 
@@ -303,6 +305,7 @@ fun ProductsScreen(
 @Composable
 private fun ProductsHeader(
     isListView: Boolean,
+    showsLayoutToggle: Boolean,
     onToggleLayout: () -> Unit,
     onOpenScanner: () -> Unit,
 ) {
@@ -321,12 +324,14 @@ private fun ProductsHeader(
             style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.6).sp),
             modifier = Modifier.weight(1f),
         )
-        IconCircleButton(
-            contentDescription = if (isListView) "Show as grid" else "Show as list",
-            iconRes = if (isListView) R.drawable.ic_commera_layout_grid else R.drawable.ic_commera_list,
-            onClick = onToggleLayout,
-            modifier = Modifier.testTag("toggleProductLayoutButton"),
-        )
+        if (showsLayoutToggle) {
+            IconCircleButton(
+                contentDescription = if (isListView) "Show as grid" else "Show as list",
+                iconRes = if (isListView) R.drawable.ic_commera_layout_grid else R.drawable.ic_commera_list,
+                onClick = onToggleLayout,
+                modifier = Modifier.testTag("toggleProductLayoutButton"),
+            )
+        }
         IconCircleButton(
             contentDescription = "Scan inventory",
             iconRes = R.drawable.ic_commera_scan_barcode,
@@ -425,8 +430,8 @@ private fun ProductGridCard(
             }
         } else {
             Text(
-                text = "$priceFormatted · ${listing.lowStockSummary}",
-                color = listing.stockTone.textColor(),
+                text = if (listing.totalStock > 0) "$priceFormatted · ${listing.totalStock} in stock" else priceFormatted,
+                color = colors.ink,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -595,7 +600,7 @@ private fun LowStockSkuRow(
 
         Row(
             modifier = Modifier
-                .defaultMinSize(minWidth = 96.dp, minHeight = 40.dp)
+                .defaultMinSize(minWidth = 96.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(tone.background())
                 .clickable(onClick = onRestock)
@@ -604,17 +609,12 @@ private fun LowStockSkuRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = sku.stock.toString(),
+                text = if (sku.isOutOfStock) "Sold out" else "${sku.stock} left",
                 color = tone.foreground(),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
-            )
-            Text(
-                text = if (sku.isOutOfStock) "Sold out" else "left",
-                color = tone.foreground(),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             )
             Icon(
                 painter = painterResource(R.drawable.ic_commera_plus),

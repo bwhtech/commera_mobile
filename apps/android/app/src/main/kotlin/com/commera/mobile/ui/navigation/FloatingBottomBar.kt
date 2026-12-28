@@ -1,8 +1,8 @@
 package com.commera.mobile.ui.navigation
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,82 +12,64 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 
-/**
- * Floating glass-like pill navigation bar (`Home`, `Orders`, `Products`, `Menu`) paired with
- * a detached circular Search button, matching `FloatingTabBarView.swift` and `docs/screenshots/home.png`.
- */
 @Composable
 fun FloatingBottomBar(
     selectedTab: AppTab,
     onSelectTab: (AppTab) -> Unit,
     onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    withGradientBackdrop: Boolean = true,
 ) {
     val colors = CommeraThemeTokens.colors
-    val pillBackground = colors.paper.copy(alpha = if (colors.isDark) 0.94f else 0.92f)
-    val borderColor = colors.line.copy(alpha = 0.85f)
-
+    val compact = LocalConfiguration.current.screenWidthDp < 360
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (withGradientBackdrop) {
-                    Modifier.background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.45f to colors.surface.copy(alpha = 0.88f),
-                                0.95f to colors.surface,
-                            ),
-                        ),
-                    )
-                } else {
-                    Modifier.background(colors.surface)
-                },
-            )
+            .background(if (selectedTab == AppTab.ORDERS || selectedTab == AppTab.PRODUCTS) colors.paper else colors.surface)
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp)
-            .padding(top = 10.dp, bottom = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Surface(
                 modifier = Modifier.weight(1f),
                 shape = CircleShape,
-                color = pillBackground,
-                shadowElevation = if (colors.isDark) 4.dp else 10.dp,
-                border = BorderStroke(1.dp, borderColor),
+                color = colors.paper,
+                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+                border = BorderStroke(1.dp, colors.line),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(5.dp),
+                        .selectableGroup()
+                        .padding(4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -95,12 +77,11 @@ fun FloatingBottomBar(
                         val isSelected = tab == selectedTab
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(54.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) colors.tint else Color.Transparent)
-                                .clickable(role = Role.Tab) { onSelectTab(tab) }
-                                .semantics { selected = isSelected },
+                                .weight(if (tab == AppTab.PRODUCTS) 1.2f else 1f)
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(animateColorAsState(if (isSelected) colors.tint else Color.Transparent).value)
+                                .selectable(isSelected, role = Role.Tab) { onSelectTab(tab) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
@@ -109,19 +90,19 @@ fun FloatingBottomBar(
                             ) {
                                 Icon(
                                     painter = painterResource(tab.iconRes),
-                                    contentDescription = tab.title,
+                                    contentDescription = null,
                                     tint = if (isSelected) colors.hot else colors.ink,
                                     modifier = Modifier.size(22.dp),
                                 )
-                                Text(
+                                BasicText(
                                     text = tab.title,
-                                    color = if (isSelected) colors.hot else colors.ink,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 11.sp,
+                                        color = if (isSelected) colors.hot else colors.ink,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    autoSize = TextAutoSize.StepBased(8.sp, 12.sp),
                                 )
                             }
                         }
@@ -131,13 +112,12 @@ fun FloatingBottomBar(
 
             Surface(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onOpenSearch),
+                    .size(if (compact) 48.dp else 56.dp),
+                onClick = onOpenSearch,
                 shape = CircleShape,
-                color = pillBackground,
-                shadowElevation = if (colors.isDark) 4.dp else 10.dp,
-                border = BorderStroke(1.dp, borderColor),
+                color = colors.paper,
+                shadowElevation = if (colors.isDark) 0.dp else 3.dp,
+                border = BorderStroke(1.dp, colors.line),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

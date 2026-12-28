@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AddCircleOutline
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +62,7 @@ fun StoreSwitcherSheet(
     var pendingRemoval by remember { mutableStateOf<StoreAccount?>(null) }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -66,6 +70,7 @@ fun StoreSwitcherSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
@@ -147,7 +152,7 @@ fun StoreSwitcherSheet(
                     ) {
                         Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.brand)
                         Text(
-                            text = "Connect Frappe store",
+                            text = "Connect Commera store",
                             color = colors.brand,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         )
@@ -171,7 +176,7 @@ fun StoreSwitcherSheet(
                         ) {
                             Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.hot)
                             Text(
-                                text = "Try Demo Store",
+                                text = "Try demo store",
                                 color = colors.hot,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             )

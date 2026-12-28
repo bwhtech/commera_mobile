@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrightnessAuto
@@ -39,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
 import com.commera.mobile.ui.components.AttentionRow
 import com.commera.mobile.ui.components.CommeraMark
@@ -58,15 +61,12 @@ fun MenuScreen(
     onOpenNotifications: () -> Unit,
     onOpenPushSettings: () -> Unit,
     onOpenScanner: () -> Unit,
-    onOpenLowStock: () -> Unit,
     onOpenDestination: (DashboardDestination) -> Unit,
 ) {
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
-
-    val lowStockValue = session.homeMetrics?.attention?.lowStock?.toString() ?: ""
 
     Column(
         modifier = Modifier
@@ -75,7 +75,7 @@ fun MenuScreen(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = CommeraSpacing.lg)
-            .padding(top = CommeraSpacing.sm, bottom = 108.dp),
+            .padding(top = CommeraSpacing.sm, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
     ) {
         Text(
@@ -145,15 +145,6 @@ fun MenuScreen(
                     badgeFill = colors.ice,
                     onClick = onOpenScanner,
                 )
-                MerchantHairlineDivider()
-                AttentionRow(
-                    title = "Low stock",
-                    iconRes = R.drawable.ic_commera_package,
-                    iconColor = colors.warn,
-                    badgeFill = colors.yellow,
-                    trailingValue = lowStockValue,
-                    onClick = onOpenLowStock,
-                )
             }
         }
 
@@ -177,7 +168,7 @@ fun MenuScreen(
                     DashboardMenuRow("Store settings", R.drawable.ic_commera_storefront) { onOpenDestination(DashboardDestination.storeSettings) }
                     MerchantHairlineDivider()
                     AttentionRow(
-                        title = "Connect Frappe store",
+                        title = "Connect Commera store",
                         iconRes = R.drawable.ic_commera_plus,
                         iconColor = colors.brand,
                         badgeFill = colors.tint,
@@ -252,6 +243,7 @@ fun AppearanceCard() {
                 AppAppearance.entries.forEachIndexed { idx, mode ->
                     SegmentedButton(
                         selected = current == mode,
+                        icon = {},
                         onClick = { session.updateAppearance(mode) },
                         shape = SegmentedButtonDefaults.itemShape(idx, AppAppearance.entries.size),
                         colors = SegmentedButtonDefaults.colors(
@@ -264,7 +256,12 @@ fun AppearanceCard() {
                         ),
                         modifier = Modifier.testTag("appearance_${mode.wireValue}"),
                     ) {
-                        Text(mode.title)
+                        BasicText(
+                            text = mode.title,
+                            style = MaterialTheme.typography.labelLarge.copy(color = if (current == mode) colors.paper else colors.ink),
+                            autoSize = TextAutoSize.StepBased(9.sp, 14.sp),
+                            maxLines = 1,
+                        )
                     }
                 }
             }

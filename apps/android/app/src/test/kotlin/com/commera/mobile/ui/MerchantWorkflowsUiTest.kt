@@ -7,10 +7,12 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -155,13 +157,17 @@ class MerchantWorkflowsUiTest {
             }
         }
 
-        composeRule.onNodeWithText("0%").assertIsDisplayed()
+        composeRule.onNodeWithText("Low stock").assertExists()
         composeRule.onNodeWithText("+18.4%").assertIsDisplayed()
         composeRule.onNodeWithText("312").performClick()
         composeRule.onNodeWithContentDescription("Orders trend chart").assertIsDisplayed()
         composeRule.onNodeWithText("$48,260").performClick()
         composeRule.onNodeWithContentDescription("Revenue trend chart").assertIsDisplayed()
         composeRule.onNodeWithText("$48,260.00").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Round Vase").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Search products, colors, sizes").assertTextContains("Round Vase")
+        composeRule.onAllNodesWithText("Studio Chair").assertCountEquals(0)
     }
 
     @Test
@@ -207,7 +213,7 @@ class MerchantWorkflowsUiTest {
 
         composeRule.onNodeWithText("Forma Home").performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Connect Frappe store").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Connect Commera store").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -260,6 +266,11 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("WebView Bridge Playground").assertDoesNotExist()
         composeRule.onNodeWithText("Flow").assertDoesNotExist()
         composeRule.onNodeWithText("Report content or user").performScrollTo().assertIsDisplayed()
+        val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        composeRule.onNode(tab and hasText("Home")).performClick()
+        composeRule.onNode(tab and hasText("Menu")).performClick().assertIsSelected()
+        composeRule.onNodeWithText("Report content or user").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Menu").assertDoesNotExist()
 
         composeRule.onNodeWithText("Notifications").performScrollTo().performClick()
         composeRule.waitUntil(5_000) {
@@ -347,7 +358,7 @@ class MerchantWorkflowsUiTest {
         }
         // Decrement Everyday Mug (qty 2 -> 1) so 1 unit remains unfulfilled for a later shipment.
         composeRule.onNodeWithTag("decShipQty_8901003130").performClick()
-        composeRule.onNodeWithText("1 item will remain unfulfilled for a later shipment.").assertIsDisplayed()
+        composeRule.onNodeWithText("1 item will ship later.").assertIsDisplayed()
         composeRule.onNodeWithTag("trackingNumberField").performScrollTo().performTextInput("1Z999AA101")
         composeRule.onNodeWithTag("markAsShippedButton").performClick()
 
@@ -409,6 +420,11 @@ class MerchantWorkflowsUiTest {
             composeRule.onAllNodesWithText("Edit product").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("editPriceField").performTextReplacement("142")
+        composeRule.onNodeWithText("9").performTextReplacement("4")
+        composeRule.onNodeWithTag("saveProductChangesButton").performClick()
+        composeRule.onNodeWithText("Lowering stock", substring = true).assertExists()
+        assertEquals(145.0, runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }.price, 0.01)
+        composeRule.onNodeWithText("4").performTextReplacement("9")
         composeRule.onNodeWithTag("addToAllButton").performScrollTo().performClick()
 
         composeRule.waitUntil(5_000) {

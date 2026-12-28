@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.layout.imePadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -247,6 +248,7 @@ fun ScanInventoryScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = colors.surface,
         topBar = { OrderTopBar(title = "Scan inventory", onBack = onBack) },
         bottomBar = {
@@ -438,6 +440,7 @@ private fun ScannerSkuCard(
                     value = state.quantity,
                     onValueChange = { state.quantity = it },
                     range = state.mode.minimumQuantity..99_999,
+                    decreaseFloor = if (state.mode == StockAdjustMode.ADD) 1 else sku.stock,
                     label = if (state.mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
                 )
             }
@@ -571,7 +574,13 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                     if (!hasCameraPermission) {
-                        TextButton(onClick = {
+                        Text(
+                            text = "Allow camera access to scan barcodes.",
+                            color = colors.sub,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        PrimaryCapsuleButton(title = "Open settings", onClick = {
                             runCatching {
                                 context.startActivity(
                                     Intent(
@@ -580,9 +589,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                                     ),
                                 )
                             }
-                        }) {
-                            Text("Open Settings", color = colors.brand)
-                        }
+                        })
                     } else {
                         Text(
                             text = "Choose a photo of a barcode or enter the code below.",

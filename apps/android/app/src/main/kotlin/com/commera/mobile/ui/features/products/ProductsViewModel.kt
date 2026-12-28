@@ -35,7 +35,7 @@ class ProductsState(
     val hasSearchQuery: Boolean get() = searchText.trim().isNotEmpty()
 
     val searchPrompt: String
-        get() = if (selectedTab.showsSkuRows) "Search product, variant, SKU" else "Search products, colors, sizes"
+        get() = if (selectedTab.showsSkuRows) "Search products, SKUs" else "Search products, colors, sizes"
 
     val filteredListings: List<ProductListing>
         get() = listings.filter { listing ->
@@ -224,6 +224,10 @@ class EditProductState(private val initialListingId: String) {
         val price = draftPrice
         if (price <= 0.0) {
             errorMessage = CatalogRepositoryException.InvalidPrice.userMessage
+            return
+        }
+        if (current.sizes.any { draftStockFor(it.itemCode) < it.stock }) {
+            errorMessage = CatalogRepositoryException.StockDecreaseNotSupported.userMessage
             return
         }
 

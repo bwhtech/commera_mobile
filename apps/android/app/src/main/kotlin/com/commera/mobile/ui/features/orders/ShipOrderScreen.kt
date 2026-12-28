@@ -1,5 +1,6 @@
 package com.commera.mobile.ui.features.orders
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -116,6 +117,7 @@ fun ShipOrderScreen(
     val canSubmit = loadedOrder != null && (loadedOrder.canShip || loadedOrder.needsConfirmation) && selectedUnitCount > 0
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = colors.surface,
         topBar = { OrderTopBar(title = "Ship order", onBack = onBack) },
         bottomBar = {
@@ -239,7 +241,7 @@ fun ShipOrderScreen(
                                 val noun = if (leftOver == 1) "item" else "items"
                                 MerchantHairlineDivider()
                                 Text(
-                                    text = "$leftOver $noun will remain unfulfilled for a later shipment.",
+                                    text = "$leftOver $noun will ship later.",
                                     color = colors.sub,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(top = 6.dp),
@@ -309,11 +311,17 @@ fun ShipOrderScreen(
                                     color = colors.ink,
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .background(colors.light, RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
                                     if (trackingNumber.isEmpty()) {
                                         Text(
                                             text = "Optional",
-                                            color = colors.sub.copy(alpha = 0.65f),
+                                            color = colors.sub,
                                             style = MaterialTheme.typography.bodyLarge,
                                         )
                                     }

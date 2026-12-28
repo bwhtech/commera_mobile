@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,6 +99,7 @@ fun EditProductScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = colors.surface,
         topBar = { OrderTopBar(title = "Edit product", onBack = onBack) },
         bottomBar = {
@@ -110,6 +112,7 @@ fun EditProductScreen(
                     ) {
                         PrimaryCapsuleButton(
                             title = "Save changes",
+                            enabled = state.hasChanges,
                             isLoading = state.isSaving,
                             modifier = Modifier.testTag("saveProductChangesButton"),
                             onClick = { scope.launch { state.save() } },
@@ -228,6 +231,8 @@ fun EditProductScreen(
                                         cursorBrush = SolidColor(colors.brand),
                                         modifier = Modifier
                                             .width(140.dp)
+                                            .background(colors.light, RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 14.dp, vertical = 10.dp)
                                             .testTag("editPriceField"),
                                     )
                                 }
@@ -337,7 +342,7 @@ fun EditProductScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .background(if (highlighted) colors.tint.copy(alpha = 0.7f) else Color.Transparent)
-                                                .padding(vertical = 8.dp, horizontal = if (highlighted) 8.dp else 0.dp),
+                                                .padding(8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
@@ -356,6 +361,7 @@ fun EditProductScreen(
                                                 value = state.draftStockFor(size.itemCode),
                                                 onValueChange = { state.setDraftStock(size.itemCode, it) },
                                                 label = size.sizeLabel ?: size.itemCode,
+                                                decreaseFloor = size.stock,
                                             )
                                         }
                                     }
@@ -394,6 +400,7 @@ fun EditProductScreen(
                                                 value = state.draftStockFor(singleSize.itemCode),
                                                 onValueChange = { state.setDraftStock(singleSize.itemCode, it) },
                                                 label = "Stock on hand",
+                                                decreaseFloor = singleSize.stock,
                                             )
                                         }
                                         singleSize.barcode?.let { code ->

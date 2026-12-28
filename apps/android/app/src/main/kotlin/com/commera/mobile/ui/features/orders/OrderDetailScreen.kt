@@ -249,7 +249,6 @@ fun OrderDetailScreen(
                                     title = "Items (${current.itemCount})",
                                     items = current.items,
                                     currency = current.currency,
-                                    total = current.grandTotal,
                                     statusText = if (current.fulfilmentStateKey == "cancelled") "Cancelled" else "To ship",
                                     statusTone = if (current.fulfilmentStateKey == "cancelled") StatusPillTone.RED else StatusPillTone.GOLD,
                                 )
@@ -262,8 +261,6 @@ fun OrderDetailScreen(
                                         title = "To ship ($remainingUnits)",
                                         items = remainingItems,
                                         currency = current.currency,
-                                        statusText = "To ship",
-                                        statusTone = StatusPillTone.GOLD,
                                     )
                                 }
 
@@ -280,28 +277,6 @@ fun OrderDetailScreen(
                                             null
                                         },
                                     )
-                                }
-
-                                MerchantCard(cornerRadius = 22.dp) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = "Order total",
-                                            color = colors.ink,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        )
-                                        Text(
-                                            text = CurrencyFormatter.format(current.grandTotal, current.currency),
-                                            color = colors.ink,
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum",
-                                            ),
-                                        )
-                                    }
                                 }
                             }
 
@@ -394,7 +369,7 @@ fun OrderTopBar(
             modifier = Modifier.weight(1f),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Spacer(Modifier.size(44.dp))
+        Spacer(Modifier.size(48.dp))
     }
 }
 
@@ -423,12 +398,21 @@ fun OrderHeaderBlock(order: OrderDetail) {
                 )
             }
         }
-        OrderStatusPills(
-            isPaid = order.isPaid,
-            paymentLabel = order.paymentLabel,
-            fulfilmentStateKey = order.fulfilmentStateKey,
-            fulfilmentLabel = order.fulfilmentLabel,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                OrderStatusPills(
+                    isPaid = order.isPaid,
+                    paymentLabel = order.paymentLabel,
+                    fulfilmentStateKey = order.fulfilmentStateKey,
+                    fulfilmentLabel = order.fulfilmentLabel,
+                )
+            }
+            Text(
+                text = CurrencyFormatter.format(order.grandTotal, order.currency),
+                color = colors.ink,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            )
+        }
     }
 }
 
@@ -437,7 +421,6 @@ fun OrderItemsCard(
     title: String,
     items: List<OrderLineItem>,
     currency: String,
-    total: Double? = null,
     statusText: String? = null,
     statusTone: StatusPillTone = StatusPillTone.GOLD,
 ) {
@@ -462,30 +445,6 @@ fun OrderItemsCard(
             items.forEachIndexed { index, item ->
                 if (index > 0) MerchantHairlineDivider()
                 OrderLineItemRow(item = item, currency = currency)
-            }
-
-            if (total != null) {
-                MerchantHairlineDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Total",
-                        color = colors.ink,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    )
-                    Text(
-                        text = CurrencyFormatter.format(total, currency),
-                        color = colors.ink,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    )
-                }
             }
         }
     }

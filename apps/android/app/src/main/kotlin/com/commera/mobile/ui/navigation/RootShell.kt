@@ -2,6 +2,8 @@ package com.commera.mobile.ui.navigation
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import com.commera.mobile.core.orders.OrderTabFilter
@@ -57,7 +58,8 @@ fun CommeraRootShell(
     val session = LocalAppSession.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableStateOf(initialTab) }
+    val tabState = rememberSaveableStateHolder()
+    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
     val overlayStack = remember {
         mutableStateListOf<NavOverlayRoute>().apply {
             initialOverlay?.let { add(it) }
@@ -89,6 +91,12 @@ fun CommeraRootShell(
         if (Build.VERSION.SDK_INT >= 33 && session.activeStore?.isDemo == false) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    fun openProducts(filter: ProductTabFilter, query: String = "") {
+        productsState.searchText = query
+        productsState.selectedTab = filter
+        selectedTab = AppTab.PRODUCTS
     }
 
     val currentOverlay = overlayStack.lastOrNull()
@@ -170,130 +178,86 @@ fun CommeraRootShell(
                 }
             }
         } else {
-            when (selectedTab) {
-                AppTab.HOME -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        HomeScreen(
-                            onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
-                            onOpenNotifications = {
-                                hasUnreadNotifications = false
-                                isShowingNotificationsSheet = true
-                            },
-                            hasUnreadNotifications = hasUnreadNotifications,
-                            onSelectOrdersFilter = { filter ->
-                                ordersState.selectedTab = filter
-                                selectedTab = AppTab.ORDERS
-                            },
-                            onSelectLowStock = {
-                                productsState.selectedTab = ProductTabFilter.LOW_STOCK
-                                selectedTab = AppTab.PRODUCTS
-                            },
-                            onSelectProductsTab = { selectedTab = AppTab.PRODUCTS },
-                        )
-                        FloatingBottomBar(
-                            selectedTab = selectedTab,
-                            onSelectTab = { selectedTab = it },
-                            onOpenSearch = { isShowingSearchSheet = true },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
-                }
-                AppTab.ORDERS -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        OrdersScreen(
-                            state = ordersState,
-                            onSelectOrder = { orderId ->
-                                overlayStack.add(NavOverlayRoute.OrderDetail(orderId))
-                            },
-                        )
-                        FloatingBottomBar(
-                            selectedTab = selectedTab,
-                            onSelectTab = { selectedTab = it },
-                            onOpenSearch = { isShowingSearchSheet = true },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
-                }
-                AppTab.PRODUCTS -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        ProductsScreen(
-                            state = productsState,
-                            onOpenProduct = { listingId, focusSku ->
-                                overlayStack.add(NavOverlayRoute.EditProduct(listingId, focusSku))
-                            },
-                            onOpenScanner = {
-                                overlayStack.add(NavOverlayRoute.Scanner(null))
-                            },
-                        )
-                        FloatingBottomBar(
-                            selectedTab = selectedTab,
-                            onSelectTab = { selectedTab = it },
-                            onOpenSearch = { isShowingSearchSheet = true },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
-                }
-                AppTab.FLOW -> {
-                    // Keep Flow below status bar and above the floating tab bar; hide tab bar while IME is open.
-                    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(CommeraThemeTokens.colors.surface)
-                            .statusBarsPadding()
-                            .imePadding(),
-                    ) {
-                        DashboardWebScreen(
-                            destination = DashboardDestination.flow,
-                            showTopBar = false,
-                            onOpenScanner = { overlayStack.add(NavOverlayRoute.Scanner(null)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        )
-                        if (!isImeVisible) {
-                            FloatingBottomBar(
-                                selectedTab = selectedTab,
-                                onSelectTab = { selectedTab = it },
-                                onOpenSearch = { isShowingSearchSheet = true },
-                                withGradientBackdrop = false,
-                            )
+            Column(Modifier.fillMaxSize().background(CommeraThemeTokens.colors.surface)) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    tabState.SaveableStateProvider("${session.activeStore?.siteOrigin}:$selectedTab") {
+                        when (selectedTab) {
+                            AppTab.HOME -> {
+                                HomeScreen(
+                                    onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
+                                    onOpenNotifications = {
+                                        hasUnreadNotifications = false
+                                        isShowingNotificationsSheet = true
+                                    },
+                                    hasUnreadNotifications = hasUnreadNotifications,
+                                    onSelectOrdersFilter = { filter ->
+                                        ordersState.clearSearchAndFilters()
+                                        ordersState.selectedTab = filter
+                                        selectedTab = AppTab.ORDERS
+                                    },
+                                    onSelectLowStock = { openProducts(ProductTabFilter.LOW_STOCK) },
+                                    onSelectProductsTab = { openProducts(ProductTabFilter.ALL) },
+                                    onSelectTopProduct = { title -> openProducts(ProductTabFilter.ALL, title) },
+                                )
+                            }
+                            AppTab.ORDERS -> {
+                                OrdersScreen(
+                                    state = ordersState,
+                                    onSelectOrder = { orderId ->
+                                        overlayStack.add(NavOverlayRoute.OrderDetail(orderId))
+                                    },
+                                )
+                            }
+                            AppTab.PRODUCTS -> {
+                                ProductsScreen(
+                                    state = productsState,
+                                    onOpenProduct = { listingId, focusSku ->
+                                        overlayStack.add(NavOverlayRoute.EditProduct(listingId, focusSku))
+                                    },
+                                    onOpenScanner = {
+                                        overlayStack.add(NavOverlayRoute.Scanner(null))
+                                    },
+                                )
+                            }
+                            AppTab.FLOW -> {
+                                DashboardWebScreen(
+                                    destination = DashboardDestination.flow,
+                                    showTopBar = false,
+                                    onOpenScanner = { overlayStack.add(NavOverlayRoute.Scanner(null)) },
+                                    modifier = Modifier.fillMaxSize().statusBarsPadding().imePadding(),
+                                )
+                            }
+                            AppTab.MENU -> {
+                                MenuScreen(
+                                    onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
+                                    onOpenSignIn = { isShowingSignInSheet = true },
+                                    onOpenNotifications = {
+                                        hasUnreadNotifications = false
+                                        isShowingNotificationsSheet = true
+                                    },
+                                    onOpenPushSettings = { overlayStack.add(NavOverlayRoute.PushSettings) },
+                                    onOpenScanner = {
+                                        selectedTab = AppTab.PRODUCTS
+                                        overlayStack.add(NavOverlayRoute.Scanner(null))
+                                    },
+                                    onOpenDestination = { dest ->
+                                        if (dest == DashboardDestination.flow) {
+                                            selectedTab = AppTab.FLOW
+                                        } else {
+                                            overlayStack.add(NavOverlayRoute.WebDashboard(dest))
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
-                AppTab.MENU -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        MenuScreen(
-                            onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
-                            onOpenSignIn = { isShowingSignInSheet = true },
-                            onOpenNotifications = {
-                                hasUnreadNotifications = false
-                                isShowingNotificationsSheet = true
-                            },
-                            onOpenPushSettings = { overlayStack.add(NavOverlayRoute.PushSettings) },
-                            onOpenScanner = {
-                                selectedTab = AppTab.PRODUCTS
-                                overlayStack.add(NavOverlayRoute.Scanner(null))
-                            },
-                            onOpenLowStock = {
-                                productsState.selectedTab = ProductTabFilter.LOW_STOCK
-                                selectedTab = AppTab.PRODUCTS
-                            },
-                            onOpenDestination = { dest ->
-                                if (dest == DashboardDestination.flow) {
-                                    selectedTab = AppTab.FLOW
-                                } else {
-                                    overlayStack.add(NavOverlayRoute.WebDashboard(dest))
-                                }
-                            },
-                        )
-                        FloatingBottomBar(
-                            selectedTab = selectedTab,
-                            onSelectTab = { selectedTab = it },
-                            onOpenSearch = { isShowingSearchSheet = true },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
+                if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                    FloatingBottomBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = { selectedTab = it },
+                        onOpenSearch = { isShowingSearchSheet = true },
+                    )
                 }
             }
         }
@@ -319,10 +283,7 @@ fun CommeraRootShell(
                 selectedTab = AppTab.ORDERS
                 overlayStack.add(NavOverlayRoute.OrderDetail(orderId))
             },
-            onSelectLowStock = {
-                productsState.selectedTab = ProductTabFilter.LOW_STOCK
-                selectedTab = AppTab.PRODUCTS
-            },
+            onSelectLowStock = { openProducts(ProductTabFilter.LOW_STOCK) },
             onOpenPushSettings = {
                 overlayStack.add(NavOverlayRoute.PushSettings)
             },

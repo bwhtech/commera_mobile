@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -86,6 +88,8 @@ fun StoreSignInScreen(
             .fillMaxSize()
             .background(colors.surface)
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(CommeraSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
@@ -187,7 +191,7 @@ fun StoreSignInScreen(
                 .testTag("tryDemoStoreButton"),
         ) {
             Text(
-                text = "Try Demo Store",
+                text = "Try demo store",
                 color = colors.ink,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             )

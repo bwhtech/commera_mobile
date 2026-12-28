@@ -1,6 +1,5 @@
 package com.commera.mobile.ui.features.orders
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,12 +7,16 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.R
@@ -50,6 +54,7 @@ fun OrderSortSheet(
 ) {
     val colors = CommeraThemeTokens.colors
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
@@ -57,6 +62,7 @@ fun OrderSortSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
@@ -86,6 +92,7 @@ fun OrderPaymentFilterSheet(
 ) {
     val colors = CommeraThemeTokens.colors
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
@@ -93,6 +100,7 @@ fun OrderPaymentFilterSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
@@ -128,6 +136,7 @@ fun MarkPaidSheet(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = colors.paper,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
@@ -135,6 +144,7 @@ fun MarkPaidSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -209,6 +219,7 @@ fun MarkDeliveredSheet(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = colors.paper,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
@@ -216,6 +227,7 @@ fun MarkDeliveredSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -293,7 +305,7 @@ private fun OrderChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .clickable(onClick = onClick)
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -308,7 +320,7 @@ private fun OrderChoiceRow(
         if (isSelected) {
             Icon(
                 painter = painterResource(R.drawable.ic_commera_check),
-                contentDescription = "Selected",
+                contentDescription = null,
                 tint = colors.hot,
                 modifier = Modifier.size(18.dp),
             )

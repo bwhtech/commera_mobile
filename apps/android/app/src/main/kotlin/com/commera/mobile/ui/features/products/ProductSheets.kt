@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +17,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +58,7 @@ fun StockAdjustSheet(
     var isSaving by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSaving) onDismiss() },
         containerColor = colors.paper,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -62,6 +66,7 @@ fun StockAdjustSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
@@ -132,6 +137,7 @@ fun StockAdjustSheet(
                         errorMessage = null
                     },
                     range = mode.minimumQuantity..99_999,
+                    decreaseFloor = if (mode == StockAdjustMode.ADD) 1 else sku.stock,
                     label = if (mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
                 )
             }
@@ -189,6 +195,7 @@ fun AddStockToAllSheet(
     var isSaving by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSaving) onDismiss() },
         containerColor = colors.paper,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -196,6 +203,7 @@ fun AddStockToAllSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
@@ -262,6 +270,7 @@ fun StockModeSegmented(
         StockAdjustMode.entries.forEachIndexed { idx, entry ->
             SegmentedButton(
                 selected = mode == entry,
+                icon = {},
                 onClick = { onSelect(entry) },
                 shape = SegmentedButtonDefaults.itemShape(idx, StockAdjustMode.entries.size),
                 colors = SegmentedButtonDefaults.colors(
