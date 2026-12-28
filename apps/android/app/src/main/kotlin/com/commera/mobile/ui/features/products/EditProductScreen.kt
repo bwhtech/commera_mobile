@@ -1,5 +1,6 @@
 package com.commera.mobile.ui.features.products
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +88,28 @@ fun EditProductScreen(
     val scope = rememberCoroutineScope()
     val state = remember(listingId) { EditProductState(listingId) }
     var isShowingAddToAll by remember { mutableStateOf(false) }
+    var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(action: () -> Unit) {
+        if (state.isSaving) return
+        if (state.hasChanges) pendingLeave = action else action()
+    }
+
+    BackHandler(enabled = state.hasChanges || state.isSaving) { leave(onBack) }
+
+    pendingLeave?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingLeave = null },
+            containerColor = colors.paper,
+            title = { Text("Discard changes?") },
+            text = { Text("Your edits to ${state.listing?.fullName} haven't been saved.") },
+            confirmButton = {
+                TextButton(onClick = { pendingLeave = null; action() }) { Text("Discard", color = colors.bad) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingLeave = null }) { Text("Keep editing", color = colors.ink) }
+            },
+        )
+    }
 
     LaunchedEffect(listingId) {
         state.load(session.makeCatalogRepository())
@@ -103,7 +128,7 @@ fun EditProductScreen(
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = colors.surface,
-        topBar = { OrderTopBar(title = "Edit product", onBack = onBack) },
+        topBar = { OrderTopBar(title = "Edit product", onBack = { leave(onBack) }) },
         bottomBar = {
             if (state.listing != null) {
                 Surface(color = colors.surface, modifier = Modifier.fillMaxWidth()) {
@@ -152,7 +177,7 @@ fun EditProductScreen(
                                     Surface(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable { state.selectSibling(sibling.id) },
+                                            .clickable(enabled = sibling.id != listing.id) { leave { state.selectSibling(sibling.id) } },
                                         shape = CircleShape,
                                         color = if (selected) colors.ink else colors.paper,
                                         border = if (selected) null else BorderStroke(1.dp, colors.line),

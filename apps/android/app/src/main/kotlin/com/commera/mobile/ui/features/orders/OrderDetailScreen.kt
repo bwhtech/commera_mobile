@@ -1,7 +1,11 @@
 package com.commera.mobile.ui.features.orders
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +21,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -271,7 +279,7 @@ fun OrderDetailScreen(
                                         currency = current.currency,
                                         fallbackToAllItems = current.packages.size == 1 && remainingItems.isEmpty(),
                                         isMarkingDelivered = deliveringPackageId == pkg.deliveryNote,
-                                        onMarkDelivered = if (pkg.canMarkDelivered) {
+                                        onMarkDelivered = if (pkg.canMarkDelivered && OrderDetailAction.resolve(current) != OrderDetailAction.MarkDelivered(pkg)) {
                                             { triggerMarkDelivered(pkg, current) }
                                         } else {
                                             null
@@ -281,7 +289,6 @@ fun OrderDetailScreen(
                             }
 
                             OrderCustomerCard(order = current)
-                            OrderShipToCard(addressLines = current.shippingAddressLines)
                         }
                         errorMessage != null -> {
                             Column(
@@ -595,11 +602,15 @@ fun OrderPackageCard(
                             text = "Track",
                             color = colors.brand,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            modifier = Modifier.clickable {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl))) }
-                            },
+                            modifier = Modifier
+                                .clickable {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl))) }
+                                }
+                                .defaultMinSize(minHeight = 48.dp)
+                                .wrapContentHeight(),
                         )
                     }
+                    pkg.trackingNumber?.takeIf { it.isNotEmpty() }?.let { CopyButton("tracking number", it) }
                 }
             }
 
@@ -616,7 +627,7 @@ fun OrderPackageCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 42.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clickable(enabled = !isMarkingDelivered, onClick = onMarkDelivered)
                         .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -647,57 +658,76 @@ fun OrderPackageCard(
 @Composable
 fun OrderCustomerCard(order: OrderDetail) {
     val colors = CommeraThemeTokens.colors
+    val context = LocalContext.current
     MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = order.customerName,
+            color = colors.ink,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        )
+        listOfNotNull(order.email?.let { "mailto" to it }, order.phone?.let { "tel" to it }).forEach { (scheme, value) ->
             Text(
-                text = "Customer",
-                color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                text = value,
+                color = colors.hot,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val action = if (scheme == "tel") Intent.ACTION_DIAL else Intent.ACTION_SENDTO
+                        runCatching { context.startActivity(Intent(action, Uri.fromParts(scheme, value, null))) }
+                    }
+                    .defaultMinSize(minHeight = 48.dp)
+                    .wrapContentHeight(),
             )
-            Text(text = order.customerName, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
-            order.email?.let {
-                Text(text = it, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-            }
-            order.phone?.let {
-                Text(text = it, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-            }
         }
+        MerchantHairlineDivider(Modifier.padding(vertical = 6.dp))
+        OrderAddress(order.shippingAddressLines)
     }
 }
 
 @Composable
 fun OrderShipToCard(addressLines: List<String>) {
-    val colors = CommeraThemeTokens.colors
     MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_commera_map_pin),
-                    contentDescription = null,
-                    tint = colors.ink,
-                    modifier = Modifier.size(17.dp),
-                )
-                Text(
-                    text = "Ship to",
-                    color = colors.ink,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                )
-            }
+        OrderAddress(addressLines)
+    }
+}
+
+@Composable
+private fun OrderAddress(addressLines: List<String>) {
+    val colors = CommeraThemeTokens.colors
+    Row(verticalAlignment = Alignment.Top) {
+        Column(modifier = Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Ship to",
+                color = colors.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            )
             if (addressLines.isEmpty()) {
                 Text(text = "No shipping address", color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-            } else {
-                addressLines.forEachIndexed { idx, line ->
-                    Text(
-                        text = line,
-                        color = if (idx == 0) colors.ink else colors.sub,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
+            }
+            addressLines.forEach { line ->
+                Text(text = line, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
             }
         }
+        if (addressLines.isNotEmpty()) CopyButton("shipping address", addressLines.joinToString("\n"))
+    }
+}
+
+@Composable
+private fun CopyButton(label: String, text: String) {
+    val context = LocalContext.current
+    IconButton(onClick = {
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+        }
+    }) {
+        Icon(
+            imageVector = Icons.Outlined.ContentCopy,
+            contentDescription = "Copy $label",
+            tint = CommeraThemeTokens.colors.sub,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

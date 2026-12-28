@@ -2,6 +2,7 @@ package com.commera.mobile.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -307,7 +308,7 @@ fun <T> FilterTabStrip(
                     .clip(CircleShape)
                     .selectable(selected = selected, role = Role.Tab) { onSelect(tab) },
                 shape = CircleShape,
-                color = if (selected) colors.ink else colors.light,
+                color = animateColorAsState(if (selected) colors.ink else colors.light, tween(150)).value,
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),

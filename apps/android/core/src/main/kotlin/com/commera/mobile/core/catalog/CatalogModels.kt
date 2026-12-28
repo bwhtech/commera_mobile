@@ -92,8 +92,8 @@ enum class ProductTabFilter(val title: String) {
 }
 
 enum class StockAdjustMode(val wireValue: String, val title: String, val minimumQuantity: Int) {
-    SET_EXACT("set", "Set exact", 0),
-    ADD("add", "Add (+)", 1);
+    ADD("add", "Add (+)", 1),
+    SET_EXACT("set", "Set exact", 0);
 
     fun resultingStock(currentStock: Int, quantity: Int): Int = when (this) {
         SET_EXACT -> max(0, quantity)

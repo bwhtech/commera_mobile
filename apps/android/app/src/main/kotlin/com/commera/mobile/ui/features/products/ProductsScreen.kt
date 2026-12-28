@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +76,8 @@ import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +86,10 @@ fun ProductsScreen(
     state: ProductsState,
     onOpenProduct: (listingId: String, focusSku: String?) -> Unit,
     onOpenScanner: () -> Unit,
+    scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
@@ -92,6 +99,13 @@ fun ProductsScreen(
     LaunchedEffect(storeOrigin) {
         if (session.activeStore != null) {
             state.load(session.makeCatalogRepository(), storeOrigin)
+        }
+    }
+
+    LaunchedEffect(scrollToTop) {
+        scrollToTop.collect {
+            launch { listState.animateScrollToItem(0) }
+            launch { gridState.animateScrollToItem(0) }
         }
     }
 
@@ -114,7 +128,7 @@ fun ProductsScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             if (!state.hasLoaded || state.errorMessage != null || state.selectedTab.showsSkuRows || state.isListView) {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     item(key = "header") {
                         ProductsHeader(
                             isListView = state.isListView,
@@ -133,14 +147,10 @@ fun ProductsScreen(
                                 .padding(top = CommeraSpacing.md),
                         )
                     }
-                    item(key = "tabs") {
-                        FilterTabStrip(
-                            tabs = ProductTabFilter.entries,
-                            selectedTab = state.selectedTab,
-                            titleFor = { it.title },
-                            onSelect = { state.selectedTab = it },
-                            modifier = Modifier.padding(top = CommeraSpacing.sm),
-                        )
+                    stickyHeader(key = "tabs") {
+                        ProductFilterTabs(state) {
+                            if (listState.firstVisibleItemIndex > 2) scope.launch { listState.scrollToItem(2) }
+                        }
                     }
 
                     when {
@@ -235,10 +245,10 @@ fun ProductsScreen(
                 val listings = state.filteredListings
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
+                    state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     item(span = { GridItemSpan(2) }, key = "grid_header_block") {
                         Column {
@@ -256,13 +266,12 @@ fun ProductsScreen(
                                     .padding(horizontal = CommeraSpacing.xl)
                                     .padding(top = CommeraSpacing.md),
                             )
-                            FilterTabStrip(
-                                tabs = ProductTabFilter.entries,
-                                selectedTab = state.selectedTab,
-                                titleFor = { it.title },
-                                onSelect = { state.selectedTab = it },
-                                modifier = Modifier.padding(top = CommeraSpacing.sm),
-                            )
+                        }
+                    }
+
+                    stickyHeader(key = "tabs") {
+                        ProductFilterTabs(state) {
+                            if (gridState.firstVisibleItemIndex > 1) scope.launch { gridState.scrollToItem(1) }
                         }
                     }
 
@@ -277,6 +286,8 @@ fun ProductsScreen(
                             modifier = Modifier.padding(
                                 start = if (colIndex == 0) CommeraSpacing.xl else 0.dp,
                                 end = if (colIndex == 1) CommeraSpacing.xl else 0.dp,
+                                top = CommeraSpacing.md,
+                                bottom = 10.dp,
                             ),
                         )
                     }
@@ -300,6 +311,20 @@ fun ProductsScreen(
             onDismiss = { restockSku = null },
         )
     }
+}
+
+@Composable
+private fun ProductFilterTabs(state: ProductsState, onSelected: () -> Unit) {
+    FilterTabStrip(
+        tabs = ProductTabFilter.entries,
+        selectedTab = state.selectedTab,
+        titleFor = { it.title },
+        onSelect = {
+            state.selectedTab = it
+            onSelected()
+        },
+        modifier = Modifier.background(CommeraThemeTokens.colors.paper).padding(vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -430,7 +455,7 @@ private fun ProductGridCard(
             }
         } else {
             val stockScope = when {
-                !listing.hasMultipleSizes || listing.flagLabel == null -> "in stock"
+                !listing.hasMultipleSizes || listing.lowStockSizes.isEmpty() -> "in stock"
                 listing.sizes.any { it.isOutOfStock } -> "in other sizes"
                 else -> "across all sizes"
             }

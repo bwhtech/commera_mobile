@@ -130,7 +130,7 @@ class ScanInventoryState(initialBarcode: String? = null) {
         private set
     var saveError by mutableStateOf<String?>(null)
         private set
-    var mode by mutableStateOf(StockAdjustMode.SET_EXACT)
+    var mode by mutableStateOf(StockAdjustMode.ADD)
     var quantity by mutableIntStateOf(0)
     var toastMessage by mutableStateOf<String?>(null)
 
@@ -155,7 +155,7 @@ class ScanInventoryState(initialBarcode: String? = null) {
         lookupError = null
         saveError = null
         toastMessage = null
-        mode = StockAdjustMode.SET_EXACT
+        mode = StockAdjustMode.ADD
     }
 
     fun resetQuantity() {

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +60,8 @@ import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +69,9 @@ import kotlinx.coroutines.launch
 fun OrdersScreen(
     state: OrdersState,
     onSelectOrder: (String) -> Unit,
+    scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
+    val listState = rememberLazyListState()
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
@@ -80,6 +85,8 @@ fun OrdersScreen(
             state.load(session.makeOrdersRepository(), storeOrigin, debounceSearch = true)
         }
     }
+
+    LaunchedEffect(scrollToTop) { scrollToTop.collect { listState.animateScrollToItem(0) } }
 
     LaunchedEffect(state.toastMessage) {
         if (state.toastMessage != null) {
@@ -102,6 +109,7 @@ fun OrdersScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "header") {
@@ -155,13 +163,16 @@ fun OrdersScreen(
                     )
                 }
 
-                item(key = "tabs") {
+                stickyHeader(key = "tabs") {
                     FilterTabStrip(
                         tabs = OrderTabFilter.entries,
                         selectedTab = state.selectedTab,
                         titleFor = { it.title },
-                        onSelect = { state.selectedTab = it },
-                        modifier = Modifier.padding(top = 10.dp),
+                        onSelect = {
+                            state.selectedTab = it
+                            if (listState.firstVisibleItemIndex > 2) scope.launch { listState.scrollToItem(2) }
+                        },
+                        modifier = Modifier.background(colors.paper).padding(vertical = 6.dp),
                     )
                 }
 

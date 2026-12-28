@@ -52,8 +52,8 @@ fun StockAdjustSheet(
 ) {
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf(StockAdjustMode.SET_EXACT) }
-    var quantity by remember { mutableIntStateOf(sku.stock) }
+    var mode by remember { mutableStateOf(StockAdjustMode.ADD) }
+    var quantity by remember { mutableIntStateOf(5) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
 
@@ -161,6 +161,7 @@ fun StockAdjustSheet(
 
             PrimaryCapsuleButton(
                 title = if (mode == StockAdjustMode.ADD) "Add stock" else "Update stock",
+                enabled = mode == StockAdjustMode.ADD || quantity > sku.stock,
                 isLoading = isSaving,
                 onClick = {
                     scope.launch {

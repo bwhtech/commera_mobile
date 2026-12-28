@@ -142,7 +142,7 @@ fun StoreSignInScreen(
 
                 Button(
                     onClick = { probeSite() },
-                    enabled = !busy,
+                    enabled = !busy && siteUrlText.isNotBlank(),
                     shape = RoundedCornerShape(CommeraRadii.control),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.brand, contentColor = Color.White),
                     modifier = Modifier

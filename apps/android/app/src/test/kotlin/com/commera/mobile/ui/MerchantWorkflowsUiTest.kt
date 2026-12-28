@@ -420,6 +420,12 @@ class MerchantWorkflowsUiTest {
             composeRule.onAllNodesWithText("Edit product").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("editPriceField").performTextReplacement("142")
+        composeRule.onNodeWithText("White").performClick()
+        composeRule.onNodeWithText("Discard changes?").assertIsDisplayed()
+        composeRule.onNodeWithText("Keep editing").performClick()
+        composeRule.onNodeWithTag("editPriceField").assertTextContains("142")
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("Keep editing").performClick()
         composeRule.onNodeWithText("9").performTextReplacement("4")
         composeRule.onNodeWithTag("saveProductChangesButton").performClick()
         composeRule.onNodeWithText("Lowering stock", substring = true).assertExists()
@@ -473,6 +479,8 @@ class MerchantWorkflowsUiTest {
         }
         composeRule.onNodeWithText("Black · 12 in stock").assertIsDisplayed()
 
+        composeRule.onNodeWithText("New on hand: 13 in stock (12 + 1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Set exact").performClick()
         composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
         composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
         composeRule.onNodeWithText("Change: +2 -> 14 in stock").assertIsDisplayed()

@@ -32,6 +32,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +54,8 @@ import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 fun MenuScreen(
@@ -62,7 +65,10 @@ fun MenuScreen(
     onOpenPushSettings: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenDestination: (DashboardDestination) -> Unit,
+    scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(scrollToTop) { scrollToTop.collect { scrollState.animateScrollTo(0) } }
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val uriHandler = LocalUriHandler.current
@@ -73,7 +79,7 @@ fun MenuScreen(
             .fillMaxSize()
             .background(colors.surface)
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = CommeraSpacing.lg)
             .padding(top = CommeraSpacing.sm, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
@@ -85,33 +91,43 @@ fun MenuScreen(
             modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
         )
 
-        MerchantCard(
-            modifier = Modifier.clickable(onClick = onOpenStoreSwitcher),
-            contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.lg),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-            ) {
-                CommeraMark(size = 38.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = session.activeStore?.storeName ?: "Commera",
-                        color = colors.ink,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    )
-                    Text(
-                        text = "Store details",
-                        color = colors.sub,
-                        style = MaterialTheme.typography.bodyMedium,
+        MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenStoreSwitcher)
+                        .padding(vertical = CommeraSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+                ) {
+                    CommeraMark(size = 38.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = session.activeStore?.storeName ?: "Commera",
+                            color = colors.ink,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                        Text(
+                            text = "Store details",
+                            color = colors.sub,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_commera_chevron_right),
+                        contentDescription = null,
+                        tint = colors.sub,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-                Icon(
-                    painter = painterResource(R.drawable.ic_commera_chevron_right),
-                    contentDescription = null,
-                    tint = colors.sub,
-                    modifier = Modifier.size(16.dp),
+                MerchantHairlineDivider()
+                AttentionRow(
+                    title = "Connect another store",
+                    iconRes = R.drawable.ic_commera_plus,
+                    iconColor = colors.brand,
+                    badgeFill = colors.tint,
+                    onClick = onOpenSignIn,
                 )
             }
         }
@@ -166,15 +182,19 @@ fun MenuScreen(
                     DashboardMenuRow("Full analytics", R.drawable.ic_commera_analytics) { onOpenDestination(DashboardDestination.analytics) }
                     MerchantHairlineDivider()
                     DashboardMenuRow("Store settings", R.drawable.ic_commera_storefront) { onOpenDestination(DashboardDestination.storeSettings) }
-                    MerchantHairlineDivider()
-                    AttentionRow(
-                        title = "Connect Commera store",
-                        iconRes = R.drawable.ic_commera_plus,
-                        iconColor = colors.brand,
-                        badgeFill = colors.tint,
-                        onClick = onOpenSignIn,
-                    )
-                    MerchantHairlineDivider()
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+            Text(
+                text = "Help and legal",
+                color = colors.sub,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+            )
+            MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+                Column {
                     DashboardMenuRow("Privacy policy", R.drawable.ic_commera_receipt_text) {
                         runCatching { uriHandler.openUri("https://commera.app/privacy") }
                     }

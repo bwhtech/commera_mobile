@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,8 @@ import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -74,7 +77,10 @@ fun HomeScreen(
     onSelectLowStock: () -> Unit,
     onSelectProductsTab: () -> Unit,
     onSelectTopProduct: (String) -> Unit,
+    scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(scrollToTop) { scrollToTop.collect { scrollState.animateScrollTo(0) } }
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
@@ -93,7 +99,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = CommeraSpacing.lg)
                 .padding(top = CommeraSpacing.sm, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
