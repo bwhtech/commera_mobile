@@ -152,10 +152,21 @@ class AppSessionController(
     private var cachedImageLoader: ImageLoader? = null
 
     init {
-        val loaded = accountStore.loadAccounts()
-        val savedActiveOrigin = accountStore.loadActiveSiteOrigin()
-        stores = loaded
-        activeStore = loaded.firstOrNull { it.siteOrigin == savedActiveOrigin } ?: loaded.firstOrNull()
+        stores = accountStore.loadAccounts()
+        activeStore = savedActiveStore()
+    }
+
+    private fun savedActiveStore(): StoreAccount? {
+        val saved = accountStore.loadAccounts()
+        val activeOrigin = accountStore.loadActiveSiteOrigin()
+        return saved.firstOrNull { it.siteOrigin == activeOrigin } ?: saved.firstOrNull()
+    }
+
+    private fun isStillActive(store: StoreAccount) = savedActiveStore()?.siteOrigin == store.siteOrigin
+
+    private fun showMetrics(metrics: HomeMetricsPayload?) {
+        homeMetrics = metrics
+        context?.showInSalesWidget(metrics)
     }
 
     fun updateAppearance(mode: AppAppearance) {
@@ -434,7 +445,7 @@ class AppSessionController(
         val refreshed = demoAccount.copy(lastSignedInAtEpochMs = System.currentTimeMillis())
         stores = listOf(refreshed) + stores.filterNot { it.siteOrigin == refreshed.siteOrigin }
         activeStore = refreshed
-        homeMetrics = null
+        showMetrics(null)
         webSessionVersion += 1
         accountStore.saveAccounts(stores)
         accountStore.saveActiveSiteOrigin(refreshed.siteOrigin)
@@ -443,7 +454,7 @@ class AppSessionController(
 
     suspend fun selectStore(store: StoreAccount) {
         activeStore = store
-        homeMetrics = null
+        showMetrics(null)
         metricsErrorMessage = null
         webSessionVersion += 1
         accountStore.saveActiveSiteOrigin(store.siteOrigin)
@@ -457,7 +468,7 @@ class AppSessionController(
 
         if (activeStore?.siteOrigin == store.siteOrigin) {
             activeStore = stores.firstOrNull()
-            homeMetrics = null
+            showMetrics(null)
             metricsErrorMessage = null
             webSessionVersion += 1
             accountStore.saveActiveSiteOrigin(activeStore?.siteOrigin)
@@ -477,9 +488,8 @@ class AppSessionController(
     suspend fun loadMetrics() {
         val store = activeStore
         if (store == null) {
-            homeMetrics = null
+            showMetrics(null)
             metricsErrorMessage = null
-            context?.showInSalesWidget(null)
             return
         }
 
@@ -487,10 +497,11 @@ class AppSessionController(
         metricsErrorMessage = null
         try {
             val payload = makeMetricsRepository(store).fetchMetrics(store, MetricsRange.LAST_30_DAYS)
-            homeMetrics = payload
-            context?.showInSalesWidget(payload)
+            if (!isStillActive(store)) return
+            showMetrics(payload)
             syncStoreMetadataIfNeeded(store, payload)
         } catch (_: CommeraApiException.Unauthorized) {
+            if (isStillActive(store)) context?.showInSalesWidget(null)
             metricsErrorMessage = "Session expired for ${store.storeName}. Sign in again from the store switcher."
         } catch (e: CommeraApiException.ServerErrors) {
             metricsErrorMessage = e.errors.firstOrNull()?.message ?: "Store returned an error while loading metrics."
@@ -541,7 +552,7 @@ class AppSessionController(
             )
             stores = listOf(account) + stores.filterNot { it.siteOrigin == account.siteOrigin }
             activeStore = account
-            homeMetrics = null
+            showMetrics(null)
             webSessionVersion += 1
             accountStore.saveAccounts(stores)
             accountStore.saveActiveSiteOrigin(account.siteOrigin)

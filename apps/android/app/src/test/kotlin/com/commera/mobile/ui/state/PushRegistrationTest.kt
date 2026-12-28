@@ -111,6 +111,20 @@ class PushRegistrationTest {
     }
 
     @Test
+    fun `sales that arrive after signing out are dropped`() = runTest {
+        val controller = AppSessionController(
+            accountStore = accountStore,
+            metricsRepositoryFactory = {
+                accountStore.saveAccounts(emptyList())
+                DemoMetricsRepository()
+            },
+        )
+        controller.loadMetrics()
+
+        assertNull(controller.homeMetrics)
+    }
+
+    @Test
     fun `a tapped order opens in its own store`() {
         val controller = makeController()
         controller.registerPhone()
