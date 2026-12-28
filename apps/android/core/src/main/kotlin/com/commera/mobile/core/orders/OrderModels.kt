@@ -99,6 +99,9 @@ data class OrderListItem(
 ) {
     val id: String get() = name
 
+    val isReadyToShip: Boolean
+        get() = fulfilmentStateKey == "to_fulfil" || fulfilmentStateKey == "partly_fulfilled"
+
     val isShippedOrClosed: Boolean
         get() = tabStatus == OrderTabFilter.SHIPPED || tabStatus == OrderTabFilter.CLOSED
 

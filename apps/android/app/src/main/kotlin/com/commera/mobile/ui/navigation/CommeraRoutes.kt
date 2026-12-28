@@ -52,7 +52,7 @@ data class DashboardDestination(
 }
 
 sealed interface NavOverlayRoute {
-    data class OrderDetail(val orderId: String) : NavOverlayRoute
+    data class OrderDetail(val orderId: String, val isRecordingPayment: Boolean = false) : NavOverlayRoute
     data class ShipOrder(val orderId: String) : NavOverlayRoute
     data class EditProduct(val listingId: String, val focusSku: String? = null) : NavOverlayRoute
     data class Scanner(val initialBarcode: String? = null) : NavOverlayRoute

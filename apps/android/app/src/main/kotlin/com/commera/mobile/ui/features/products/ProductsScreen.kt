@@ -65,6 +65,8 @@ import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoadingLayout
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.QuickAction
+import com.commera.mobile.ui.components.QuickActionsBox
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
@@ -204,6 +206,7 @@ fun ProductsScreen(
                                                 ProductListRow(
                                                     listing = listing,
                                                     onClick = { onOpenProduct(listing.id, null) },
+                                                    onRestock = { restockSku = it },
                                                 )
                                             }
                                         }
@@ -231,6 +234,7 @@ fun ProductsScreen(
                                 ProductGridCard(
                                     listing = listing,
                                     onClick = { onOpenProduct(listing.id, null) },
+                                    onRestock = { restockSku = it },
                                     modifier = Modifier.padding(
                                         start = if (colIndex == 0) CommeraSpacing.xl else 0.dp,
                                         end = if (colIndex == 1) CommeraSpacing.xl else 0.dp,
@@ -323,68 +327,74 @@ private fun ProductsHeader(
     }
 }
 
+fun ProductListing.restockActions(onRestock: (FlatInventorySku) -> Unit) = sizes.map { size ->
+    val title = if (hasMultipleSizes) "Add stock · ${size.sizeLabel ?: size.itemCode}" else "Add stock"
+    QuickAction(title, R.drawable.ic_commera_package_plus) { onRestock(FlatInventorySku.fromListing(this, size)) }
+}
+
 @Composable
 private fun ProductGridCard(
     listing: ProductListing,
     onClick: () -> Unit,
+    onRestock: (FlatInventorySku) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = CommeraThemeTokens.colors
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        AuthenticatedProductImage(
-            path = listing.imagePath,
-            swatchHex = listing.swatchHex,
-            modifier = Modifier.fillMaxWidth().aspectRatio(0.82f),
-            cornerRadius = CommeraRadii.card,
-        )
-        Row(
-            modifier = Modifier.padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
+    QuickActionsBox(listing.title, listing.restockActions(onRestock), onClick, modifier) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = listing.title,
-                color = colors.ink,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+            AuthenticatedProductImage(
+                path = listing.imagePath,
+                swatchHex = listing.swatchHex,
+                modifier = Modifier.fillMaxWidth().aspectRatio(0.82f),
+                cornerRadius = CommeraRadii.card,
             )
-            Text(
-                text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
-                color = colors.ink,
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
-            val separator = if (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale >= 1.2f) "\n" else " · "
-            Text(
-                text = if (listing.totalStock > 0) "${listing.subtitle}$separator${"${listing.totalStock} ${listing.stockWord}".unbroken()}" else listing.subtitle,
-                color = colors.sub,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                modifier = Modifier.weight(1f),
-            )
-            listing.defaultRate?.takeIf { listing.isOnSale }?.let { fullPrice ->
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
+            ) {
                 Text(
-                    text = CurrencyFormatter.formatCompactPrice(fullPrice, listing.currency),
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        textDecoration = TextDecoration.LineThrough,
-                        fontFeatureSettings = "tnum",
-                    ),
+                    text = listing.title,
+                    color = colors.ink,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
+                    color = colors.ink,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 )
             }
-        }
-        listing.flagLabel?.let { flag ->
-            Text(
-                text = flag,
-                color = listing.stockTone.textColor(),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+                val separator = if (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale >= 1.2f) "\n" else " · "
+                Text(
+                    text = if (listing.totalStock > 0) "${listing.subtitle}$separator${"${listing.totalStock} ${listing.stockWord}".unbroken()}" else listing.subtitle,
+                    color = colors.sub,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f),
+                )
+                listing.defaultRate?.takeIf { listing.isOnSale }?.let { fullPrice ->
+                    Text(
+                        text = CurrencyFormatter.formatCompactPrice(fullPrice, listing.currency),
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDecoration = TextDecoration.LineThrough,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                }
+            }
+            listing.flagLabel?.let { flag ->
+                Text(
+                    text = flag,
+                    color = listing.stockTone.textColor(),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
@@ -394,75 +404,77 @@ private fun ProductGridCard(
 private fun ProductListRow(
     listing: ProductListing,
     onClick: () -> Unit,
+    onRestock: (FlatInventorySku) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 64.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = CommeraSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-    ) {
-        AuthenticatedProductImage(
-            path = listing.imagePath,
-            swatchHex = listing.swatchHex,
-            modifier = Modifier.size(56.dp),
-            cornerRadius = CommeraRadii.control,
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = listing.title,
-                color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    QuickActionsBox(listing.title, listing.restockActions(onRestock), onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 64.dp)
+                .padding(vertical = CommeraSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+        ) {
+            AuthenticatedProductImage(
+                path = listing.imagePath,
+                swatchHex = listing.swatchHex,
+                modifier = Modifier.size(56.dp),
+                cornerRadius = CommeraRadii.control,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                SwatchDot(hex = listing.swatchHex)
-                val parts = buildList {
-                    listing.optionLabel?.let { add(it) }
-                    add(CurrencyFormatter.formatCompactPrice(listing.price, listing.currency))
-                }.joinToString(" · ")
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (listing.hasMultipleSizes) AnnotatedString(parts) else stockLine(parts, listing),
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    text = listing.title,
+                    color = colors.ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            if (listing.hasMultipleSizes) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listing.sizes.take(4).forEach { size ->
-                        SizeStockChip(size)
-                    }
-                    if (listing.sizes.size > 4) {
-                        Text(
-                            text = "+${listing.sizes.size - 4}",
-                            color = colors.sub,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                    SwatchDot(hex = listing.swatchHex)
+                    val parts = buildList {
+                        listing.optionLabel?.let { add(it) }
+                        add(CurrencyFormatter.formatCompactPrice(listing.price, listing.currency))
+                    }.joinToString(" · ")
+                    Text(
+                        text = if (listing.hasMultipleSizes) AnnotatedString(parts) else stockLine(parts, listing),
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (listing.hasMultipleSizes) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listing.sizes.take(4).forEach { size ->
+                            SizeStockChip(size)
+                        }
+                        if (listing.sizes.size > 4) {
+                            Text(
+                                text = "+${listing.sizes.size - 4}",
+                                color = colors.sub,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
             }
+            if (!listing.isPublished) {
+                StatusPill(text = "Draft", tone = StatusPillTone.GRAY, showsDot = false)
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_commera_chevron_right),
+                contentDescription = null,
+                tint = colors.sub,
+                modifier = Modifier.size(16.dp),
+            )
         }
-        if (!listing.isPublished) {
-            StatusPill(text = "Draft", tone = StatusPillTone.GRAY, showsDot = false)
-        }
-        Icon(
-            painter = painterResource(R.drawable.ic_commera_chevron_right),
-            contentDescription = null,
-            tint = colors.sub,
-            modifier = Modifier.size(16.dp),
-        )
     }
 }
 

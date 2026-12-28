@@ -53,6 +53,7 @@ import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
+import com.commera.mobile.ui.components.QuickActionsBox
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.SearchFieldBar
 import com.commera.mobile.ui.components.StateNotice
@@ -64,7 +65,9 @@ import com.commera.mobile.ui.features.orders.clockCaption
 import com.commera.mobile.ui.features.products.LowStockSkuRow
 import com.commera.mobile.ui.features.products.ProductsState
 import com.commera.mobile.ui.features.products.StockAdjustSheet
+import com.commera.mobile.ui.features.products.restockActions
 import com.commera.mobile.ui.navigation.DashboardDestination
+import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -136,7 +139,7 @@ fun SearchScreen(
     productsState: ProductsState,
     isSettled: Boolean,
     onBack: () -> Unit,
-    onSelectOrder: (String) -> Unit,
+    onOpen: (NavOverlayRoute) -> Unit,
     onSelectProduct: (listingId: String, focusSku: String?) -> Unit,
     onOpenDestination: (DashboardDestination) -> Unit,
 ) {
@@ -275,14 +278,14 @@ fun SearchScreen(
                                 order.dayGroupLabel == "Today" -> order.clockCaption.ifEmpty { "Today" }
                                 else -> order.dayGroupLabel
                             },
-                            onClick = { onSelectOrder(order.name) },
+                            onOpen = onOpen,
                         )
                     }
                 }
                 if (listings.isNotEmpty()) {
                     if (query.isEmpty() || state.scope == SearchScope.STORE) item(key = "products") { SearchSectionTitle("Products") }
                     items(listings, key = { "product-${it.id}" }) { listing ->
-                        ProductResultRow(listing, onClick = { onSelectProduct(listing.id, null) })
+                        ProductResultRow(listing, onClick = { onSelectProduct(listing.id, null) }, onRestock = { restockSku = it })
                     }
                 }
                 if (lowStockSkus.isNotEmpty()) {
@@ -365,44 +368,45 @@ fun SearchScreen(
 }
 
 @Composable
-private fun ProductResultRow(listing: ProductListing, onClick: () -> Unit) {
+private fun ProductResultRow(listing: ProductListing, onClick: () -> Unit, onRestock: (FlatInventorySku) -> Unit) {
     val colors = CommeraThemeTokens.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 64.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = CommeraSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-    ) {
-        AuthenticatedProductImage(
-            path = listing.imagePath,
-            swatchHex = listing.swatchHex,
-            modifier = Modifier.size(64.dp),
-            cornerRadius = CommeraRadii.control,
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = listing.title,
-                color = colors.ink,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    QuickActionsBox(listing.title, listing.restockActions(onRestock), onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 64.dp)
+                .padding(vertical = CommeraSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+        ) {
+            AuthenticatedProductImage(
+                path = listing.imagePath,
+                swatchHex = listing.swatchHex,
+                modifier = Modifier.size(64.dp),
+                cornerRadius = CommeraRadii.control,
             )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = listing.title,
+                    color = colors.ink,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stockLine(listing.subtitle, listing),
+                    color = colors.sub,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
-                text = stockLine(listing.subtitle, listing),
-                color = colors.sub,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
+                color = colors.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
             )
         }
-        Text(
-            text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
-            color = colors.ink,
-            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-        )
     }
 }
 

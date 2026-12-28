@@ -2,6 +2,7 @@ package com.commera.mobile.ui.features.orders
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -66,14 +67,14 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.IconCircleButton
-import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
-import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.components.fadesUnderHeader
 import com.commera.mobile.ui.state.LocalAppSession
@@ -118,6 +119,7 @@ sealed interface OrderDetailAction {
 @Composable
 fun OrderDetailScreen(
     orderId: String,
+    isRecordingPayment: Boolean = false,
     initialOrder: OrderDetail? = null,
     refreshTrigger: Int = 0,
     onBack: () -> Unit,
@@ -156,6 +158,9 @@ fun OrderDetailScreen(
             loadOrder()
         }
     }
+
+    val opensPayment = isRecordingPayment && order?.canMarkPaid == true
+    LaunchedEffect(opensPayment) { if (opensPayment) isShowingMarkPaidSheet = true }
 
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -719,15 +724,17 @@ private fun OrderAddress(addressLines: List<String>) {
     }
 }
 
+fun Context.copyText(label: String, text: String) {
+    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 private fun CopyButton(label: String, text: String) {
     val context = LocalContext.current
-    IconButton(modifier = Modifier.offset(x = 15.dp), onClick = {
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-        }
-    }) {
+    IconButton(modifier = Modifier.offset(x = 15.dp), onClick = { context.copyText(label, text) }) {
         Icon(
             imageVector = Icons.Outlined.ContentCopy,
             contentDescription = "Copy $label",

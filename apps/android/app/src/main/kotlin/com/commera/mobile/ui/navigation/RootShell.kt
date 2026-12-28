@@ -3,6 +3,7 @@ package com.commera.mobile.ui.navigation
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -12,6 +13,8 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntOffset
 import com.commera.mobile.core.catalog.ProductTabFilter
+import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.components.ToastMessage
@@ -68,16 +72,21 @@ import com.commera.mobile.ui.features.stores.StoreSwitcherSheet
 import com.commera.mobile.ui.features.webbridge.DashboardWebScreen
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
 private val PageSlideEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+private const val BACK_SWIPE_REACH = 0.2f
+
+private data class OverlayPage(val route: NavOverlayRoute?, val depth: Int)
 
 @Composable
 fun CommeraRootShell(
     initialTab: AppTab = AppTab.HOME,
     initialOverlay: NavOverlayRoute? = null,
     initialProductsFilter: ProductTabFilter = ProductTabFilter.ALL,
+    initialOrdersFilter: OrderTabFilter = OrderTabFilter.ALL,
 ) {
     val session = LocalAppSession.current
     val scope = rememberCoroutineScope()
@@ -90,7 +99,7 @@ fun CommeraRootShell(
             initialOverlay?.let { add(it) }
         }
     }
-    val ordersState = remember { OrdersState() }
+    val ordersState = remember { OrdersState().also { it.selectedTab = initialOrdersFilter } }
     val productsState = remember { ProductsState(initialProductsFilter) }
 
     var isShowingStoreSwitcher by remember { mutableStateOf(false) }
@@ -132,35 +141,42 @@ fun CommeraRootShell(
     }
 
     val currentOverlay = overlayStack.lastOrNull()
-    var lastDepth by remember { mutableIntStateOf(overlayStack.size) }
-    LaunchedEffect(overlayStack.size) { lastDepth = overlayStack.size }
+    val currentPage = OverlayPage(currentOverlay, overlayStack.size)
+    val pageState = remember { SeekableTransitionState(currentPage) }
+    LaunchedEffect(currentPage) { pageState.animateTo(currentPage) }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(currentOverlay) { focusManager.clearFocus() }
 
-    BackHandler(enabled = currentOverlay != null) {
-        overlayStack.removeLastOrNull()
+    PredictiveBackHandler(enabled = currentOverlay != null) { progress ->
+        val previousPage = OverlayPage(overlayStack.getOrNull(overlayStack.size - 2), overlayStack.size - 1)
+        try {
+            progress.collect { pageState.seekTo(it.progress * BACK_SWIPE_REACH, previousPage) }
+            overlayStack.removeLastOrNull()
+        } catch (error: CancellationException) {
+            scope.launch { pageState.animateTo(currentPage) }
+            throw error
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(CommeraThemeTokens.colors.paper)) {
-        AnimatedContent(
-            targetState = currentOverlay,
+        rememberTransition(pageState, label = "overlay").AnimatedContent(
             transitionSpec = {
-                val isOpening = overlayStack.size >= lastDepth
+                val isOpening = targetState.depth >= initialState.depth
                 val slide = tween<IntOffset>(300, easing = PageSlideEasing)
                 ContentTransform(
                     targetContentEnter = if (isOpening) slideInHorizontally(slide) { it } else EnterTransition.None,
                     initialContentExit = if (isOpening) ExitTransition.KeepUntilTransitionsFinished else slideOutHorizontally(slide) { it },
-                    targetContentZIndex = overlayStack.size.toFloat(),
+                    targetContentZIndex = targetState.depth.toFloat(),
                     sizeTransform = null,
                 )
             },
-            label = "overlay",
-        ) { overlay ->
+        ) { (overlay) ->
             if (overlay != null) {
                 when (overlay) {
                     is NavOverlayRoute.OrderDetail -> {
                         OrderDetailScreen(
                             orderId = overlay.orderId,
+                            isRecordingPayment = overlay.isRecordingPayment,
                             refreshTrigger = orderDetailRefreshToken,
                             onBack = { overlayStack.remove(overlay) },
                             onShipOrder = { detail ->
@@ -219,7 +235,7 @@ fun CommeraRootShell(
                             productsState = productsState,
                             isSettled = transition.currentState == EnterExitState.Visible,
                             onBack = { overlayStack.remove(overlay) },
-                            onSelectOrder = { push(NavOverlayRoute.OrderDetail(it)) },
+                            onOpen = ::push,
                             onSelectProduct = { listingId, focusSku -> push(NavOverlayRoute.EditProduct(listingId, focusSku)) },
                             onOpenDestination = { push(NavOverlayRoute.WebDashboard(it)) },
                         )
@@ -267,9 +283,7 @@ fun CommeraRootShell(
                                         scrollToTop = scrollToTop,
                                         state = ordersState,
                                         onOpenSearch = { openSearch(SearchState(SearchScope.ORDERS, orderFilters = ordersState.query)) },
-                                        onSelectOrder = { orderId ->
-                                            push(NavOverlayRoute.OrderDetail(orderId))
-                                        },
+                                        onOpen = ::push,
                                     )
                                 }
                                 AppTab.PRODUCTS -> {

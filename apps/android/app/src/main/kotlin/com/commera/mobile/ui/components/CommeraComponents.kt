@@ -18,6 +18,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -52,6 +54,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -456,6 +460,11 @@ fun StockStepper(
     decreaseFloor: Int = range.first,
 ) {
     val colors = CommeraThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
+    val step = { by: Int ->
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onValueChange((value + by).coerceIn(range))
+    }
     val decEnabled = value > decreaseFloor
     val incEnabled = value < range.last
 
@@ -469,9 +478,7 @@ fun StockStepper(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clickable(enabled = decEnabled, role = Role.Button) {
-                    onValueChange((value - 1).coerceIn(range))
-                },
+                .clickable(enabled = decEnabled, role = Role.Button) { step(-1) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -511,9 +518,7 @@ fun StockStepper(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clickable(enabled = incEnabled, role = Role.Button) {
-                    onValueChange((value + 1).coerceIn(range))
-                },
+                .clickable(enabled = incEnabled, role = Role.Button) { step(1) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -522,6 +527,62 @@ fun StockStepper(
                 tint = if (incEnabled) colors.ink else colors.sub.copy(alpha = 0.4f),
                 modifier = Modifier.size(16.dp),
             )
+        }
+    }
+}
+
+@Composable
+fun Modifier.switchable(isOn: Boolean, onChange: (Boolean) -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    return toggleable(isOn, role = Role.Switch) {
+        haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        onChange(it)
+    }
+}
+
+class QuickAction(val title: String, @DrawableRes val iconRes: Int, val onClick: () -> Unit)
+
+@Composable
+fun QuickActionsBox(
+    title: String,
+    actions: List<QuickAction>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val colors = CommeraThemeTokens.colors
+    var isOpen by remember { mutableStateOf(false) }
+    Box(
+        modifier.combinedClickable(
+            role = Role.Button,
+            onClick = onClick,
+            onLongClickLabel = "Show quick actions",
+            onLongClick = { isOpen = true },
+        ),
+    ) {
+        content()
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            shape = RoundedCornerShape(CommeraRadii.card),
+            containerColor = colors.paper,
+        ) {
+            Text(
+                text = title,
+                color = colors.sub,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = CommeraSpacing.md, vertical = CommeraSpacing.sm),
+            )
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.title, style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(painterResource(action.iconRes), null, Modifier.size(20.dp), tint = colors.ink) },
+                    onClick = {
+                        isOpen = false
+                        action.onClick()
+                    },
+                )
+            }
         }
     }
 }
@@ -647,7 +708,9 @@ fun ToastBanner(toast: ToastMessage?, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     var shown by remember { mutableStateOf(ToastMessage("")) }
     if (toast != null) shown = toast
-    LaunchedEffect(toast) { if (toast?.isSuccess == true) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    LaunchedEffect(toast) {
+        if (toast != null) haptics.performHapticFeedback(if (toast.isSuccess) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+    }
     AnimatedVisibility(
         visible = toast != null,
         enter = slideInVertically(tween(200, easing = StrongEaseOut)) { it / 2 } + fadeIn(tween(200)),

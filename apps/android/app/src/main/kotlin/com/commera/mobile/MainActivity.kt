@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import com.commera.mobile.core.catalog.ProductTabFilter
+import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.push.createOrdersChannel
 import com.commera.mobile.ui.navigation.AppTab
 import com.commera.mobile.ui.navigation.CommeraRootShell
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
         handleOAuthIntent(intent)
         if (savedInstanceState == null) handlePushIntent(intent)
         sessionController.registerPhone()
+        val shortcut = intent.getStringExtra("shortcut")
 
         setContent {
             CompositionLocalProvider(LocalAppSession provides sessionController) {
@@ -43,14 +45,20 @@ class MainActivity : ComponentActivity() {
                     val target = sessionController.pushTarget
                     key(target) {
                         when {
-                            target == null -> CommeraRootShell()
-                            target.orderId == null -> CommeraRootShell(
+                            target?.orderId != null -> CommeraRootShell(
+                                initialTab = AppTab.ORDERS,
+                                initialOverlay = NavOverlayRoute.OrderDetail(target.orderId),
+                            )
+                            target != null || shortcut == "low_stock" -> CommeraRootShell(
                                 initialTab = AppTab.PRODUCTS,
                                 initialProductsFilter = ProductTabFilter.LOW_STOCK,
                             )
-                            else -> CommeraRootShell(
+                            shortcut == "to_ship" -> CommeraRootShell(
                                 initialTab = AppTab.ORDERS,
-                                initialOverlay = NavOverlayRoute.OrderDetail(target.orderId),
+                                initialOrdersFilter = OrderTabFilter.TO_SHIP,
+                            )
+                            else -> CommeraRootShell(
+                                initialOverlay = NavOverlayRoute.Scanner().takeIf { shortcut == "scan" && savedInstanceState == null },
                             )
                         }
                     }

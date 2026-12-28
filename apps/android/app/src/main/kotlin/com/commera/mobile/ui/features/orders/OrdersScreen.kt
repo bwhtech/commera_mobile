@@ -1,7 +1,6 @@
 package com.commera.mobile.ui.features.orders
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,12 +42,15 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
+import com.commera.mobile.ui.components.QuickAction
+import com.commera.mobile.ui.components.QuickActionsBox
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -62,7 +64,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OrdersScreen(
     state: OrdersState,
-    onSelectOrder: (String) -> Unit,
+    onOpen: (NavOverlayRoute) -> Unit,
     onOpenSearch: () -> Unit = {},
     scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
@@ -213,7 +215,7 @@ fun OrdersScreen(
                                             OrderRow(
                                                 order = order,
                                                 caption = state.rowCaption(order),
-                                                onClick = { onSelectOrder(order.name) },
+                                                onOpen = onOpen,
                                             )
                                         }
                                     }
@@ -246,7 +248,7 @@ fun OrdersScreen(
 fun OrderRow(
     order: OrderListItem,
     caption: String,
-    onClick: () -> Unit,
+    onOpen: (NavOverlayRoute) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
     val (status, statusColor) = when {
@@ -255,50 +257,59 @@ fun OrderRow(
         else -> order.fulfilmentLabel to colors.sub
     }
     val owesPayment = !order.isPaid && order.tabStatus != OrderTabFilter.UNPAID && order.fulfilmentStateKey != "cancelled"
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = CommeraSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-    ) {
-        order.imagePath?.let { AuthenticatedProductImage(path = it, swatchHex = null, modifier = Modifier.size(64.dp), cornerRadius = CommeraRadii.control) }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+    val context = LocalContext.current
+    val actions = listOfNotNull(
+        QuickAction("Ship order", R.drawable.ic_commera_truck) { onOpen(NavOverlayRoute.ShipOrder(order.name)) }.takeIf { order.isReadyToShip },
+        QuickAction("Mark as paid", R.drawable.ic_commera_banknote) {
+            onOpen(NavOverlayRoute.OrderDetail(order.name, isRecordingPayment = true))
+        }.takeIf { order.tabStatus == OrderTabFilter.UNPAID },
+        QuickAction("Copy order number", R.drawable.ic_commera_receipt_text) { context.copyText("order number", order.displayNumber) },
+    )
+    QuickActionsBox(order.displayNumber, actions, onClick = { onOpen(NavOverlayRoute.OrderDetail(order.name)) }) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = CommeraSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+        ) {
+            order.imagePath?.let { AuthenticatedProductImage(path = it, swatchHex = null, modifier = Modifier.size(64.dp), cornerRadius = CommeraRadii.control) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    Text(
+                        text = order.customerName,
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatCompactPrice(order.grandTotal, order.currency),
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
                 Text(
-                    text = order.customerName,
-                    color = colors.ink,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = order.itemSummary ?: if (order.itemCount == 1) "1 item" else "${order.itemCount} items",
+                    color = colors.sub,
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = CurrencyFormatter.formatCompactPrice(order.grandTotal, order.currency),
-                    color = colors.ink,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                )
-            }
-            Text(
-                text = order.itemSummary ?: if (order.itemCount == 1) "1 item" else "${order.itemCount} items",
-                color = colors.sub,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
-                Text(
-                    text = listOf(order.displayNumber, caption.replace(' ', '\u00A0')).filter { it.isNotEmpty() }.joinToString(" · "),
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = if (owesPayment) "${order.paymentLabel} · $status" else status,
-                    color = statusColor,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    Text(
+                        text = listOf(order.displayNumber, caption.replace(' ', '\u00A0')).filter { it.isNotEmpty() }.joinToString(" · "),
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = if (owesPayment) "${order.paymentLabel} · $status" else status,
+                        color = statusColor,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
             }
         }
     }

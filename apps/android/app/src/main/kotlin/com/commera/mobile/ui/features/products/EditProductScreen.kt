@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -65,8 +64,8 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.LoadingLayout
-import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
@@ -77,6 +76,7 @@ import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.announced
 import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.components.fadesUnderHeader
+import com.commera.mobile.ui.components.switchable
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
@@ -305,7 +305,7 @@ fun EditProductScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 48.dp)
-                                        .toggleable(state.draftPublished, role = Role.Switch) { state.draftPublished = it },
+                                        .switchable(state.draftPublished) { state.draftPublished = it },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(

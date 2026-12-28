@@ -1,0 +1,41 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.commera.mobile.MainActivity"
+            android:targetPackage="app.commera.mobile">
+            <extra
+                android:name="shortcut"
+                android:value="scan" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="to_ship"
+        android:icon="@drawable/ic_shortcut_to_ship"
+        android:shortcutShortLabel="@string/shortcut_to_ship">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.commera.mobile.MainActivity"
+            android:targetPackage="app.commera.mobile">
+            <extra
+                android:name="shortcut"
+                android:value="to_ship" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="low_stock"
+        android:icon="@drawable/ic_shortcut_low_stock"
+        android:shortcutShortLabel="@string/shortcut_low_stock">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.commera.mobile.MainActivity"
+            android:targetPackage="app.commera.mobile">
+            <extra
+                android:name="shortcut"
+                android:value="low_stock" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -308,6 +309,44 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("Payout scheduled").assertDoesNotExist()
     }
 
+    private fun showShell(tab: AppTab) {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) { CommeraRootShell(initialTab = tab) }
+            }
+        }
+    }
+
+    private fun holdAndChoose(row: String, action: String) {
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText(row).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onAllNodesWithText(row).onFirst().performTouchInput { longClick() }
+        composeRule.onNodeWithText(action).performClick()
+    }
+
+    @Test
+    fun holdingAnOrder_opensShipping() {
+        showShell(AppTab.ORDERS)
+        holdAndChoose("Olivia Bennett", "Ship order")
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Mark as shipped").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun holdingAnUnpaidOrder_asksForThePayment() {
+        showShell(AppTab.ORDERS)
+        holdAndChoose("James Wilson", "Mark as paid")
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Mark as paid?").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun holdingAProduct_restocksTheChosenSize() {
+        showShell(AppTab.PRODUCTS)
+        holdAndChoose("Round Vase", "Add stock · Large")
+        composeRule.onNodeWithText("Restock").assertIsDisplayed()
+        composeRule.onNodeWithText("Ivory · Large").assertIsDisplayed()
+    }
+
     @Test
     fun demoStore_dashboardPagesAskToConnectAStore() {
         val session = AppSessionController(context = null)
@@ -331,7 +370,7 @@ class MerchantWorkflowsUiTest {
         composeRule.setContent {
             CommeraTheme {
                 CompositionLocalProvider(LocalAppSession provides session) {
-                    OrdersScreen(state, onSelectOrder = {})
+                    OrdersScreen(state, onOpen = {})
                 }
             }
         }
