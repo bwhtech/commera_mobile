@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// White rounded card on the grouped detail canvas (`.detail .panel`).
+/// Full-width block on the order screens, separated from the next one by a hairline.
 struct OrderPanel<Content: View>: View {
     var spacing: Double = 10
     let content: Content
@@ -14,11 +14,7 @@ struct OrderPanel<Content: View>: View {
         VStack(alignment: .leading, spacing: spacing) {
             content
         }
-        .padding(.horizontal, 17)
-        .padding(.vertical, 15)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 22))
-        .shadow(color: .black.opacity(0.035), radius: 1.5, y: 1)
+        .merchantSection()
     }
 }
 
@@ -29,5 +25,5 @@ struct OrderPanel<Content: View>: View {
         Text("Olivia Bennett")
     }
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
 }

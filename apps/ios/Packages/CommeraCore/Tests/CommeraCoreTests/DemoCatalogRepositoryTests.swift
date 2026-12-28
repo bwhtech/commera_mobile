@@ -21,8 +21,8 @@ struct DemoCatalogRepositoryTests {
         #expect(tomato.price == 128)
         #expect(tomato.siblingVariantIDs == ["SAV-DUTCH-OVEN-TOMATO", "SAV-DUTCH-OVEN-ONYX", "SAV-DUTCH-OVEN-CREAM"])
         #expect(tomato.sizes.map(\.chipLabel) == ["22 cm · 12", "26 cm · 3"])
-        #expect(tomato.lowStockSummary == "26 cm low on stock")
-        #expect(tomato.flagLabel == "26 cm low on stock")
+        #expect(tomato.lowStockSummary == "3 left in 26 cm")
+        #expect(tomato.flagLabel == "3 left in 26 cm")
     }
 
     @Test("Listing notes match the prototype")
@@ -30,11 +30,11 @@ struct DemoCatalogRepositoryTests {
         let listings = try await DemoCatalogRepository().fetchListings()
         let byID = Dictionary(uniqueKeysWithValues: listings.map { ($0.id, $0) })
 
-        #expect(byID["SAV-DUTCH-OVEN-ONYX"]?.lowStockSummary == "26 cm sold out")
+        #expect(byID["SAV-DUTCH-OVEN-ONYX"]?.lowStockSummary == "Sold out in 26 cm")
         #expect(byID["SAV-DELFT-JUG"]?.lowStockSummary == "Sold out")
         #expect(byID["SAV-ENAMEL-CUP-SKY"]?.lowStockSummary == "Draft")
         #expect(byID["SAV-ENAMEL-CUP-JADE"]?.lowStockSummary == "26 in stock")
-        #expect(byID["SAV-COLANDER"]?.lowStockSummary == "18 cm low on stock")
+        #expect(byID["SAV-COLANDER"]?.lowStockSummary == "2 left in 18 cm")
         #expect(byID["SAV-COLANDER"]?.subtitle == "3 sizes")
         #expect(byID["SAV-BUTTER-DISH"]?.subtitle == "Single item")
     }

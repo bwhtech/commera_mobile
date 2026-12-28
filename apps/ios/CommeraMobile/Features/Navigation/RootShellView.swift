@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// Root adaptive navigation shell wiring Home, Orders, Products/Scanner, Menu, Notifications,
-/// Store Switcher, and global Store Search across the Original floating bottom bar.
+/// Store Switcher, and Search across the Original floating bottom bar.
 struct RootShellView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -13,7 +13,7 @@ struct RootShellView: View {
     @State private var isShowingStoreSwitcher = false
     @State private var isShowingSignInSheet = false
     @State private var isShowingPushSheet = false
-    @State private var isShowingSearchSheet = false
+    @State private var homePath = NavigationPath()
     @State private var menuPath = NavigationPath()
     @State private var ordersPath = NavigationPath()
     @State private var productsPath = NavigationPath()
@@ -27,8 +27,7 @@ struct RootShellView: View {
 
     private var showsBarAsInset: Bool {
         switch selectedTab {
-        case .home: true
-        case .flow: false
+        case .home: homePath.isEmpty
         case .orders: ordersPath.isEmpty
         case .products: productsPath.isEmpty
         case .menu: menuPath.isEmpty
@@ -36,7 +35,7 @@ struct RootShellView: View {
     }
 
     private var floatingBar: some View {
-        FloatingTabBarView(selectedTab: $selectedTab, onOpenSearch: { isShowingSearchSheet = true })
+        FloatingTabBarView(selectedTab: $selectedTab)
     }
 
     var body: some View {
@@ -44,10 +43,11 @@ struct RootShellView: View {
             NavigationStack {
                 StoreSignInView(isModal: false)
             }
+            .onAppear { AppShortcut.setAvailable(false) }
         } else {
             TabView(selection: $selectedTab) {
                 Tab(value: AppTab.home) {
-                    NavigationStack {
+                    NavigationStack(path: $homePath) {
                         HomeView(
                             onSelectOrdersTab: { selectedTab = .orders },
                             onSelectProductsTab: { selectedTab = .products },
@@ -55,6 +55,10 @@ struct RootShellView: View {
                             onOpenPushSettings: { isShowingPushSheet = true },
                             onSelectOrdersFilter: { filter in
                                 ordersViewModel.selectedTab = filter
+                            },
+                            onOpenSearch: { homePath.append(SearchRoute.store) },
+                            onSelectTopProduct: { title in
+                                homePath.append(SearchRoute.products(.all, query: title))
                             },
                             onSelectLowStock: {
                                 productsViewModel.selectedTab = .lowStock
@@ -64,6 +68,7 @@ struct RootShellView: View {
                             }
                         )
                         .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                        .modifier(destinations(on: $homePath))
                     }
                 } label: {
                     Label(AppTab.home.title, image: AppTab.home.iconResource)
@@ -71,39 +76,13 @@ struct RootShellView: View {
 
                 Tab(value: AppTab.orders) {
                     NavigationStack(path: $ordersPath) {
-                        OrdersView(viewModel: ordersViewModel) { orderID in
-                            ordersPath.append(OrdersRoute.detail(orderID: orderID))
-                        }
+                        OrdersView(
+                            viewModel: ordersViewModel,
+                            onOpen: { ordersPath.append($0) },
+                            onOpenSearch: { ordersPath.append(SearchRoute.orders(ordersViewModel.query)) }
+                        )
                         .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
-                        .navigationDestination(for: OrdersRoute.self) { route in
-                            switch route {
-                            case .detail(let orderID):
-                                OrderDetailView(
-                                    orderID: orderID,
-                                    onShipOrder: { detail in
-                                        ordersPath.append(OrdersRoute.ship(orderID: detail.name))
-                                    },
-                                    onOrderUpdated: { _ in
-                                        Task { await sessionStore.loadMetrics() }
-                                    }
-                                )
-                            case .ship(let orderID):
-                                ShipOrderView(orderID: orderID) { shippedOrder in
-                                    if shippedOrder.canShip {
-                                        if !ordersPath.isEmpty {
-                                            ordersPath.removeLast()
-                                        }
-                                    } else {
-                                        ordersViewModel.toastMessage = "Order \(shippedOrder.displayNumber) shipped"
-                                        ordersPath = NavigationPath()
-                                    }
-                                    Task { await sessionStore.loadMetrics() }
-                                }
-                            }
-                        }
-                        .navigationDestination(for: DashboardDestination.self) { destination in
-                            DashboardWebView(destination: destination)
-                        }
+                        .modifier(destinations(on: $ordersPath))
                     }
                 } label: {
                     Label(AppTab.orders.title, image: AppTab.orders.iconResource)
@@ -111,26 +90,16 @@ struct RootShellView: View {
 
                 Tab(value: AppTab.products) {
                     NavigationStack(path: $productsPath) {
-                        ProductsView(path: $productsPath, viewModel: productsViewModel)
-                            .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
-                            .navigationDestination(for: DashboardDestination.self) { destination in
-                                DashboardWebView(destination: destination)
-                            }
+                        ProductsView(
+                            viewModel: productsViewModel,
+                            onOpenSearch: { productsPath.append(SearchRoute.products(productsViewModel.selectedTab)) },
+                            onOpenScanner: { productsPath.append(ProductsRoute.scanner(initialBarcode: nil)) }
+                        )
+                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                        .modifier(destinations(on: $productsPath))
                     }
                 } label: {
                     Label(AppTab.products.title, image: AppTab.products.iconResource)
-                }
-
-                Tab(value: AppTab.flow) {
-                    // Keep Flow's fixed composer inside the space above the floating bar.
-                    VStack(spacing: 0) {
-                        DashboardWebView(destination: .flow)
-                            .id(ObjectIdentifier(sessionStore.dashboardDataStore))
-                        if usesCustomFloatingBar { floatingBar }
-                    }
-                    .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
-                } label: {
-                    Label(AppTab.flow.title, image: AppTab.flow.iconResource)
                 }
 
                 Tab(value: AppTab.menu) {
@@ -146,10 +115,6 @@ struct RootShellView: View {
                             onOpenLowStock: {
                                 productsViewModel.selectedTab = .lowStock
                                 selectedTab = .products
-                            },
-                            onOpenOrder: { orderID in
-                                selectedTab = .orders
-                                ordersPath.append(OrdersRoute.detail(orderID: orderID))
                             }
                         )
                         .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
@@ -159,9 +124,7 @@ struct RootShellView: View {
                                 PushSettingsView()
                             }
                         }
-                        .navigationDestination(for: DashboardDestination.self) { destination in
-                            DashboardWebView(destination: destination)
-                        }
+                        .modifier(destinations(on: $menuPath))
                     }
                 } label: {
                     Label(AppTab.menu.title, image: AppTab.menu.iconResource)
@@ -193,32 +156,54 @@ struct RootShellView: View {
                         }
                 }
             }
-            .sheet(isPresented: $isShowingSearchSheet) {
-                SearchStoreSheet(
-                    onSelectOrder: { orderID in
-                        selectedTab = .orders
-                        ordersPath.append(OrdersRoute.detail(orderID: orderID))
-                    },
-                    onSelectProduct: { listingID in
-                        selectedTab = .products
-                        productsPath.append(ProductsRoute.edit(listingID: listingID, focusSKU: nil))
-                    },
-                    onOpenDestination: openDestination
-                )
-            }
             .task(id: sessionStore.activeStore?.siteOrigin) {
                 await sessionStore.loadMetrics()
+            }
+            .onAppear { AppShortcut.setAvailable(true) }
+            .onChange(of: AppShortcutInbox.shared.pending, initial: true) { _, shortcut in
+                guard let shortcut else { return }
+                AppShortcutInbox.shared.pending = nil
+                open(shortcut)
+            }
+        }
+    }
+
+    private func destinations(on path: Binding<NavigationPath>) -> StoreDestinations {
+        StoreDestinations(
+            path: path,
+            productsViewModel: productsViewModel,
+            onOrderShipped: { order in
+                path.wrappedValue = NavigationPath()
+                ordersViewModel.toastMessage = "Order \(order.displayNumber) shipped"
+                selectedTab = .orders
+            },
+            onOpenDestination: openDestination
+        )
+    }
+
+    private func open(_ shortcut: AppShortcut) {
+        isShowingStoreSwitcher = false
+        isShowingSignInSheet = false
+        isShowingPushSheet = false
+        switch shortcut {
+        case .toShip:
+            ordersViewModel.selectedTab = .toShip
+            ordersPath = NavigationPath()
+            selectedTab = .orders
+        case .scan, .lowStock:
+            productsPath = NavigationPath()
+            selectedTab = .products
+            if shortcut == .scan {
+                productsPath.append(ProductsRoute.scanner(initialBarcode: nil))
+            } else {
+                productsViewModel.selectedTab = .lowStock
             }
         }
     }
 
     private func openDestination(_ destination: DashboardDestination) {
-        if destination == .flow {
-            selectedTab = .flow
-        } else {
-            selectedTab = .menu
-            menuPath.append(destination)
-        }
+        selectedTab = .menu
+        menuPath.append(destination)
     }
 }
 
@@ -226,4 +211,5 @@ struct RootShellView: View {
     RootShellView()
         .environment(AppSessionStore())
         .environment(PushNotificationManager())
+        .environment(NotificationsViewModel())
 }

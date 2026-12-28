@@ -9,9 +9,11 @@ final class NotificationsViewModel {
     private(set) var notifications: [MerchantNotification] = []
     private(set) var isLoading = false
     private(set) var hasLoaded = false
+    private(set) var hasFailed = false
 
     /// Notification IDs the merchant has opened, kept across reloads.
-    private var readIDs: Set<String> = []
+    private static let readIDsKey = "commera.readNotificationIDs"
+    private var readIDs = Set(UserDefaults.standard.stringArray(forKey: readIDsKey) ?? [])
 
     var hasUnread: Bool {
         notifications.contains(where: \.isUnread)
@@ -30,13 +32,23 @@ final class NotificationsViewModel {
         var items: [MerchantNotification] = []
 
         let newestQuery = OrderListQuery(sort: .newest, pageLength: 1)
-        if let newestOrder = try? await ordersRepository.fetchOrders(newestQuery).orders.first {
-            items.append(.newOrder(newestOrder))
+        var hasFailedSource = false
+        do {
+            if let newestOrder = try await ordersRepository.fetchOrders(newestQuery).orders.first {
+                items.append(.newOrder(newestOrder))
+            }
+        } catch {
+            hasFailedSource = true
         }
-
-        if let lowestSKU = try? await catalogRepository.fetchLowStockSKUs().first {
-            items.append(.lowStock(lowestSKU))
+        do {
+            if let lowestSKU = try await catalogRepository.fetchLowStockSKUs().first {
+                items.append(.lowStock(lowestSKU))
+            }
+        } catch {
+            hasFailedSource = true
         }
+        guard !Task.isCancelled else { return }
+        hasFailed = items.isEmpty && hasFailedSource
 
         notifications = items.map { item in
             var item = item
@@ -47,9 +59,11 @@ final class NotificationsViewModel {
         }
     }
 
-    func markRead(_ notification: MerchantNotification) {
-        readIDs.insert(notification.id)
-        guard let index = notifications.firstIndex(where: { $0.id == notification.id }) else { return }
-        notifications[index].isUnread = false
+    func markAllRead() {
+        readIDs = Set(notifications.map(\.id))
+        UserDefaults.standard.set(Array(readIDs), forKey: Self.readIDsKey)
+        for index in notifications.indices {
+            notifications[index].isUnread = false
+        }
     }
 }

@@ -2,14 +2,17 @@ import CommeraCore
 import SwiftUI
 
 /// Products tab root (prototype `productList`): grid or list of storefront listings, a flat Low stock
-/// SKU queue with 1-tap restock, search, tabs and the barcode scanner. Every card opens `EditProductView`
-/// one tap deep. Registers the `ProductsRoute` destination for its `NavigationStack`.
+/// SKU queue with 1-tap restock, tabs, and buttons for search and the barcode scanner. Every product opens
+/// `EditProductView` one tap deep.
 struct ProductsView: View {
-    @Binding var path: NavigationPath
     @Bindable var viewModel: ProductsViewModel
+    let onOpenSearch: () -> Void
+    let onOpenScanner: () -> Void
 
     @Environment(AppSessionStore.self) private var sessionStore
     @State private var restockSKU: FlatInventorySKU?
+    @State private var editedListing: ProductListing?
+    @Namespace private var photoNamespace
 
     private let gridColumns = [
         GridItem(.flexible(), spacing: 14, alignment: .top),
@@ -17,48 +20,30 @@ struct ProductsView: View {
     ]
 
     var body: some View {
-        ScrollViewReader { proxy in
+        VStack(spacing: 0) {
+            header
+
+            FilterTabStripView(
+                tabs: ProductTabFilter.allCases,
+                selection: $viewModel.selectedTab,
+                title: \.title
+            )
+            .padding(.vertical, CommeraTheme.Spacing.xs)
+
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                    header
-                        .padding(.horizontal, CommeraTheme.Spacing.xl)
-                        .padding(.top, CommeraTheme.Spacing.sm)
-                        .id("top")
-
-                    SearchFieldBar(text: $viewModel.searchText, prompt: viewModel.searchPrompt)
-                        .padding(.horizontal, CommeraTheme.Spacing.xl)
-                        .padding(.top, CommeraTheme.Spacing.lg)
-
-                    Section {
-                        content
-                            .padding(.horizontal, CommeraTheme.Spacing.xl)
-                            .padding(.top, CommeraTheme.Spacing.md)
-                    } header: {
-                        FilterTabStripView(
-                            tabs: ProductTabFilter.allCases,
-                            selection: $viewModel.selectedTab,
-                            title: \.title
-                        )
-                        .padding(.vertical, CommeraTheme.Spacing.sm)
-                        .background(CommeraTheme.Colors.paper)
-                    }
-                }
-                .padding(.bottom, 110)
+                content
+                    .padding(.horizontal, CommeraTheme.Spacing.xl)
+                    .padding(.top, CommeraTheme.Spacing.md)
+                    .padding(.bottom, CommeraTheme.Spacing.xl)
             }
-            .overlay(alignment: .top) {
-                Color.clear
-                    .frame(height: 0)
-                    .background(CommeraTheme.Colors.paper, ignoresSafeAreaEdges: .top)
+            .id(viewModel.selectedTab)
+            .refreshable {
+                await viewModel.refresh()
             }
-            .onChange(of: viewModel.selectedTab) { proxy.scrollTo("top", anchor: .top) }
         }
-        .scrollDismissesKeyboard(.immediately)
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Products")
         .toolbarVisibility(.hidden, for: .navigationBar)
-        .refreshable {
-            await viewModel.refresh()
-        }
         .task(id: sessionStore.activeStore?.siteOrigin) {
             await viewModel.load(
                 using: sessionStore.makeCatalogRepository(),
@@ -70,16 +55,17 @@ struct ProductsView: View {
                 try await viewModel.adjustStock(sku: sku, mode: mode, quantity: quantity)
             }
         }
-        .toastBanner(message: $viewModel.toastMessage)
-        .navigationDestination(for: ProductsRoute.self) { route in
-            switch route {
-            case let .edit(listingID, focusSKU):
-                EditProductView(listingID: listingID, focusSKU: focusSKU)
-            case let .scanner(initialBarcode):
-                ScanInventoryView(initialBarcode: initialBarcode)
-                    .id(sessionStore.activeStore?.siteOrigin)
+        .fullScreenCover(item: $editedListing, onDismiss: reload) { listing in
+            NavigationStack {
+                EditProductView(listingID: listing.id)
             }
+            .navigationTransition(.zoom(sourceID: listing.id, in: photoNamespace))
         }
+        .toastBanner(message: $viewModel.toastMessage)
+    }
+
+    private func reload() {
+        Task { await viewModel.refresh() }
     }
 
     private var header: some View {
@@ -92,6 +78,8 @@ struct ProductsView: View {
 
             Spacer()
 
+            IconCircleButton(title: "Search products", icon: .commeraIconSearch, action: onOpenSearch)
+
             if !viewModel.selectedTab.showsSKURows {
                 IconCircleButton(
                     title: viewModel.isListView ? "Show as grid" : "Show as list",
@@ -100,8 +88,11 @@ struct ProductsView: View {
                 )
             }
 
-            IconCircleButton(title: "Scan inventory", icon: .commeraIconScanBarcode, action: openScanner)
+            IconCircleButton(title: "Scan inventory", icon: .commeraIconScanBarcode, action: onOpenScanner)
         }
+        .padding(.leading, CommeraTheme.Spacing.xl)
+        .padding(.trailing, CommeraTheme.Spacing.lg)
+        .padding(.top, CommeraTheme.Spacing.sm)
     }
 
     @ViewBuilder
@@ -110,23 +101,14 @@ struct ProductsView: View {
             CommeraLoadingView(title: "Loading catalog", illustration: .catalogShuffle)
                 .padding(.top, 40)
         } else if let errorMessage = viewModel.errorMessage, !viewModel.hasLoaded {
-            ContentUnavailableView {
-                Label("Couldn't load products", image: .commeraIconTriangleAlert)
-            } description: {
-                Text(errorMessage)
-            } actions: {
-                Button("Try again") {
-                    Task {
-                        await viewModel.load(
-                            using: sessionStore.makeCatalogRepository(),
-                            storeID: sessionStore.activeStore?.siteOrigin
-                        )
-                    }
+            StateNoticeView(title: "Couldn't load products", message: errorMessage, actionTitle: "Try again") {
+                Task {
+                    await viewModel.load(
+                        using: sessionStore.makeCatalogRepository(),
+                        storeID: sessionStore.activeStore?.siteOrigin
+                    )
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CommeraTheme.Colors.ink)
             }
-            .padding(.top, 40)
         } else if viewModel.selectedTab.showsSKURows {
             lowStockContent
         } else {
@@ -136,9 +118,9 @@ struct ProductsView: View {
 
     @ViewBuilder
     private var listingContent: some View {
-        let listings = viewModel.filteredListings
+        let listings = viewModel.listings(in: viewModel.selectedTab)
         if listings.isEmpty {
-            emptyState(noun: "products")
+            emptyState
         } else if viewModel.isListView {
             LazyVStack(spacing: 0) {
                 ForEach(listings) { listing in
@@ -146,6 +128,7 @@ struct ProductsView: View {
                         ProductListRowView(listing: listing)
                     }
                     .buttonStyle(.plain)
+                    .restockMenu(for: listing) { restockSKU = $0 }
 
                     if listing.id != listings.last?.id {
                         Divider()
@@ -156,10 +139,13 @@ struct ProductsView: View {
         } else {
             LazyVGrid(columns: gridColumns, spacing: 24) {
                 ForEach(listings) { listing in
-                    NavigationLink(value: ProductsRoute.edit(listingID: listing.id, focusSKU: nil)) {
-                        ProductGridCardView(listing: listing)
+                    Button {
+                        editedListing = listing
+                    } label: {
+                        ProductGridCardView(listing: listing, photoNamespace: photoNamespace)
                     }
                     .buttonStyle(.plain)
+                    .restockMenu(for: listing) { restockSKU = $0 }
                 }
             }
             .padding(.top, CommeraTheme.Spacing.xs)
@@ -168,9 +154,9 @@ struct ProductsView: View {
 
     @ViewBuilder
     private var lowStockContent: some View {
-        let skus = viewModel.filteredLowStockSKUs
+        let skus = viewModel.lowStockSKUs
         if skus.isEmpty {
-            emptyState(noun: "low-stock variants")
+            emptyState
         } else {
             VStack(spacing: 0) {
                 HStack {
@@ -198,18 +184,12 @@ struct ProductsView: View {
         }
     }
 
-    @ViewBuilder
-    private func emptyState(noun: String) -> some View {
-        if viewModel.hasSearchQuery {
-            ContentUnavailableView.search(text: viewModel.searchText)
-                .padding(.top, 40)
-        } else {
-            ContentUnavailableView {
-                Label("No \(noun)", image: .commeraIconProducts)
-            } description: {
-                Text(viewModel.selectedTab == .lowStock ? "Every published size is above its low-stock level." : "Nothing to show in \(viewModel.selectedTab.title).")
-            }
-            .padding(.top, 40)
+    private var emptyState: some View {
+        switch viewModel.selectedTab {
+        case .all: StateNoticeView(title: "No products yet", message: "Products you add to your store will appear here.")
+        case .active: StateNoticeView(title: "No active products", message: "Published products will appear here.")
+        case .lowStock: StateNoticeView(title: "Nothing low on stock", message: "Every published size is above its low-stock level.")
+        case .draft: StateNoticeView(title: "No drafts", message: "Unpublished products will appear here.")
         }
     }
 
@@ -218,17 +198,12 @@ struct ProductsView: View {
             viewModel.isListView.toggle()
         }
     }
-
-    private func openScanner() {
-        path.append(ProductsRoute.scanner(initialBarcode: nil))
-    }
 }
 
 #Preview {
-    @Previewable @State var path = NavigationPath()
     @Previewable @State var viewModel = ProductsViewModel()
-    NavigationStack(path: $path) {
-        ProductsView(path: $path, viewModel: viewModel)
+    NavigationStack {
+        ProductsView(viewModel: viewModel, onOpenSearch: {}, onOpenScanner: {})
     }
     .environment(AppSessionStore())
 }

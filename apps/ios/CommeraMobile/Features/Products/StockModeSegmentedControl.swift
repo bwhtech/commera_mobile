@@ -1,13 +1,13 @@
 import CommeraCore
 import SwiftUI
 
-/// Prototype `.seg` control switching between `Set exact` and `Add (+)` stock modes.
+/// Prototype `.seg` control switching between `Add` and `Set exact` stock modes.
 struct StockModeSegmentedControl: View {
     @Binding var mode: StockAdjustMode
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(StockAdjustMode.allCases) { option in
+            ForEach([StockAdjustMode.add, .setExact]) { option in
                 Button {
                     mode = option
                 } label: {
@@ -39,7 +39,7 @@ struct StockModeSegmentedControl: View {
     private func label(for option: StockAdjustMode) -> String {
         switch option {
         case .setExact: "Set exact"
-        case .add: "Add (+)"
+        case .add: "Add"
         }
     }
 }

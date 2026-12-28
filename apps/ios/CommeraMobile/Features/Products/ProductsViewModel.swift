@@ -3,14 +3,13 @@ import Foundation
 import Observation
 
 /// State for the Products tab: listings for the grid/list, low-stock sizes for the SKU view,
-/// tab/search filtering, and in-place restocking through `CatalogRepositoryProtocol`.
+/// tab filtering, and in-place restocking through `CatalogRepositoryProtocol`.
 @Observable
 final class ProductsViewModel {
     var listings: [ProductListing] = []
     var lowStockSKUs: [FlatInventorySKU] = []
     var selectedTab: ProductTabFilter = .all
     var isListView = false
-    var searchText = ""
     var isLoading = false
     var errorMessage: String?
     var toastMessage: String?
@@ -19,28 +18,13 @@ final class ProductsViewModel {
     @ObservationIgnored private var repository: (any CatalogRepositoryProtocol)?
     @ObservationIgnored private var loadedStoreID: String?
 
-    /// Listings for the current tab and search query (title, colour, sizes, item codes, barcodes).
-    var filteredListings: [ProductListing] {
-        listings.filter { selectedTab.matches($0) && $0.matches(query: searchText) }
+    func listings(in tab: ProductTabFilter) -> [ProductListing] {
+        listings.filter(tab.matches)
     }
 
-    /// Low-stock sizes matching the search query, lowest stock first.
-    var filteredLowStockSKUs: [FlatInventorySKU] {
-        lowStockSKUs.filter { $0.matches(query: searchText) }
-    }
-
-    var searchPrompt: String {
-        selectedTab.showsSKURows ? "Search product, variant, SKU" : "Search products, colors, sizes"
-    }
-
-    var hasSearchQuery: Bool {
-        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    /// `Showing 7 low-stock variants`.
+    /// `7 sizes low on stock`.
     var lowStockBannerText: String {
-        let count = filteredLowStockSKUs.count
-        return "Showing \(count) low-stock \(count == 1 ? "variant" : "variants")"
+        "\(lowStockSKUs.count) \(lowStockSKUs.count == 1 ? "size" : "sizes") low on stock"
     }
 
     /// Loads the catalogue from `repository`. Shows the loading state only on the first load;

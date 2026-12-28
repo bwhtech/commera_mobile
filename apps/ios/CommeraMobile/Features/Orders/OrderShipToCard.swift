@@ -60,5 +60,5 @@ struct CopyButton: View {
 #Preview {
     OrderShipToCard(addressLines: OrderPreviewData.detail.shippingAddressLines)
         .padding()
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
 }

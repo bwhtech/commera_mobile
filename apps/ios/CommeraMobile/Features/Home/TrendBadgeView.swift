@@ -1,26 +1,21 @@
 import SwiftUI
 
-/// Plain green/red percentage delta (`↗ 18.6%` / `↘ 3.7%`) matching the prototype `.trend`.
+/// Change against the previous period as a small tinted pill: `+18.6%`, `-3.7%`, or a gray `0%`.
 struct TrendBadgeView: View {
     let deltaPercent: Double
-    var font: Font = .subheadline.bold()
 
-    private var isPositive: Bool {
-        deltaPercent >= 0
+    private var isFlat: Bool {
+        abs(deltaPercent) < 0.05
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
-                .imageScale(.small)
-                .fontWeight(.heavy)
-            Text(abs(deltaPercent) / 100.0, format: .percent.precision(.fractionLength(0 ... 1)))
-                .monospacedDigit()
-        }
-        .font(font)
-        .foregroundStyle(isPositive ? CommeraTheme.Colors.good : CommeraTheme.Colors.bad)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isPositive ? "Up \(abs(deltaPercent).formatted()) percent" : "Down \(abs(deltaPercent).formatted()) percent")
+        StatusPillView(
+            text: (isFlat ? 0 : deltaPercent / 100).formatted(.percent.precision(.fractionLength(0 ... 1)).sign(strategy: .always(includingZero: false))),
+            tone: isFlat ? .gray : deltaPercent > 0 ? .green : .red,
+            showsDot: false
+        )
+        .monospacedDigit()
+        .accessibilityLabel(isFlat ? "No change" : "\(deltaPercent > 0 ? "Up" : "Down") \(abs(deltaPercent).formatted()) percent")
     }
 }
 

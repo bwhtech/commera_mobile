@@ -26,12 +26,9 @@ struct EditProductView: View {
                 if let listing = viewModel.listing {
                     editor(for: listing)
                 } else if let loadErrorMessage = viewModel.loadErrorMessage {
-                    ContentUnavailableView {
-                        Label("Couldn't open product", image: .commeraIconTriangleAlert)
-                    } description: {
-                        Text(loadErrorMessage)
+                    StateNoticeView(title: "Couldn't load product", message: loadErrorMessage, actionTitle: "Try again") {
+                        Task { await viewModel.load(using: sessionStore.makeCatalogRepository()) }
                     }
-                    .padding(.top, 60)
                 } else {
                     CommeraLoadingView(title: "Loading product", illustration: .catalogShuffle)
                         .padding(.top, 60)
@@ -45,17 +42,18 @@ struct EditProductView: View {
                 }
             }
         }
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle("Edit product")
         .navigationBarTitleDisplayMode(.inline)
         .commeraBackButton { leave { dismiss() } }
+        .interactiveDismissDisabled(viewModel.hasChanges)
         .alert("Discard changes?", isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } })) {
             Button("Discard", role: .destructive) { [pendingLeave] in pendingLeave?() }
             Button("Keep editing", role: .cancel) {}
         } message: {
             Text("Your edits to \(viewModel.listing?.fullName ?? "this product") haven't been saved.")
         }
-        .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
+        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.listing != nil {
                 PrimaryCapsuleButton(title: "Save changes", isLoading: viewModel.isSaving, action: save)
@@ -63,7 +61,7 @@ struct EditProductView: View {
                 .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.sm)
-                .background(CommeraTheme.Colors.surface)
+                .background(CommeraTheme.Colors.paper)
             }
         }
         .sheet(isPresented: $isShowingAddToAll) {
@@ -117,17 +115,18 @@ struct EditProductView: View {
                 .transition(.opacity)
 
             titleBlock(for: listing)
-                .padding(.horizontal, CommeraTheme.Spacing.xs)
 
-            priceCard(for: listing)
+            priceSection(for: listing)
 
-            inventoryCard(for: listing)
+            Divider()
+                .overlay(CommeraTheme.Colors.line)
+
+            inventorySection(for: listing)
 
             if let errorMessage = viewModel.errorMessage {
                 Label(errorMessage, image: .commeraIconTriangleAlert)
                     .font(.subheadline)
                     .foregroundStyle(CommeraTheme.Colors.bad)
-                    .padding(.horizontal, CommeraTheme.Spacing.xs)
                     .accessibilityAddTraits(.isStaticText)
             }
         }
@@ -194,7 +193,7 @@ struct EditProductView: View {
         return "Single item · \(listing.sizes.first?.itemCode ?? stock)"
     }
 
-    private func priceCard(for listing: ProductListing) -> some View {
+    private func priceSection(for listing: ProductListing) -> some View {
         VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
             HStack {
                 Text("Price (\(listing.currency))")
@@ -215,7 +214,7 @@ struct EditProductView: View {
             }
 
             if listing.hasMultipleSizes {
-                Text("Applies to all \(listing.sizes.count) sizes.")
+                Text("Applies to all sizes.")
                     .font(.footnote)
                     .foregroundStyle(CommeraTheme.Colors.sub)
             }
@@ -238,16 +237,13 @@ struct EditProductView: View {
                 .foregroundStyle(CommeraTheme.Colors.warn)
             }
         }
-        .padding(CommeraTheme.Spacing.lg)
-        .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 20))
     }
 
     @ViewBuilder
-    private func inventoryCard(for listing: ProductListing) -> some View {
+    private func inventorySection(for listing: ProductListing) -> some View {
         VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
             if listing.hasMultipleSizes {
                 HStack(spacing: 10) {
-                    cardIcon
                     Text("Sizes")
                         .font(.headline)
                         .foregroundStyle(CommeraTheme.Colors.ink)
@@ -263,7 +259,7 @@ struct EditProductView: View {
                             Text("Add to all")
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(CommeraTheme.Colors.brand)
+                        .foregroundStyle(CommeraTheme.Colors.hot)
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                     }
@@ -284,14 +280,6 @@ struct EditProductView: View {
                     }
                 }
             } else if let size = listing.sizes.first {
-                HStack(spacing: 10) {
-                    cardIcon
-                    Text("Main warehouse")
-                        .font(.headline)
-                        .foregroundStyle(CommeraTheme.Colors.ink)
-                }
-                .frame(minHeight: 44, alignment: .leading)
-
                 HStack {
                     Text("In stock")
                         .foregroundStyle(CommeraTheme.Colors.ink)
@@ -322,8 +310,6 @@ struct EditProductView: View {
                 .font(.footnote)
                 .foregroundStyle(CommeraTheme.Colors.sub)
         }
-        .padding(CommeraTheme.Spacing.lg)
-        .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 20))
     }
 
     /// Binding to one size's draft stock, keyed by item code.
@@ -331,14 +317,6 @@ struct EditProductView: View {
         $viewModel[dynamicMember: \.[draftStockFor: size.itemCode]]
     }
 
-    private var cardIcon: some View {
-        Image(.commeraIconStore)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 21, height: 21)
-            .foregroundStyle(CommeraTheme.Colors.ink)
-            .accessibilityHidden(true)
-    }
 }
 
 #Preview {

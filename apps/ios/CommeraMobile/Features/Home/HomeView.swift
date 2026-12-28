@@ -2,10 +2,11 @@ import CommeraCore
 import SwiftUI
 
 /// Original visual direction Home dashboard (prototype `home`): store header with notifications bell,
-/// sales card with interactive chart and secondary KPI columns,
+/// sales with interactive chart and secondary KPI columns,
 /// the Needs attention queue, and Top products.
 struct HomeView: View {
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(NotificationsViewModel.self) private var notifications
 
     let onSelectOrdersTab: () -> Void
     let onSelectProductsTab: () -> Void
@@ -13,15 +14,15 @@ struct HomeView: View {
     let onOpenPushSettings: () -> Void
     /// Orders to ship → `.toShip`, Unpaid orders → `.unpaid`. Called before `onSelectOrdersTab`.
     var onSelectOrdersFilter: (OrderTabFilter) -> Void = { _ in }
+    let onOpenSearch: () -> Void
+    /// Top product row: opens the product search on that title.
+    let onSelectTopProduct: (String) -> Void
     /// Low stock row. Called before `onSelectProductsTab`.
     var onSelectLowStock: () -> Void = {}
-    /// Bell button. When `nil`, Home presents `NotificationsSheet` itself.
-    var onOpenNotifications: (() -> Void)? = nil
     /// Order tapped in the Home-presented `NotificationsSheet`. Called before `onSelectOrdersTab`.
     var onOpenOrder: (String) -> Void = { _ in }
 
     @State private var isShowingNotifications = false
-    @State private var hasUnreadNotifications = true
     @State private var actionAfterNotifications: (() -> Void)?
 
     private var activeMetric: MetricSummary? {
@@ -31,34 +32,31 @@ struct HomeView: View {
 
     private var secondaryMetrics: [MetricSummary] {
         guard let allMetrics = sessionStore.homeMetrics?.metrics, let activeMetric else { return [] }
-        return allMetrics.filter { $0.kind != activeMetric.kind }
+        return allMetrics.filter { $0.kind != activeMetric.kind && $0.label != "Low stock" }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
-                header
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.vertical, CommeraTheme.Spacing.xs)
 
-                if let payload = sessionStore.homeMetrics, let activeMetric {
-                    salesCard(payload: payload, activeMetric: activeMetric)
-                    attentionSection(payload: payload)
-                    topProductsSection(payload: payload)
-                } else if let errorText = sessionStore.metricsErrorMessage {
-                    errorState(errorText)
-                } else {
-                    CommeraLoadingView(title: "Loading store")
-                        .padding(.top, 48)
+            ScrollView {
+                VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xl) {
+                    content
                 }
+                .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.bottom, CommeraTheme.Spacing.xl)
             }
-            .padding(.horizontal, CommeraTheme.Spacing.lg)
-            .padding(.top, CommeraTheme.Spacing.sm)
-            .padding(.bottom, CommeraTheme.Spacing.xl)
+            .refreshable {
+                await sessionStore.loadMetrics()
+            }
         }
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle("Home")
         .toolbarVisibility(.hidden, for: .navigationBar)
-        .refreshable {
-            await sessionStore.loadMetrics()
+        .task(id: sessionStore.homeMetrics) {
+            await notifications.load(from: sessionStore)
         }
         .sheet(isPresented: $isShowingNotifications, onDismiss: runActionAfterNotifications) {
             NotificationsSheet(
@@ -81,10 +79,36 @@ struct HomeView: View {
         }
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if let payload = sessionStore.homeMetrics, let activeMetric {
+            salesSection(payload: payload, activeMetric: activeMetric)
+
+            VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
+                sectionTitle("Needs attention")
+                AttentionSectionView(payload: payload, onOpenOrders: openOrders, onOpenLowStock: openLowStock)
+            }
+
+            if !payload.topProducts.isEmpty {
+                topProductsSection(payload: payload)
+            }
+        } else if let errorText = sessionStore.metricsErrorMessage {
+            StateNoticeView(title: "Couldn't load your store", message: errorText, actionTitle: "Try again") {
+                Task { await sessionStore.loadMetrics() }
+            }
+            Button("Switch store", action: onOpenStoreSwitcher)
+                .foregroundStyle(CommeraTheme.Colors.ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        } else {
+            CommeraLoadingView(title: "Loading store")
+                .padding(.top, 48)
+        }
+    }
+
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: CommeraTheme.Spacing.md) {
+        HStack(spacing: CommeraTheme.Spacing.xs) {
             Button(action: onOpenStoreSwitcher) {
                 HStack(spacing: CommeraTheme.Spacing.md) {
                     CommeraMarkView(size: 32)
@@ -106,19 +130,21 @@ struct HomeView: View {
 
             Spacer(minLength: 0)
 
+            IconCircleButton(title: "Search store", icon: .commeraIconSearch, action: onOpenSearch)
+
             IconCircleButton(
                 title: "Notifications",
                 icon: .commeraIconBell,
-                showsUnreadDot: hasUnreadNotifications,
-                isOnGroupedBackground: true,
-                action: openNotifications
-            )
+                dotDescription: notifications.hasUnread ? "Unread" : nil
+            ) {
+                isShowingNotifications = true
+            }
         }
     }
 
-    // MARK: Sales card
+    // MARK: Sales
 
-    private func salesCard(payload: HomeMetricsPayload, activeMetric: MetricSummary) -> some View {
+    private func salesSection(payload: HomeMetricsPayload, activeMetric: MetricSummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(activeMetric.label)
@@ -173,128 +199,44 @@ struct HomeView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, CommeraTheme.Spacing.xs)
         }
-        .padding(.horizontal, CommeraTheme.Spacing.lg)
-        .padding(.vertical, 14)
-        .merchantCard()
-    }
-
-    // MARK: Needs attention
-
-    private func attentionSection(payload: HomeMetricsPayload) -> some View {
-        VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
-            sectionTitle("Needs attention")
-
-            VStack(spacing: 0) {
-                AttentionRowView(
-                    title: "Orders to ship",
-                    iconResource: .commeraIconTruck,
-                    iconColor: CommeraTheme.Colors.brand,
-                    badgeFill: CommeraTheme.Colors.tint,
-                    trailingValue: "\(payload.attention.ordersToShip)"
-                ) {
-                    openOrders(.toShip)
-                }
-                Divider()
-                    .merchantHairline()
-                AttentionRowView(
-                    title: "Unpaid orders",
-                    iconResource: .commeraIconCreditCard,
-                    iconColor: CommeraTheme.Colors.cool,
-                    badgeFill: CommeraTheme.Colors.ice,
-                    trailingValue: "\(payload.attention.unpaidOrders)"
-                ) {
-                    openOrders(.unpaid)
-                }
-                Divider()
-                    .merchantHairline()
-                AttentionRowView(
-                    title: "Low stock",
-                    iconResource: .commeraIconPackage,
-                    iconColor: CommeraTheme.Colors.warn,
-                    badgeFill: CommeraTheme.Colors.yellow,
-                    trailingValue: "\(payload.attention.lowStock)",
-                    action: openLowStock
-                )
-            }
-            .padding(.horizontal, CommeraTheme.Spacing.lg)
-            .padding(.vertical, CommeraTheme.Spacing.xs)
-            .merchantCard()
-        }
-        .padding(.top, CommeraTheme.Spacing.sm)
+        .merchantSection()
     }
 
     // MARK: Top products
 
     private func topProductsSection(payload: HomeMetricsPayload) -> some View {
-        VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 sectionTitle("Top products")
                 Spacer()
                 Button("View all", action: onSelectProductsTab)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(CommeraTheme.Colors.brand)
+                    .foregroundStyle(CommeraTheme.Colors.hot)
                     .frame(minHeight: 44)
             }
 
-            if !payload.topProducts.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(payload.topProducts) { product in
-                        TopProductRowView(
-                            product: product,
-                            currencyCode: payload.currency,
-                            action: onSelectProductsTab
-                        )
-                        if product.id != payload.topProducts.last?.id {
-                            Divider()
-                                .merchantHairline()
-                        }
+            VStack(spacing: 0) {
+                ForEach(payload.topProducts) { product in
+                    if product.id != payload.topProducts.first?.id {
+                        Divider()
+                            .merchantHairline()
+                    }
+                    TopProductRowView(product: product, currencyCode: payload.currency) {
+                        onSelectTopProduct(product.title)
                     }
                 }
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
-                .padding(.vertical, CommeraTheme.Spacing.xs)
-                .merchantCard()
             }
         }
-        .padding(.top, CommeraTheme.Spacing.sm)
     }
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
             .font(.title3.bold())
             .foregroundStyle(CommeraTheme.Colors.ink)
-            .padding(.horizontal, CommeraTheme.Spacing.xs)
             .accessibilityAddTraits(.isHeader)
     }
 
-    // MARK: Error
-
-    private func errorState(_ errorText: String) -> some View {
-        ContentUnavailableView {
-            Label("Unable to reach store", systemImage: "wifi.exclamationmark")
-                .foregroundStyle(CommeraTheme.Colors.bad)
-        } description: {
-            Text(errorText)
-        } actions: {
-            HStack(spacing: CommeraTheme.Spacing.md) {
-                Button("Retry", action: retryLoad)
-                    .buttonStyle(.borderedProminent)
-                Button("Switch store", action: onOpenStoreSwitcher)
-                    .buttonStyle(.bordered)
-            }
-        }
-        .padding(.top, 48)
-    }
-
     // MARK: Actions
-
-    private func openNotifications() {
-        hasUnreadNotifications = false
-        if let onOpenNotifications {
-            onOpenNotifications()
-        } else {
-            isShowingNotifications = true
-        }
-    }
 
     private func runActionAfterNotifications() {
         let action = actionAfterNotifications
@@ -317,12 +259,6 @@ struct HomeView: View {
             sessionStore.selectedMetricKind = kind
         }
     }
-
-    private func retryLoad() {
-        Task {
-            await sessionStore.loadMetrics()
-        }
-    }
 }
 
 #Preview {
@@ -333,11 +269,14 @@ struct HomeView: View {
             onSelectOrdersTab: {},
             onSelectProductsTab: {},
             onOpenStoreSwitcher: {},
-            onOpenPushSettings: {}
+            onOpenPushSettings: {},
+            onOpenSearch: {},
+            onSelectTopProduct: { _ in }
         )
     }
     .environment(sessionStore)
     .environment(PushNotificationManager())
+    .environment(NotificationsViewModel())
     .task {
         await sessionStore.loadMetrics()
     }

@@ -178,11 +178,13 @@ struct LiveRepositoriesTests {
         #expect(payload.metric(for: .totalSales)?.label == "Revenue")
         #expect(payload.metric(for: .conversion)?.series.isEmpty == true)
         #expect(payload.metrics.allSatisfy { $0.priorSeries.isEmpty })
+        #expect(payload.salesToday == revenue.months.last?.revenue)
         #expect(payload.axisLabels == ["Sep", "Oct", "Nov", "Dec"])
 
         let fallback = LiveMetricsRepository.composePayload(store: .formaHomeDemo, range: .last30Days, overview: overview, topProducts: nil)
         #expect(fallback.attention.unpaidOrders == 0)
         #expect(fallback.attention.ordersToShip == 2)
+        #expect(fallback.salesToday == nil)
     }
 
     @Test("TopProductMetric stays backwards compatible without image_path")

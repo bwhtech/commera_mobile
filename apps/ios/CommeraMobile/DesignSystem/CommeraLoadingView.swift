@@ -50,5 +50,5 @@ struct CommeraLoadingView: View {
         CommeraLoadingView(title: "Loading notifications", size: 72)
     }
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
 }

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Navigation destinations pushed onto the Orders tab's `NavigationStack`.
+/// Order screens that can be pushed onto any tab's `NavigationStack`.
 enum OrdersRoute: Hashable {
-    case detail(orderID: String)
+    case detail(orderID: String, isRecordingPayment: Bool = false)
     case ship(orderID: String)
 }

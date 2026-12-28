@@ -43,7 +43,8 @@ struct StoreSwitcherSheet: View {
                                 if store.id == sessionStore.activeStore?.id {
                                     Image(systemName: "checkmark")
                                         .font(.body.bold())
-                                        .foregroundStyle(CommeraTheme.Colors.brand)
+                                        .foregroundStyle(CommeraTheme.Colors.hot)
+                                        .accessibilityLabel("Current store")
                                 }
                             }
                             .frame(minHeight: 44)
@@ -56,8 +57,8 @@ struct StoreSwitcherSheet: View {
                     }
 
                     NavigationLink(value: StoreSwitcherRoute.addStore) {
-                        Label("Connect Frappe store", systemImage: "plus.circle")
-                            .foregroundStyle(CommeraTheme.Colors.brand)
+                        Label("Connect another store", systemImage: "plus.circle")
+                            .foregroundStyle(CommeraTheme.Colors.hot)
                             .frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("connectFrappeStoreButton")
@@ -67,7 +68,6 @@ struct StoreSwitcherSheet: View {
                     Section("Current store") {
                         LabeledContent("Location", value: activeStore.locationName)
                         LabeledContent("Currency", value: activeStore.currencyCode)
-                        LabeledContent("Auth", value: activeStore.authMode.displayLabel)
                     }
                 }
             }
@@ -95,7 +95,7 @@ struct StoreSwitcherSheet: View {
                     removeStore(store)
                 }
             } message: { _ in
-                Text("Clears local Keychain tokens immediately and revokes the OAuth grant in the background.")
+                Text("You'll need to sign in again to manage this store.")
             }
         }
     }

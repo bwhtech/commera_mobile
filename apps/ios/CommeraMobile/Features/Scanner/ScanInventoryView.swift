@@ -13,7 +13,7 @@ struct ScanInventoryView: View {
         ScrollView {
             VStack(spacing: CommeraTheme.Spacing.lg) {
                 if let sku = viewModel.currentSKU {
-                    detailsCard(for: sku)
+                    details(for: sku)
                         .disabled(viewModel.needsRescan)
                     scanAgainButton
                 } else if let error = viewModel.lookupError {
@@ -25,23 +25,22 @@ struct ScanInventoryView: View {
                         scanAgainButton
                     }
                 } else if viewModel.code != nil {
-                    CommeraLoadingView(title: "Finding variant")
+                    CommeraLoadingView(title: "Finding item")
                         .padding(.top, 60)
                 } else {
                     ScanViewfinderView(onCode: viewModel.scan)
                 }
             }
-            .padding(.horizontal, CommeraTheme.Spacing.lg)
+            .padding(.horizontal, CommeraTheme.Spacing.xl)
             .padding(.top, CommeraTheme.Spacing.sm)
             .padding(.bottom, CommeraTheme.Spacing.xl)
             .disabled(viewModel.isSaving)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle("Scan inventory")
         .navigationBarTitleDisplayMode(.inline)
-        .commeraBackButton()
-        .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
+        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.currentSKU != nil {
                 PrimaryCapsuleButton(
@@ -51,10 +50,9 @@ struct ScanInventoryView: View {
                     Task { await viewModel.submit(using: sessionStore.makeCatalogRepository()) }
                 }
                 .disabled(!viewModel.canSave)
-                .opacity(viewModel.canSave || viewModel.isSaving ? 1 : 0.45)
                 .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.vertical, CommeraTheme.Spacing.sm)
-                .background(CommeraTheme.Colors.surface)
+                .background(CommeraTheme.Colors.paper)
             }
         }
         .toastBanner(message: $viewModel.toastMessage, bottomPadding: 84)
@@ -81,7 +79,7 @@ struct ScanInventoryView: View {
         .tint(CommeraTheme.Colors.brand)
     }
 
-    private func detailsCard(for sku: FlatInventorySKU) -> some View {
+    private func details(for sku: FlatInventorySKU) -> some View {
         VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
             HStack(spacing: CommeraTheme.Spacing.md) {
                 AuthenticatedImageView(path: sku.imagePath, swatchHex: sku.swatchHex)
@@ -110,7 +108,7 @@ struct ScanInventoryView: View {
                 NavigationLink(value: ProductsRoute.edit(listingID: sku.variantName, focusSKU: sku.itemCode)) {
                     Text("Edit")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(CommeraTheme.Colors.brand)
+                        .foregroundStyle(CommeraTheme.Colors.hot)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
                 }
@@ -153,7 +151,5 @@ struct ScanInventoryView: View {
                     .accessibilityAddTraits(.isStaticText)
             }
         }
-        .padding(CommeraTheme.Spacing.lg)
-        .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 20))
     }
 }

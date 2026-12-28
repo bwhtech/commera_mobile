@@ -40,6 +40,7 @@ struct TopProductRowView: View {
                 Spacer(minLength: CommeraTheme.Spacing.sm)
 
                 Text(product.revenue, format: .currency(code: currencyCode).precision(.fractionLength(0)))
+                    .fixedSize()
                     .font(.body.bold())
                     .foregroundStyle(CommeraTheme.Colors.ink)
                     .monospacedDigit()

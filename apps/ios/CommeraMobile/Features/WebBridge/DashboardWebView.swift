@@ -47,7 +47,7 @@ struct DashboardWebView: View {
                     if isLoading {
                         CommeraLoadingView(title: destination == .flow ? "Loading Flow" : "Loading \(destination.title.lowercased())")
                             .frame(maxHeight: .infinity)
-                            .background(CommeraTheme.Colors.surface)
+                            .background(CommeraTheme.Colors.paper)
                     }
                 }
                 .ignoresSafeArea(edges: destination == .flow ? [] : .bottom)

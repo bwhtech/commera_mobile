@@ -96,7 +96,7 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         return sizes.filter(\.isLowStock).sorted { $0.stock < $1.stock }
     }
 
-    /// Prototype `listingNote` text: "Draft", "Sold out", "26 cm sold out", "3 sizes running low", "14 in stock".
+    /// Prototype `listingNote` text: "Draft", "Sold out", "Sold out in 26 cm", "3 sizes running low", "14 in stock".
     public var lowStockSummary: String {
         stockNote.text
     }
@@ -114,17 +114,22 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         let outs = lows.filter(\.isOutOfStock)
         if !outs.isEmpty {
             if outs.count == 1, hasMultipleSizes, let size = outs[0].sizeLabel {
-                return "\(size) sold out"
+                return "Sold out in \(size)"
             }
             return "\(outs.count) sizes sold out"
         }
         if !lows.isEmpty {
             if lows.count == 1, hasMultipleSizes, let size = lows[0].sizeLabel {
-                return "\(size) low on stock"
+                return "\(lows[0].stock) left in \(size)"
             }
             return "Low stock"
         }
         return nil
+    }
+
+    /// "15 in stock", or "15 total" when a low size is named next to it.
+    public var totalStockLabel: String {
+        "\(totalStock) \(hasMultipleSizes && !lowStockSizes.isEmpty ? "total" : "in stock")"
     }
 
     /// Subtitle under the title: option, size count, or "Single item".
@@ -154,13 +159,13 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         let outs = lows.filter(\.isOutOfStock)
         if !outs.isEmpty {
             if outs.count == 1, hasMultipleSizes, let size = outs[0].sizeLabel {
-                return ("\(size) sold out", .critical)
+                return ("Sold out in \(size)", .critical)
             }
             return ("\(outs.count) sizes sold out", .critical)
         }
         if !lows.isEmpty {
             if lows.count == 1, hasMultipleSizes, let size = lows[0].sizeLabel {
-                return ("\(size) low on stock", .warning)
+                return ("\(lows[0].stock) left in \(size)", .warning)
             }
             if !hasMultipleSizes {
                 return ("\(total) left", .warning)

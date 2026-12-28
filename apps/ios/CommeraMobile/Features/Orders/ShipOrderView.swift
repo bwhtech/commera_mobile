@@ -34,16 +34,15 @@ struct ShipOrderView: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.xl)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CommeraTheme.Colors.surface)
-        .navigationTitle("Ship order")
+        .background(CommeraTheme.Colors.paper)
+        .navigationTitle(order.map { "Ship \($0.displayNumber)" } ?? "Ship order")
         .navigationBarTitleDisplayMode(.inline)
-        .commeraBackButton()
-        .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
+        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .task(id: reloadToken) {
             await loadOrderIfNeeded()
         }
@@ -53,7 +52,7 @@ struct ShipOrderView: View {
                     if let errorMessage {
                         OrderErrorBanner(message: errorMessage)
                     }
-                    OrderPrimaryButton(title: primaryButtonTitle(for: order), isLoading: isSubmitting) {
+                    PrimaryCapsuleButton(title: primaryButtonTitle(for: order), isLoading: isSubmitting) {
                         Task { await ship(order) }
                     }
                     .disabled(!canShip(order))
@@ -68,13 +67,16 @@ struct ShipOrderView: View {
     private var content: some View {
         if let order {
             VStack(alignment: .leading, spacing: 15) {
-                OrderHeaderView(order: order)
-                    .padding(.horizontal, CommeraTheme.Spacing.xs)
+                OrderSummaryView(order: order)
                     .padding(.bottom, CommeraTheme.Spacing.xs)
 
                 packageSelectionCard(for: order)
 
+                OrderHairlineDivider()
+
                 OrderShipToCard(addressLines: order.shippingAddressLines)
+
+                OrderHairlineDivider()
 
                 shippingDetailsCard
             }
@@ -109,7 +111,9 @@ struct ShipOrderView: View {
                         toggleAllSelection(for: order, selectAll: !allSelected)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(CommeraTheme.Colors.brand)
+                    .foregroundStyle(CommeraTheme.Colors.hot)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                     .buttonStyle(.plain)
                 }
             }
@@ -175,18 +179,17 @@ struct ShipOrderView: View {
             }
             .frame(minHeight: 57)
 
-            OrderHairlineDivider()
-
-            HStack(spacing: CommeraTheme.Spacing.md) {
+            HStack(spacing: CommeraTheme.Spacing.xl) {
                 Text("Tracking")
 
                 TextField("Optional", text: $trackingNumber)
-                    .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .foregroundStyle(CommeraTheme.Colors.ink)
-                    .frame(minHeight: 44)
+                    .padding(.horizontal, CommeraTheme.Spacing.md)
+                    .frame(minHeight: 48)
+                    .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: CommeraTheme.Radii.control))
                     .accessibilityLabel("Tracking number")
             }
             .frame(minHeight: 57)

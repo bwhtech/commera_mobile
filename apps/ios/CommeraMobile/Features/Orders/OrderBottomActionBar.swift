@@ -19,8 +19,8 @@ struct OrderBottomActionBar<Content: View>: View {
         .background {
             LinearGradient(
                 stops: [
-                    .init(color: CommeraTheme.Colors.surface.opacity(0), location: 0),
-                    .init(color: CommeraTheme.Colors.surface, location: 0.45)
+                    .init(color: CommeraTheme.Colors.paper.opacity(0), location: 0),
+                    .init(color: CommeraTheme.Colors.paper, location: 0.45)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -34,10 +34,10 @@ struct OrderBottomActionBar<Content: View>: View {
     ScrollView {
         Color.white.frame(height: 900)
     }
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
     .safeAreaInset(edge: .bottom) {
         OrderBottomActionBar {
-            OrderPrimaryButton(title: "Ship order") {}
+            PrimaryCapsuleButton(title: "Ship order") {}
         }
     }
 }

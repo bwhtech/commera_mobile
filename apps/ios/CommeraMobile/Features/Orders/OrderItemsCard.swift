@@ -1,33 +1,20 @@
 import CommeraCore
 import SwiftUI
 
-/// `Items (N)` / `To ship (N)` card listing order lines, with an optional status badge.
+/// `Items (N)` / `To ship (N)` card listing order lines.
 struct OrderItemsCard: View {
     let title: String
     let items: [OrderLineItem]
     let currency: String
-    var statusText: String? = nil
-    var statusTone: StatusPillTone = .gold
 
     var body: some View {
         OrderPanel(spacing: 6) {
-            HStack(alignment: .center, spacing: CommeraTheme.Spacing.sm) {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-                    .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: CommeraTheme.Spacing.sm)
-
-                if let statusText {
-                    StatusPillView(text: statusText, tone: statusTone)
-                }
-            }
+            Text(title)
+                .font(.title3.bold())
+                .foregroundStyle(CommeraTheme.Colors.ink)
+                .accessibilityAddTraits(.isHeader)
 
             ForEach(items) { item in
-                if item.id != items.first?.id {
-                    OrderHairlineDivider()
-                }
                 OrderLineItemRowView(item: item, currency: currency)
             }
         }
@@ -41,6 +28,6 @@ struct OrderItemsCard: View {
         currency: "USD"
     )
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
     .environment(AppSessionStore())
 }

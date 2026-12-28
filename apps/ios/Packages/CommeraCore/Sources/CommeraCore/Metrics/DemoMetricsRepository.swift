@@ -70,7 +70,7 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
 
         let attention = isSecondaryStore
             ? AttentionCounts(ordersToShip: 3, unpaidOrders: 1, lowStock: 4)
-            : AttentionCounts(ordersToShip: 6, unpaidOrders: 2, lowStock: 5)
+            : AttentionCounts(ordersToShip: 6, unpaidOrders: 2, lowStock: 7)
 
         let units: [Int] = switch range {
         case .today: [12, 9, 8]
@@ -98,7 +98,8 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
             axisLabels: axisLabels,
             metrics: metrics,
             attention: attention,
-            topProducts: topProducts
+            topProducts: topProducts,
+            salesToday: 4286.50 * scale
         )
     }
 

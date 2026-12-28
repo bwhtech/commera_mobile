@@ -127,7 +127,7 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
             paymentStateKey: payment.key,
             paymentLabel: OrderPaymentKey.pillLabel(key: payment.key, fallback: payment.label),
             fulfilmentStateKey: state.key,
-            fulfilmentLabel: state.label,
+            fulfilmentLabel: state.fulfilmentLabel,
             tabStatus: OrderTabFilter.resolve(stateKey: state.key, paymentKey: payment.key),
             shippingAddressLines: addressLines,
             items: (try? container.decodeIfPresent([OrderLineItem].self, forKey: .items)) ?? [],

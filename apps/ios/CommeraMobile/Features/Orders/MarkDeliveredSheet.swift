@@ -42,7 +42,7 @@ struct MarkDeliveredSheet: View {
                     .padding(.top, CommeraTheme.Spacing.sm)
             }
 
-            OrderPrimaryButton(title: "Mark as delivered", isLoading: isSubmitting) {
+            PrimaryCapsuleButton(title: "Mark as delivered", isLoading: isSubmitting) {
                 Task { await confirmDelivered() }
             }
             .padding(.top, CommeraTheme.Spacing.lg)

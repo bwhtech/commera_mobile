@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 1-tap Appearance switcher card (`System` / `Light` / `Dark`) in Menu.
-struct AppearanceCardView: View {
+/// 1-tap Appearance switcher (`System` / `Light` / `Dark`) in Menu.
+struct AppearanceView: View {
     @AppStorage(AppAppearance.storageKey) private var appearanceRawValue = AppAppearance.system.rawValue
 
     private var selection: Binding<AppAppearance> {
@@ -15,10 +15,9 @@ struct AppearanceCardView: View {
         VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
             HStack(spacing: CommeraTheme.Spacing.md) {
                 Image(systemName: iconName)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.ink)
-                    .frame(width: 34, height: 34)
-                    .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: CommeraTheme.Radii.badge))
+                    .frame(width: 34)
                     .accessibilityHidden(true)
 
                 Text("Appearance")
@@ -35,9 +34,7 @@ struct AppearanceCardView: View {
             }
             .pickerStyle(.segmented)
         }
-        .padding(.horizontal, CommeraTheme.Spacing.lg)
-        .padding(.vertical, 14)
-        .merchantCard()
+        .padding(.vertical, CommeraTheme.Spacing.sm)
         .sensoryFeedback(.selection, trigger: appearanceRawValue)
     }
 
@@ -51,7 +48,7 @@ struct AppearanceCardView: View {
 }
 
 #Preview {
-    AppearanceCardView()
+    AppearanceView()
         .padding()
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
 }

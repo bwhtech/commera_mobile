@@ -2,6 +2,7 @@ import AuthenticationServices
 import CommeraCore
 import Foundation
 import WebKit
+import WidgetKit
 
 /// Root application session coordinating saved Commera stores, Frappe site discovery,
 /// OAuth 2 + PKCE sign-in, live Home metrics, and store switching.
@@ -20,7 +21,12 @@ final class AppSessionStore {
     @ObservationIgnored private(set) lazy var dashboardDataStore = WKWebsiteDataStore.nonPersistent()
 
     var selectedMetricKind: MetricKind = .totalSales
-    var homeMetrics: HomeMetricsPayload?
+    var homeMetrics: HomeMetricsPayload? {
+        didSet {
+            SalesSnapshot.save(homeMetrics.flatMap(SalesSnapshot.init))
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
     var isLoadingMetrics = false
     var isDiscoveringSite = false
     var isSigningIn = false
@@ -47,7 +53,18 @@ final class AppSessionStore {
         let restored = accountStore.restoreLiveAccounts()
         stores = restored.stores
         activeStore = restored.activeStore
+
+        #if DEBUG
+        if let demoStore {
+            stores = [demoStore.account]
+            activeStore = demoStore.account
+        }
+        #endif
     }
+
+    #if DEBUG
+    @ObservationIgnored private let demoStore = ProcessInfo.processInfo.arguments.contains("-demoStore") ? DemoStore() : nil
+    #endif
 
     // MARK: Shared repository factories
 
@@ -57,11 +74,24 @@ final class AppSessionStore {
     }
 
     func makeOrdersRepository() -> any OrdersRepositoryProtocol {
-        LiveOrdersRepository(client: activeClient)
+        #if DEBUG
+        if let demoStore { return demoStore.orders }
+        #endif
+        return LiveOrdersRepository(client: activeClient)
     }
 
     func makeCatalogRepository() -> any CatalogRepositoryProtocol {
-        LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
+        #if DEBUG
+        if let demoStore { return demoStore.catalog }
+        #endif
+        return LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
+    }
+
+    private func makeMetricsRepository() -> any MetricsRepositoryProtocol {
+        #if DEBUG
+        if let demoStore { return demoStore.metrics }
+        #endif
+        return LiveMetricsRepository(clientFactory: makeClientFactory())
     }
 
     /// Authenticated Commera API client scoped to one store's exact origin.
@@ -156,8 +186,8 @@ final class AppSessionStore {
         defer { isLoadingMetrics = false }
 
         do {
-            let repository = LiveMetricsRepository(clientFactory: makeClientFactory())
-            let payload = try await repository.fetchMetrics(for: store, range: .last30Days)
+            let payload = try await makeMetricsRepository().fetchMetrics(for: store, range: .last30Days)
+            guard activeStore?.siteOrigin == store.siteOrigin else { return }
             homeMetrics = payload
             syncStoreMetadataIfNeeded(store: store, payload: payload)
         } catch CommeraAPIError.unauthorized {

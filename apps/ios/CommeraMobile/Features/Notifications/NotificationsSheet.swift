@@ -12,7 +12,7 @@ struct NotificationsSheet: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var viewModel = NotificationsViewModel()
+    @Environment(NotificationsViewModel.self) private var viewModel
 
     var body: some View {
         ScrollView {
@@ -25,20 +25,30 @@ struct NotificationsSheet: View {
                     CommeraLoadingView(title: "Loading notifications", size: 72)
                 } else {
                     VStack(spacing: 0) {
+                        if viewModel.hasFailed {
+                            StateNoticeView(
+                                title: "Couldn't load notifications",
+                                message: "Check your connection and try again.",
+                                actionTitle: "Try again"
+                            ) {
+                                Task { await viewModel.load(from: sessionStore) }
+                            }
+                        } else if viewModel.notifications.isEmpty {
+                            StateNoticeView(title: "All caught up", message: "New orders and low stock will appear here.")
+                        }
+
                         ForEach(viewModel.notifications) { notification in
                             row(for: notification)
                             Divider()
                                 .merchantHairline()
                         }
 
-                        NotificationRowView(
-                            title: "Notification settings",
-                            iconResource: .commeraIconSettings2,
-                            iconColor: CommeraTheme.Colors.ink,
-                            badgeFill: CommeraTheme.Colors.light
-                        ) {
+                        Button {
                             dismissThen(onOpenSettings)
+                        } label: {
+                            MenuRowLabel(title: "Notification settings", icon: .commeraIconSettings2)
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -54,6 +64,7 @@ struct NotificationsSheet: View {
         .task(id: sessionStore.activeStore?.siteOrigin) {
             await viewModel.load(from: sessionStore)
         }
+        .onDisappear(perform: viewModel.markAllRead)
     }
 
     private func row(for notification: MerchantNotification) -> some View {
@@ -72,13 +83,12 @@ struct NotificationsSheet: View {
 
     private func badgeStyle(for kind: MerchantNotificationKind) -> (icon: ImageResource, color: Color, fill: Color) {
         switch kind {
-        case .newOrder: (.commeraIconOrders, CommeraTheme.Colors.brand, CommeraTheme.Colors.tint)
+        case .newOrder: (.commeraIconOrders, CommeraTheme.Colors.hot, CommeraTheme.Colors.tint)
         case .lowStock: (.commeraIconPackage, CommeraTheme.Colors.warn, CommeraTheme.Colors.yellow)
         }
     }
 
     private func open(_ notification: MerchantNotification) {
-        viewModel.markRead(notification)
         switch notification.kind {
         case .newOrder:
             guard let orderID = notification.targetOrderID else { return }
@@ -101,4 +111,5 @@ struct NotificationsSheet: View {
             NotificationsSheet()
         }
         .environment(AppSessionStore())
+        .environment(NotificationsViewModel())
 }

@@ -1,23 +1,16 @@
 import CommeraCore
 import SwiftUI
 
-/// Customer name with tappable email and phone, then the shipping address.
+/// Shipping address, then tappable email and phone.
 struct OrderCustomerCard: View {
     let order: OrderDetail
 
     var body: some View {
         OrderPanel(spacing: 6) {
-            Text(order.customerName)
-                .font(.headline)
-                .foregroundStyle(CommeraTheme.Colors.ink)
-                .accessibilityAddTraits(.isHeader)
+            OrderAddressView(addressLines: order.shippingAddressLines)
 
             if let email = order.email { contactLink(email, scheme: "mailto") }
             if let phone = order.phone { contactLink(phone, scheme: "tel") }
-
-            OrderHairlineDivider()
-
-            OrderAddressView(addressLines: order.shippingAddressLines)
         }
     }
 
@@ -35,5 +28,5 @@ struct OrderCustomerCard: View {
 #Preview {
     OrderCustomerCard(order: OrderPreviewData.detail)
         .padding()
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
 }

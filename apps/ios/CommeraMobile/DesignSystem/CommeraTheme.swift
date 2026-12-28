@@ -11,6 +11,7 @@ enum CommeraTheme {
         static let line = Color(.commeraLine)
         static let brand = Color(.commeraBrand)
         static let hot = Color(.commeraHot)
+        static let swipeAction = Color(red: 0.725, green: 0.298, blue: 0.027)
         static let tint = Color(.commeraTint)
         static let good = Color(.commeraGood)
         static let mint = Color(.commeraMint)

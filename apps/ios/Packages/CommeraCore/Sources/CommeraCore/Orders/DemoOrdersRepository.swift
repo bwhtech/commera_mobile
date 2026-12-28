@@ -219,6 +219,8 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
             carrier: record.packages.last?.courier,
             trackingNumber: record.packages.last?.trackingNumber,
             itemSummary: record.itemSummary,
+            imagePath: record.lines.first?.imagePath,
+            swatchHex: record.lines.first?.swatchHex,
             deliveryNotes: record.packages.map(\.deliveryNote)
         )
     }
@@ -286,10 +288,10 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
             let number = 1048 - index
             let day = index < 6 ? today : yesterday
             let placedDate = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
-            let lines = makeLines(number: number, skuIndices: skuIndices, skus: skus)
+            let shipped = status == .shipped || status == .closed
+            let lines = makeLines(number: number, skuIndices: skuIndices, skus: skus, isDelivered: shipped)
             let total = lines.reduce(0) { $0 + $1.amount }
             let nameParts = customer.lowercased().split(separator: " ")
-            let shipped = status == .shipped || status == .closed
 
             return DemoOrderRecord(
                 number: number,
@@ -319,7 +321,7 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
         }
     }
 
-    private static func makeLines(number: Int, skuIndices: [Int], skus: [FlatInventorySKU]) -> [OrderLineItem] {
+    private static func makeLines(number: Int, skuIndices: [Int], skus: [FlatInventorySKU], isDelivered: Bool) -> [OrderLineItem] {
         var order: [Int] = []
         for index in skuIndices where !order.contains(index) {
             order.append(index)
@@ -338,6 +340,7 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
                 imagePath: sku.imagePath,
                 swatchHex: sku.swatchHex,
                 quantity: quantity,
+                deliveredQuantity: isDelivered ? quantity : 0,
                 rate: rate,
                 amount: rate * Double(quantity)
             )

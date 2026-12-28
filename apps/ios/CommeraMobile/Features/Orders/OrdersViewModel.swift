@@ -2,13 +2,12 @@ import CommeraCore
 import Foundation
 import Observation
 
-/// State for the Orders queue: tab, search, sort, payment filter and the loaded page.
+/// State for the Orders queue: tab, sort, payment filter and the loaded page.
 /// Owned by the Orders tab (create it once, e.g. in `RootShellView`) so filters, scroll context
 /// and toasts survive pushes and tab switches.
 @Observable
 final class OrdersViewModel {
     var selectedTab: OrderTabFilter
-    var searchText = ""
     var sortOption: OrderSortOption = .newest
     var paymentFilter: OrderPaymentFilter = .all
     private(set) var page: OrderListPage?
@@ -18,7 +17,6 @@ final class OrdersViewModel {
     /// Bumped to force a reload of an unchanged query (e.g. "Try again").
     private(set) var reloadToken = 0
 
-    @ObservationIgnored private var loadedQuery: OrderListQuery?
     @ObservationIgnored private var loadedStoreOrigin: String?
     @ObservationIgnored private var loadGeneration = 0
 
@@ -30,7 +28,6 @@ final class OrdersViewModel {
     var query: OrderListQuery {
         OrderListQuery(
             tab: selectedTab,
-            search: searchText.trimmingCharacters(in: .whitespacesAndNewlines),
             sort: sortOption,
             payment: paymentFilter
         )
@@ -53,8 +50,8 @@ final class OrdersViewModel {
         paymentFilter != .all
     }
 
-    var hasSearchOrFilters: Bool {
-        !query.search.isEmpty || selectedTab != .all || hasPaymentFilter
+    var hasFilters: Bool {
+        selectedTab != .all || hasPaymentFilter
     }
 
     /// Day headers follow the prototype: shown for date sorts, hidden for `Highest total`.
@@ -79,37 +76,25 @@ final class OrdersViewModel {
         return groups
     }
 
+    /// False for the oldest day while more orders are still on the server.
+    func isComplete(_ group: OrderDayGroup) -> Bool {
+        group.id != dayGroups.last?.id || orders.count >= (page?.total ?? 0)
+    }
+
     /// Row caption next to the order number: the time for date sorts, the day for `Highest total`.
     func rowCaption(for order: OrderListItem) -> String {
         if !showsDayHeaders {
             return order.dayGroupLabel
         }
-        if let timeLabel = order.timeLabel {
-            return timeLabel
-        }
-        guard let placedDate = order.placedDate else { return "" }
-        let components = Calendar.current.dateComponents([.hour, .minute, .second], from: placedDate)
-        if components.hour == 0, components.minute == 0, components.second == 0 {
-            return ""
-        }
-        return placedDate.formatted(date: .omitted, time: .shortened)
+        return order.clockCaption ?? ""
     }
 
-    /// Fetches the current query. Keeps the previous results on screen while it loads, and
-    /// waits briefly while the search text is still changing so typing does not flood the store.
-    func load(using repository: any OrdersRepositoryProtocol, storeOrigin: String, debounceSearch: Bool = true) async {
+    /// Fetches the current query. Keeps the previous results on screen while it loads.
+    func load(using repository: any OrdersRepositoryProtocol, storeOrigin: String) async {
         let query = query
         if loadedStoreOrigin != storeOrigin {
             page = nil
             errorMessage = nil
-        }
-
-        if debounceSearch, let loadedQuery, loadedQuery.search != query.search, page != nil {
-            do {
-                try await Task.sleep(for: .milliseconds(250))
-            } catch {
-                return
-            }
         }
 
         loadGeneration += 1
@@ -120,7 +105,6 @@ final class OrdersViewModel {
             let fetched = try await repository.fetchOrders(query)
             guard !Task.isCancelled, generation == loadGeneration else { return }
             page = fetched
-            loadedQuery = query
             loadedStoreOrigin = storeOrigin
             errorMessage = nil
         } catch {
@@ -140,7 +124,7 @@ final class OrdersViewModel {
 
     /// Pull-to-refresh: reloads the current query immediately.
     func refresh(using repository: any OrdersRepositoryProtocol, storeOrigin: String) async {
-        await load(using: repository, storeOrigin: storeOrigin, debounceSearch: false)
+        await load(using: repository, storeOrigin: storeOrigin)
     }
 
     /// Retries after a failed first load.
@@ -149,8 +133,7 @@ final class OrdersViewModel {
         reloadToken += 1
     }
 
-    func clearSearchAndFilters() {
-        searchText = ""
+    func clearFilters() {
         selectedTab = .all
         paymentFilter = .all
     }
