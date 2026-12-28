@@ -146,6 +146,25 @@ class MerchantWorkflowsUiTest {
     }
 
     @Test
+    fun home_switchesMetricsAndKeepsRevenueReadable() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) { CommeraRootShell() }
+            }
+        }
+
+        composeRule.onNodeWithText("0%").assertIsDisplayed()
+        composeRule.onNodeWithText("+18.4%").assertIsDisplayed()
+        composeRule.onNodeWithText("312").performClick()
+        composeRule.onNodeWithContentDescription("Orders trend chart").assertIsDisplayed()
+        composeRule.onNodeWithText("$48,260").performClick()
+        composeRule.onNodeWithContentDescription("Revenue trend chart").assertIsDisplayed()
+        composeRule.onNodeWithText("$48,260.00").assertIsDisplayed()
+    }
+
+    @Test
     fun bottomTabs_andMenuAppearanceAndStoreSwitcherWork() {
         val session = AppSessionController(context = null)
         runBlocking { session.signInDemoStore() }

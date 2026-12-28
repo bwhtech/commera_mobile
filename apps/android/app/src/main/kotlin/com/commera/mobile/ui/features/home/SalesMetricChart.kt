@@ -1,7 +1,7 @@
 package com.commera.mobile.ui.features.home
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,16 +55,16 @@ fun SalesMetricChart(
                 .fillMaxWidth()
                 .height(112.dp)
                 .semantics { contentDescription = "${metric.label} trend chart" }
-                .pointerInput(count) {
+                .pointerInput(metric) {
                     if (count < 2) return@pointerInput
                     detectTapGestures { offset ->
                         val ratio = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
                         selectedIndex = (ratio * (count - 1)).roundToInt().coerceIn(0, count - 1)
                     }
                 }
-                .pointerInput(count) {
+                .pointerInput(metric) {
                     if (count < 2) return@pointerInput
-                    detectDragGestures(
+                    detectHorizontalDragGestures(
                         onDragEnd = { selectedIndex = null },
                         onDragCancel = { selectedIndex = null },
                     ) { change, _ ->
