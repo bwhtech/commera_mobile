@@ -18,7 +18,6 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,8 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -76,6 +73,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -98,6 +97,8 @@ import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.features.products.StockModeSegmented
 import com.commera.mobile.ui.features.products.StockPreviewText
@@ -296,7 +297,7 @@ fun ScanInventoryScreen(
                         ScanAgainButton(onClick = state::reset)
                     }
                     state.lookupError != null -> {
-                        MerchantCard(cornerRadius = 22.dp) {
+                        MerchantCard {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -351,7 +352,7 @@ private fun ScannerSkuCard(
     onEdit: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    MerchantCard(cornerRadius = 20.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+    MerchantCard(contentPadding = PaddingValues(CommeraSpacing.lg)) {
         Column(
             modifier = Modifier.alpha(if (state.needsRescan) 0.5f else 1f),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -390,7 +391,7 @@ private fun ScannerSkuCard(
                     }
                 }
                 TextButton(onClick = onEdit) {
-                    Text("Edit", color = colors.brand, fontWeight = FontWeight.SemiBold)
+                    Text("Edit", color = colors.hot, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -452,12 +453,14 @@ private fun ScannerSkuCard(
                     text = CatalogRepositoryException.StockDecreaseNotSupported.userMessage,
                     color = colors.bad,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.announced(),
                 )
             } else if (state.saveError != null) {
                 Text(
                     text = state.saveError.orEmpty(),
                     color = colors.bad,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.announced(),
                 )
             }
         }
@@ -469,9 +472,9 @@ private fun ScanAgainButton(onClick: () -> Unit) {
     val colors = CommeraThemeTokens.colors
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         TextButton(onClick = onClick) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colors.brand)
+            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colors.hot)
             Spacer(Modifier.size(8.dp))
-            Text("Scan again", color = colors.brand, style = MaterialTheme.typography.titleMedium)
+            Text("Scan again", color = colors.hot, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -554,7 +557,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                 }
             }
         } else {
-            MerchantCard(cornerRadius = 22.dp) {
+            MerchantCard {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -618,14 +621,15 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
         }
 
         photoError?.let { err ->
-            Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+            Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
         }
 
-        MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+        MerchantCard(contentPadding = PaddingValues(CommeraSpacing.lg)) {
             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 Text(
                     text = "Enter barcode or item code",
                     color = colors.ink,
+                    modifier = Modifier.asHeading(),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 )
                 Row(
@@ -660,6 +664,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                             cursorBrush = SolidColor(colors.brand),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { contentDescription = "Barcode or item code" }
                                 .testTag("manualBarcodeField"),
                         )
                     }

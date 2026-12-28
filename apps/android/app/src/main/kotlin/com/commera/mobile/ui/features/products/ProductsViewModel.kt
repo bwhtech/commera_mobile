@@ -2,7 +2,6 @@ package com.commera.mobile.ui.features.products
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.commera.mobile.core.catalog.CatalogRepository
@@ -18,7 +17,6 @@ class ProductsState(
     initialTab: ProductTabFilter = ProductTabFilter.ALL,
 ) {
     var selectedTab by mutableStateOf(initialTab)
-    var searchText by mutableStateOf("")
     var isListView by mutableStateOf(false)
     var listings by mutableStateOf<List<ProductListing>>(emptyList())
         private set
@@ -32,21 +30,18 @@ class ProductsState(
     private var repository: CatalogRepository? = null
     private var loadedStoreOrigin: String? = null
 
-    val hasSearchQuery: Boolean get() = searchText.trim().isNotEmpty()
+    val showsRows: Boolean get() = !hasLoaded || errorMessage != null || selectedTab.showsSkuRows || isListView
 
-    val searchPrompt: String
-        get() = if (selectedTab.showsSkuRows) "Search products, SKUs" else "Search products, colors, sizes"
+    val filteredListings: List<ProductListing> get() = listingsIn(selectedTab)
 
-    val filteredListings: List<ProductListing>
-        get() = listings.filter { listing ->
-            val tabMatches = when (selectedTab) {
-                ProductTabFilter.ALL -> true
-                ProductTabFilter.ACTIVE -> listing.isPublished
-                ProductTabFilter.LOW_STOCK -> listing.lowStockSizes.isNotEmpty()
-                ProductTabFilter.DRAFT -> !listing.isPublished
-            }
-            tabMatches && listing.matches(searchText)
+    fun listingsIn(tab: ProductTabFilter): List<ProductListing> = listings.filter { listing ->
+        when (tab) {
+            ProductTabFilter.ALL -> true
+            ProductTabFilter.ACTIVE -> listing.isPublished
+            ProductTabFilter.LOW_STOCK -> listing.lowStockSizes.isNotEmpty()
+            ProductTabFilter.DRAFT -> !listing.isPublished
         }
+    }
 
     val lowStockSkus: List<FlatInventorySku>
         get() = listings
@@ -54,14 +49,10 @@ class ProductsState(
             .filter { it.isLowStock }
             .sortedWith(compareBy<FlatInventorySku> { it.stock }.thenBy { it.productTitle })
 
-    val filteredLowStockSkus: List<FlatInventorySku>
-        get() = lowStockSkus.filter { it.matchesQuery(searchText) }
-
     val lowStockBannerText: String
         get() {
-            val count = filteredLowStockSkus.size
-            val noun = if (count == 1) "variant" else "variants"
-            return "Showing $count low-stock $noun"
+            val count = lowStockSkus.size
+            return if (count == 1) "1 item low on stock" else "$count items low on stock"
         }
 
     suspend fun load(repo: CatalogRepository, storeOrigin: String?) {

@@ -41,23 +41,21 @@ import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OrderSortSheet(
-    selected: OrderSortOption,
-    onSelect: (OrderSortOption) -> Unit,
-    onDismiss: () -> Unit,
-) {
+fun OrderFilterSheet(state: OrdersState, onDismiss: () -> Unit) {
     val colors = CommeraThemeTokens.colors
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -65,59 +63,31 @@ fun OrderSortSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
         ) {
-            MerchantSheetHeader(title = "Sort orders", onDismiss = onDismiss)
-            OrderSortOption.entries.forEachIndexed { idx, option ->
-                if (idx > 0) MerchantHairlineDivider()
-                OrderChoiceRow(
-                    title = option.title,
-                    isSelected = option == selected,
-                    onClick = {
-                        onSelect(option)
-                        onDismiss()
-                    },
-                )
+            MerchantSheetHeader(title = "Sort and filter", onDismiss = onDismiss)
+            OrderChoiceSection("Sort by", OrderSortOption.entries, state.sortOption, { it.title }) {
+                state.sortOption = it
+                onDismiss()
+            }
+            OrderChoiceSection("Payment", OrderPaymentFilter.entries, state.paymentFilter, { it.title }) {
+                state.paymentFilter = it
+                onDismiss()
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OrderPaymentFilterSheet(
-    selected: OrderPaymentFilter,
-    onSelect: (OrderPaymentFilter) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = CommeraThemeTokens.colors
-    ModalBottomSheet(
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        onDismissRequest = onDismiss,
-        containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
-                .padding(bottom = CommeraSpacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
-        ) {
-            MerchantSheetHeader(title = "Payment status", onDismiss = onDismiss)
-            OrderPaymentFilter.entries.forEachIndexed { idx, option ->
-                if (idx > 0) MerchantHairlineDivider()
-                OrderChoiceRow(
-                    title = option.title,
-                    isSelected = option == selected,
-                    onClick = {
-                        onSelect(option)
-                        onDismiss()
-                    },
-                )
-            }
-        }
+private fun <T> OrderChoiceSection(title: String, options: List<T>, selected: T, titleFor: (T) -> String, onSelect: (T) -> Unit) {
+    Text(
+        text = title,
+        color = CommeraThemeTokens.colors.sub,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.asHeading().padding(top = CommeraSpacing.lg),
+    )
+    options.forEachIndexed { idx, option ->
+        if (idx > 0) MerchantHairlineDivider()
+        OrderChoiceRow(title = titleFor(option), isSelected = option == selected, onClick = { onSelect(option) })
     }
 }
 
@@ -139,7 +109,7 @@ fun MarkPaidSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -162,7 +132,7 @@ fun MarkPaidSheet(
                 text = "Payment method",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = CommeraSpacing.sm),
+                modifier = Modifier.asHeading().padding(top = CommeraSpacing.sm),
             )
 
             Column {
@@ -177,7 +147,7 @@ fun MarkPaidSheet(
             }
 
             errorMessage?.let { err ->
-                Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+                Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
             }
 
             PrimaryCapsuleButton(
@@ -222,7 +192,7 @@ fun MarkDeliveredSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = colors.paper,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -248,7 +218,7 @@ fun MarkDeliveredSheet(
                 text = "Cash on delivery",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = CommeraSpacing.sm),
+                modifier = Modifier.asHeading().padding(top = CommeraSpacing.sm),
             )
 
             Column {
@@ -263,7 +233,7 @@ fun MarkDeliveredSheet(
             }
 
             errorMessage?.let { err ->
-                Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+                Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
             }
 
             PrimaryCapsuleButton(

@@ -2,9 +2,11 @@ package com.commera.mobile.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -18,9 +20,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +34,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,9 +56,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,24 +70,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
+import com.commera.mobile.core.catalog.ProductListing
 import com.commera.mobile.core.catalog.ProductStockTone
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -123,13 +143,6 @@ enum class StatusPillTone {
     val usesHollowDot: Boolean get() = this == GOLD
 }
 
-fun ProductStockTone.toPillTone(): StatusPillTone = when (this) {
-    ProductStockTone.NORMAL -> StatusPillTone.GREEN
-    ProductStockTone.WARNING -> StatusPillTone.GOLD
-    ProductStockTone.CRITICAL -> StatusPillTone.RED
-    ProductStockTone.DRAFT -> StatusPillTone.GRAY
-}
-
 @Composable
 fun ProductStockTone.textColor(): Color {
     val c = CommeraThemeTokens.colors
@@ -138,6 +151,15 @@ fun ProductStockTone.textColor(): Color {
         ProductStockTone.WARNING -> c.warn
         ProductStockTone.CRITICAL -> c.bad
         ProductStockTone.DRAFT -> c.sub
+    }
+}
+
+@Composable
+fun stockLine(prefix: String, listing: ProductListing): AnnotatedString {
+    val tone = listing.stockTone.textColor()
+    return buildAnnotatedString {
+        append("$prefix · ")
+        withStyle(SpanStyle(color = tone)) { append(listing.lowStockSummary) }
     }
 }
 
@@ -236,13 +258,17 @@ fun SwatchDot(
     )
 }
 
+fun Modifier.asHeading() = semantics { heading() }
+
+fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
+
 @Composable
 fun IconCircleButton(
     contentDescription: String,
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showsDot: Boolean = false,
+    dotDescription: String? = null,
     isOnGroupedBackground: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
@@ -251,7 +277,8 @@ fun IconCircleButton(
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { dotDescription?.let { stateDescription = it } },
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -269,7 +296,7 @@ fun IconCircleButton(
                 )
             }
         }
-        if (showsDot) {
+        if (dotDescription != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -297,8 +324,8 @@ fun <T> FilterTabStrip(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .selectableGroup()
-            .padding(horizontal = CommeraSpacing.xl, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = CommeraSpacing.xl, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tabs.forEach { tab ->
             val selected = tab == selectedTab
@@ -308,7 +335,7 @@ fun <T> FilterTabStrip(
                     .clip(CircleShape)
                     .selectable(selected = selected, role = Role.Tab) { onSelect(tab) },
                 shape = CircleShape,
-                color = animateColorAsState(if (selected) colors.ink else colors.light, tween(150)).value,
+                color = if (selected) colors.ink else colors.light,
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
@@ -398,34 +425,42 @@ fun PrimaryCapsuleButton(
     isLoading: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
+    val interactions = remember { MutableInteractionSource() }
+    val isPressed by interactions.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (isPressed) 0.97f else 1f, tween(120, easing = StrongEaseOut))
     Button(
         onClick = onClick,
         enabled = enabled && !isLoading,
+        interactionSource = interactions,
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .fillMaxWidth()
             .defaultMinSize(minHeight = 54.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.ink,
             contentColor = colors.paper,
-            disabledContainerColor = colors.ink.copy(alpha = 0.35f),
-            disabledContentColor = colors.paper.copy(alpha = 0.7f),
+            disabledContainerColor = colors.line,
+            disabledContentColor = colors.sub,
         ),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
     ) {
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
-                color = colors.paper,
+                color = colors.sub,
                 strokeWidth = 2.2.dp,
             )
-        } else {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                textAlign = TextAlign.Center,
-            )
+            Spacer(Modifier.width(10.dp))
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -523,7 +558,7 @@ fun AttentionRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 52.dp)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -574,6 +609,7 @@ fun AttentionRow(
 fun MerchantSheetHeader(
     title: String,
     onDismiss: () -> Unit,
+    isOnGroupedBackground: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
     Row(
@@ -584,39 +620,120 @@ fun MerchantSheetHeader(
             text = title,
             color = colors.ink,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).asHeading(),
         )
         IconCircleButton(
             contentDescription = "Close",
             iconRes = R.drawable.ic_commera_x,
             onClick = onDismiss,
+            isOnGroupedBackground = isOnGroupedBackground,
+            modifier = Modifier.offset(x = 4.dp),
         )
     }
 }
 
 @Composable
+fun StateNotice(
+    title: String,
+    message: String,
+    actionTitle: String? = null,
+    onAction: () -> Unit = {},
+    secondaryTitle: String? = null,
+    onSecondary: () -> Unit = {},
+) {
+    val colors = CommeraThemeTokens.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CommeraSpacing.xl, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(text = title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.announced())
+        Text(text = message, color = colors.sub, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        if (actionTitle != null) {
+            OutlinedButton(onClick = onAction, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                Text(text = actionTitle, color = colors.hot, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (secondaryTitle != null) {
+            TextButton(onClick = onSecondary) { Text(secondaryTitle, color = colors.ink) }
+        }
+    }
+}
+
+@Composable
+fun ScrollEdge(
+    state: ScrollableState,
+    color: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier) {
+        content()
+        BottomFade(
+            color = color,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .graphicsLayer {
+                    scaleY = -1f
+                    alpha = if (state.canScrollBackward) 1f else 0f
+                },
+        )
+    }
+}
+
+@Composable
+fun BottomFade(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(16.dp).background(Brush.verticalGradient(listOf(color.copy(alpha = 0f), color))))
+}
+
+val StrongEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+@Composable
 fun ToastBanner(
     message: String?,
     modifier: Modifier = Modifier,
+    isSuccess: Boolean = false,
 ) {
     val colors = CommeraThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
+    var shownMessage by remember { mutableStateOf("") }
+    var showsCheck by remember { mutableStateOf(false) }
+    if (message != null) {
+        shownMessage = message
+        showsCheck = isSuccess
+    }
+    LaunchedEffect(isSuccess) { if (isSuccess) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     AnimatedVisibility(
         visible = message != null,
-        enter = slideInVertically { it / 2 } + fadeIn(),
-        exit = slideOutVertically { it / 2 } + fadeOut(),
+        enter = slideInVertically(tween(200, easing = StrongEaseOut)) { it / 2 } + fadeIn(tween(200)),
+        exit = slideOutVertically(tween(150, easing = StrongEaseOut)) { it / 2 } + fadeOut(tween(150)),
         modifier = modifier,
     ) {
         Surface(
+            modifier = Modifier.padding(horizontal = 16.dp),
             shape = RoundedCornerShape(22.dp),
             color = colors.ink,
             shadowElevation = 6.dp,
         ) {
-            Text(
-                text = message.orEmpty(),
-                color = colors.paper,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
+            ) {
+                if (showsCheck) {
+                    Box(Modifier.size(20.dp).background(colors.good, CircleShape), Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_commera_check), null, Modifier.size(12.dp), tint = colors.paper)
+                    }
+                }
+                Text(
+                    text = shownMessage,
+                    modifier = Modifier.announced(),
+                    color = colors.paper,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
@@ -639,7 +756,7 @@ fun CommeraLoadingView(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600),
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "loader_phase",
@@ -656,7 +773,7 @@ fun CommeraLoadingView(
         Box(
             modifier = Modifier
                 .size(92.dp)
-                .offset(y = (bounce * 4f).dp),
+                .graphicsLayer { translationY = bounce * 4.dp.toPx() },
             contentAlignment = Alignment.Center,
         ) {
             val iconRes = when (illustration) {

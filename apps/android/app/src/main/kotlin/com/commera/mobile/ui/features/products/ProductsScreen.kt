@@ -26,10 +26,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,10 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +57,6 @@ import com.commera.mobile.R
 import com.commera.mobile.core.catalog.FlatInventorySku
 import com.commera.mobile.core.catalog.ProductListing
 import com.commera.mobile.core.catalog.ProductSizeSku
-import com.commera.mobile.core.catalog.ProductStockTone
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
@@ -66,13 +65,15 @@ import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoaderIllustration
 import com.commera.mobile.ui.components.MerchantHairlineDivider
-import com.commera.mobile.ui.components.SearchFieldBar
+import com.commera.mobile.ui.components.ScrollEdge
+import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.stockLine
 import com.commera.mobile.ui.components.textColor
-import com.commera.mobile.ui.components.toPillTone
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
@@ -86,6 +87,7 @@ import kotlinx.coroutines.launch
 fun ProductsScreen(
     state: ProductsState,
     onOpenProduct: (listingId: String, focusSku: String?) -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenScanner: () -> Unit,
     scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
@@ -128,169 +130,115 @@ fun ProductsScreen(
             onRefresh = { scope.launch { state.refresh() } },
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (!state.hasLoaded || state.errorMessage != null || state.selectedTab.showsSkuRows || state.isListView) {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    item(key = "header") {
-                        ProductsHeader(
-                            isListView = state.isListView,
-                            showsLayoutToggle = !state.selectedTab.showsSkuRows,
-                            onToggleLayout = { state.isListView = !state.isListView },
-                            onOpenScanner = onOpenScanner,
-                        )
-                    }
-                    item(key = "search") {
-                        SearchFieldBar(
-                            query = state.searchText,
-                            onQueryChange = { state.searchText = it },
-                            placeholder = state.searchPrompt,
-                            modifier = Modifier
-                                .padding(horizontal = CommeraSpacing.xl)
-                                .padding(top = CommeraSpacing.md),
-                        )
-                    }
-                    stickyHeader(key = "tabs") {
-                        ProductFilterTabs(state) {
-                            if (listState.firstVisibleItemIndex > 2) scope.launch { listState.scrollToItem(2) }
-                        }
-                    }
+            Column(Modifier.fillMaxSize()) {
+                ProductsHeader(
+                    state = state,
+                    onOpenSearch = onOpenSearch,
+                    onOpenScanner = onOpenScanner,
+                    onTabSelected = {
+                        scope.launch { listState.scrollToItem(0) }
+                        scope.launch { gridState.scrollToItem(0) }
+                    },
+                )
+                ScrollEdge(if (state.showsRows) listState else gridState, colors.paper) {
+                    if (state.showsRows) {
+                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                            item(key = "top") { Spacer(Modifier.height(1.dp)) }
+                            when {
+                                state.isLoading && !state.hasLoaded -> {
+                                    item(key = "loading") {
+                                        CommeraLoadingView(
+                                            title = "Loading catalog",
+                                            illustration = LoaderIllustration.CATALOG_SHUFFLE,
+                                            modifier = Modifier.padding(top = 40.dp),
+                                        )
+                                    }
+                                }
+                                state.errorMessage != null && !state.hasLoaded -> {
+                                    item(key = "error") {
+                                        StateNotice("Couldn't load products", state.errorMessage.orEmpty(), "Try again") {
+                                            scope.launch { state.load(session.makeCatalogRepository(), storeOrigin) }
+                                        }
+                                    }
+                                }
+                                state.selectedTab.showsSkuRows -> {
+                                    val skus = state.lowStockSkus
+                                    if (skus.isEmpty()) {
+                                        item(key = "empty_low") {
+                                            EmptyProductListings(state)
+                                        }
+                                    } else {
+                                        item(key = "low_banner") {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = CommeraSpacing.xl)
+                                                    .padding(top = CommeraSpacing.md, bottom = CommeraSpacing.xs),
+                                                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+                                            ) {
+                                                Text(state.lowStockBannerText, Modifier.weight(1f), color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+                                                Text("Tap + to restock", color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+                                            }
+                                        }
+                                        itemsIndexed(skus, key = { _, s -> s.id }) { idx, sku ->
+                                            Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
+                                                if (idx > 0) MerchantHairlineDivider()
+                                                LowStockSkuRow(
+                                                    sku = sku,
+                                                    onOpenEditor = { onOpenProduct(sku.variantName, sku.itemCode) },
+                                                    onRestock = { restockSku = sku },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    val items = state.filteredListings
+                                    if (items.isEmpty()) {
+                                        item(key = "empty_list") { EmptyProductListings(state) }
+                                    } else {
+                                        itemsIndexed(items, key = { _, l -> l.id }) { idx, listing ->
+                                            Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
+                                                if (idx > 0) MerchantHairlineDivider()
+                                                ProductListRow(
+                                                    listing = listing,
+                                                    onClick = { onOpenProduct(listing.id, null) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
-                    when {
-                        state.isLoading && !state.hasLoaded -> {
-                            item(key = "loading") {
-                                CommeraLoadingView(
-                                    title = "Loading catalog",
-                                    illustration = LoaderIllustration.CATALOG_SHUFFLE,
-                                    modifier = Modifier.padding(top = 40.dp),
+                            item(key = "spacer") { Spacer(Modifier.height(16.dp)) }
+                        }
+                    } else {
+                        val listings = state.filteredListings
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            state = gridState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "top") { Spacer(Modifier.height(1.dp)) }
+                            if (listings.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "empty_grid") { EmptyProductListings(state) }
+                            }
+                            itemsIndexed(listings, key = { _, listing -> listing.id }) { index, listing ->
+                                val colIndex = index % 2
+                                ProductGridCard(
+                                    listing = listing,
+                                    onClick = { onOpenProduct(listing.id, null) },
+                                    modifier = Modifier.padding(
+                                        start = if (colIndex == 0) CommeraSpacing.xl else 0.dp,
+                                        end = if (colIndex == 1) CommeraSpacing.xl else 0.dp,
+                                        top = CommeraSpacing.md,
+                                        bottom = 10.dp,
+                                    ),
                                 )
                             }
                         }
-                        state.errorMessage != null && !state.hasLoaded -> {
-                            item(key = "error") {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = CommeraSpacing.xl, vertical = 48.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Text("Couldn't load products", color = colors.ink, style = MaterialTheme.typography.titleMedium)
-                                    Text(state.errorMessage.orEmpty(), color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-                                    Button(
-                                        onClick = { scope.launch { state.load(session.makeCatalogRepository(), storeOrigin) } },
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.ink, contentColor = colors.paper),
-                                    ) {
-                                        Text("Try again")
-                                    }
-                                }
-                            }
-                        }
-                        state.selectedTab.showsSkuRows -> {
-                            val skus = state.filteredLowStockSkus
-                            if (skus.isEmpty()) {
-                                item(key = "empty_low") {
-                                    ProductsEmptyNotice(
-                                        title = if (state.hasSearchQuery) "No results" else "No low-stock variants",
-                                        subtitle = if (state.hasSearchQuery) {
-                                            "Try searching for a different SKU or product name."
-                                        } else {
-                                            "Every published size is above its low-stock level."
-                                        },
-                                    )
-                                }
-                            } else {
-                                item(key = "low_banner") {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = CommeraSpacing.xl)
-                                            .padding(top = CommeraSpacing.md, bottom = CommeraSpacing.xs),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(state.lowStockBannerText, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-                                        Text("Tap + to restock", color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                }
-                                itemsIndexed(skus, key = { _, s -> s.id }) { idx, sku ->
-                                    Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-                                        if (idx > 0) MerchantHairlineDivider()
-                                        LowStockSkuRow(
-                                            sku = sku,
-                                            onOpenEditor = { onOpenProduct(sku.variantName, sku.itemCode) },
-                                            onRestock = { restockSku = sku },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        else -> {
-                            val items = state.filteredListings
-                            if (items.isEmpty()) {
-                                item(key = "empty_list") { EmptyProductListings(state) }
-                            } else {
-                                itemsIndexed(items, key = { _, l -> l.id }) { idx, listing ->
-                                    Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-                                        if (idx > 0) MerchantHairlineDivider()
-                                        ProductListRow(
-                                            listing = listing,
-                                            onClick = { onOpenProduct(listing.id, null) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    item(key = "spacer") { Spacer(Modifier.height(16.dp)) }
-                }
-            } else {
-                val listings = state.filteredListings
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    item(span = { GridItemSpan(2) }, key = "grid_header_block") {
-                        Column {
-                            ProductsHeader(
-                                isListView = state.isListView,
-                                showsLayoutToggle = !state.selectedTab.showsSkuRows,
-                                onToggleLayout = { state.isListView = !state.isListView },
-                                onOpenScanner = onOpenScanner,
-                            )
-                            SearchFieldBar(
-                                query = state.searchText,
-                                onQueryChange = { state.searchText = it },
-                                placeholder = state.searchPrompt,
-                                modifier = Modifier
-                                    .padding(horizontal = CommeraSpacing.xl)
-                                    .padding(top = CommeraSpacing.md),
-                            )
-                        }
-                    }
-
-                    stickyHeader(key = "tabs") {
-                        ProductFilterTabs(state) {
-                            if (gridState.firstVisibleItemIndex > 1) scope.launch { gridState.scrollToItem(1) }
-                        }
-                    }
-
-                    if (listings.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "empty_grid") { EmptyProductListings(state) }
-                    }
-                    itemsIndexed(listings, key = { _, listing -> listing.id }) { index, listing ->
-                        val colIndex = index % 2
-                        ProductGridCard(
-                            listing = listing,
-                            onClick = { onOpenProduct(listing.id, null) },
-                            modifier = Modifier.padding(
-                                start = if (colIndex == 0) CommeraSpacing.xl else 0.dp,
-                                end = if (colIndex == 1) CommeraSpacing.xl else 0.dp,
-                                top = CommeraSpacing.md,
-                                bottom = 10.dp,
-                            ),
-                        )
                     }
                 }
             }
@@ -324,46 +272,53 @@ private fun ProductFilterTabs(state: ProductsState, onSelected: () -> Unit) {
             state.selectedTab = it
             onSelected()
         },
-        modifier = Modifier.background(CommeraThemeTokens.colors.paper).padding(vertical = 6.dp),
+        modifier = Modifier.padding(vertical = 4.dp),
     )
 }
 
 @Composable
 private fun ProductsHeader(
-    isListView: Boolean,
-    showsLayoutToggle: Boolean,
-    onToggleLayout: () -> Unit,
+    state: ProductsState,
+    onOpenSearch: () -> Unit,
     onOpenScanner: () -> Unit,
+    onTabSelected: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CommeraSpacing.xl)
-            .padding(top = CommeraSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
-    ) {
-        Text(
-            text = "Products",
-            color = colors.ink,
-            style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.6).sp),
-            modifier = Modifier.weight(1f),
-        )
-        if (showsLayoutToggle) {
+    Column {
+        Row(
+            modifier = Modifier
+                .padding(start = CommeraSpacing.xl, end = 16.dp)
+                .padding(top = 10.dp, bottom = CommeraSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
+        ) {
+            Text(
+                text = "Products",
+                color = colors.ink,
+                style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.6).sp),
+                modifier = Modifier.weight(1f).asHeading(),
+            )
             IconCircleButton(
-                contentDescription = if (isListView) "Show as grid" else "Show as list",
-                iconRes = if (isListView) R.drawable.ic_commera_layout_grid else R.drawable.ic_commera_list,
-                onClick = onToggleLayout,
-                modifier = Modifier.testTag("toggleProductLayoutButton"),
+                contentDescription = "Search products",
+                iconRes = R.drawable.ic_commera_search,
+                onClick = onOpenSearch,
+            )
+            if (!state.selectedTab.showsSkuRows) {
+                IconCircleButton(
+                    contentDescription = if (state.isListView) "Show as grid" else "Show as list",
+                    iconRes = if (state.isListView) R.drawable.ic_commera_layout_grid else R.drawable.ic_commera_list,
+                    onClick = { state.isListView = !state.isListView },
+                    modifier = Modifier.testTag("toggleProductLayoutButton"),
+                )
+            }
+            IconCircleButton(
+                contentDescription = "Scan inventory",
+                iconRes = R.drawable.ic_commera_scan_barcode,
+                onClick = onOpenScanner,
+                modifier = Modifier.testTag("openScannerButton"),
             )
         }
-        IconCircleButton(
-            contentDescription = "Scan inventory",
-            iconRes = R.drawable.ic_commera_scan_barcode,
-            onClick = onOpenScanner,
-            modifier = Modifier.testTag("openScannerButton"),
-        )
+        ProductFilterTabs(state, onTabSelected)
     }
 }
 
@@ -377,7 +332,7 @@ private fun ProductGridCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
         AuthenticatedProductImage(
             path = listing.imagePath,
@@ -393,7 +348,7 @@ private fun ProductGridCard(
                 text = listing.title,
                 color = colors.ink,
                 style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -404,9 +359,9 @@ private fun ProductGridCard(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
-            val stockWord = if (listing.hasMultipleSizes && listing.lowStockSizes.isNotEmpty()) "total" else "in stock"
+            val separator = if (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale >= 1.2f) "\n" else " · "
             Text(
-                text = if (listing.totalStock > 0) "${listing.subtitle} · ${listing.totalStock} $stockWord" else listing.subtitle,
+                text = if (listing.totalStock > 0) "${listing.subtitle}$separator${"${listing.totalStock} ${listing.stockWord}".unbroken()}" else listing.subtitle,
                 color = colors.sub,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2,
@@ -424,24 +379,11 @@ private fun ProductGridCard(
             }
         }
         listing.flagLabel?.let { flag ->
-            val tone = listing.stockTone.textColor()
             Text(
                 text = flag,
-                color = tone,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = listing.stockTone.textColor(),
+                style = MaterialTheme.typography.bodyMedium,
             )
-            listing.lowStockSizes.firstOrNull()?.let { lowest ->
-                Box(
-                    Modifier
-                        .padding(top = 6.dp)
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .background(colors.line, CircleShape),
-                ) {
-                    val level = lowest.stock.toFloat() / (lowest.lowStockLevel * 2).coerceAtLeast(1)
-                    Box(Modifier.fillMaxWidth(level.coerceIn(0f, 1f)).height(4.dp).background(tone, CircleShape))
-                }
-            }
         }
     }
 }
@@ -457,7 +399,7 @@ private fun ProductListRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = CommeraSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -484,11 +426,10 @@ private fun ProductListRow(
                 val parts = buildList {
                     listing.optionLabel?.let { add(it) }
                     add(CurrencyFormatter.formatCompactPrice(listing.price, listing.currency))
-                    if (!listing.hasMultipleSizes) add(listing.lowStockSummary)
-                }
+                }.joinToString(" · ")
                 Text(
-                    text = parts.joinToString(" · "),
-                    color = if (listing.hasMultipleSizes) colors.sub else listing.stockTone.textColor(),
+                    text = if (listing.hasMultipleSizes) AnnotatedString(parts) else stockLine(parts, listing),
+                    color = colors.sub,
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -506,7 +447,7 @@ private fun ProductListRow(
                         Text(
                             text = "+${listing.sizes.size - 4}",
                             color = colors.sub,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -535,7 +476,7 @@ private fun SizeStockChip(size: ProductSizeSku) {
     Text(
         text = size.chipLabel,
         color = fg,
-        style = MaterialTheme.typography.labelSmall.copy(
+        style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.Medium,
             fontFeatureSettings = "tnum",
         ),
@@ -547,7 +488,7 @@ private fun SizeStockChip(size: ProductSizeSku) {
 }
 
 @Composable
-private fun LowStockSkuRow(
+fun LowStockSkuRow(
     sku: FlatInventorySku,
     onOpenEditor: () -> Unit,
     onRestock: () -> Unit,
@@ -565,7 +506,7 @@ private fun LowStockSkuRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onOpenEditor),
+                .clickable(role = Role.Button, onClick = onOpenEditor),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
@@ -605,16 +546,17 @@ private fun LowStockSkuRow(
 
         Row(
             modifier = Modifier
-                .defaultMinSize(minWidth = 96.dp, minHeight = 48.dp)
+                .defaultMinSize(minWidth = 112.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(tone.background())
-                .clickable(onClick = onRestock)
+                .clickable(role = Role.Button, onClick = onRestock)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = if (sku.isOutOfStock) "Sold out" else "${sku.stock} left",
+                modifier = Modifier.padding(end = 6.dp),
                 color = tone.foreground(),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
@@ -633,24 +575,12 @@ private fun LowStockSkuRow(
 
 @Composable
 private fun EmptyProductListings(state: ProductsState) {
-    if (state.hasSearchQuery) {
-        ProductsEmptyNotice("No matching products", "Try a different name, color, or size.")
-    } else {
-        ProductsEmptyNotice("No products", "Nothing to show in ${state.selectedTab.title}.")
+    when (state.selectedTab) {
+        ProductTabFilter.ALL -> StateNotice("No products yet", "Products you add to your store will appear here.")
+        ProductTabFilter.ACTIVE -> StateNotice("No active products", "Published products will appear here.")
+        ProductTabFilter.LOW_STOCK -> StateNotice("Nothing low on stock", "Every published size is above its low-stock level.")
+        ProductTabFilter.DRAFT -> StateNotice("No drafts", "Unpublished products will appear here.")
     }
 }
 
-@Composable
-private fun ProductsEmptyNotice(title: String, subtitle: String) {
-    val colors = CommeraThemeTokens.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CommeraSpacing.xl, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        Text(subtitle, color = colors.sub, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-    }
-}
+private fun String.unbroken() = replace(' ', '\u00A0')

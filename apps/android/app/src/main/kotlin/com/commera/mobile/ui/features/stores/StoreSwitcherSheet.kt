@@ -1,6 +1,5 @@
 package com.commera.mobile.ui.features.stores
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.core.stores.StoreAccount
@@ -75,7 +74,7 @@ fun StoreSwitcherSheet(
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
-            MerchantSheetHeader(title = "Stores", onDismiss = onDismiss)
+            MerchantSheetHeader(title = "Stores", onDismiss = onDismiss, isOnGroupedBackground = true)
 
             MerchantCard {
                 Column {
@@ -85,7 +84,7 @@ fun StoreSwitcherSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 56.dp)
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     scope.launch {
                                         session.selectStore(store)
                                         onDismiss()
@@ -142,7 +141,7 @@ fun StoreSwitcherSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 onDismiss()
                                 onConnectFrappeStore()
                             }
@@ -150,10 +149,10 @@ fun StoreSwitcherSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.brand)
+                        Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.hot)
                         Text(
                             text = "Connect Commera store",
-                            color = colors.brand,
+                            color = colors.hot,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
@@ -164,7 +163,7 @@ fun StoreSwitcherSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     scope.launch {
                                         session.signInDemoStore()
                                         onDismiss()
@@ -204,7 +203,7 @@ fun StoreSwitcherSheet(
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
             title = { Text("Sign out of ${target.storeName}?") },
-            text = { Text("Clears local Keystore tokens immediately and revokes the OAuth grant in the background.") },
+            text = { Text("You'll need to sign in again to manage this store.") },
             confirmButton = {
                 TextButton(onClick = {
                     pendingRemoval = null
@@ -215,7 +214,7 @@ fun StoreSwitcherSheet(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemoval = null }) {
-                    Text("Cancel")
+                    Text("Cancel", color = colors.ink)
                 }
             },
         )

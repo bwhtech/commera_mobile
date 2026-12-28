@@ -1,9 +1,10 @@
 package com.commera.mobile.ui
 
 import android.net.Uri
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,10 +12,16 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -23,7 +30,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -148,6 +154,28 @@ class MerchantWorkflowsUiTest {
     }
 
     @Test
+    fun home_failedRefreshSaysSoAndKeepsNumbers() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) { CommeraRootShell() }
+            }
+        }
+        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.runOnUiThread {
+            session.metricsErrorMessage = "Could not reach the store"
+            Snapshot.sendApplyNotifications()
+        }
+        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.onNodeWithText("Could not reach the store").assertIsDisplayed()
+        composeRule.onNodeWithText("$48,260.00").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(3_000)
+        composeRule.onNodeWithText("Could not reach the store").assertDoesNotExist()
+    }
+
+    @Test
     fun home_switchesMetricsAndKeepsRevenueReadable() {
         val session = AppSessionController(context = null)
         runBlocking { session.signInDemoStore() }
@@ -166,7 +194,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("$48,260.00").assertIsDisplayed()
 
         composeRule.onNodeWithText("Round Vase").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("Search products, colors, sizes").assertTextContains("Round Vase")
+        composeRule.onNodeWithContentDescription("Products, colors, sizes").assertTextContains("Round Vase")
         composeRule.onAllNodesWithText("Studio Chair").assertCountEquals(0)
     }
 
@@ -308,17 +336,12 @@ class MerchantWorkflowsUiTest {
         }
 
         composeRule.onNodeWithText("No orders yet").assertIsDisplayed()
-        composeRule.onNodeWithText("Clear search and filters").assertDoesNotExist()
+        composeRule.onNodeWithText("Clear filters").assertDoesNotExist()
         composeRule.onNodeWithText("To ship").performClick().assertIsSelected()
         composeRule.onNodeWithText("No matching orders").assertIsDisplayed()
-        composeRule.onNodeWithText("Clear search and filters").performClick()
+        composeRule.onNodeWithText("Clear filters").performClick()
         composeRule.onNodeWithText("All").assertIsSelected()
         composeRule.onNodeWithText("No orders yet").assertIsDisplayed()
-
-        state.searchText = "no-such-order"
-        runBlocking { state.load(DemoOrdersRepository(), "demo") }
-        composeRule.onNodeWithText("Clear search and filters").performClick()
-        composeRule.onNodeWithText("No orders yet").assertDoesNotExist()
     }
 
     @Test
@@ -354,8 +377,11 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithTag("orderDetailPrimaryButton").performClick()
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Ship order").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Ship #1048").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNode(isToggleable() and hasText("Studio Chair")).assertIsOn().performClick().assertIsOff()
+        composeRule.onNodeWithText("Package 1 (3)").assertExists()
+        composeRule.onNode(isToggleable() and hasText("Studio Chair")).performClick().assertIsOn()
         // Decrement Everyday Mug (qty 2 -> 1) so 1 unit remains unfulfilled for a later shipment.
         composeRule.onNodeWithTag("decShipQty_8901003130").performClick()
         composeRule.onNodeWithText("1 item will ship later.").assertIsDisplayed()
@@ -367,6 +393,37 @@ class MerchantWorkflowsUiTest {
         }
         composeRule.onNodeWithText("To ship (1)").assertIsDisplayed()
         composeRule.onNodeWithText("Package 1", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun search_keepsTheFilterAndRestocksLowStock() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+        composeRule.setContent {
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) {
+                    CommeraRootShell(initialTab = AppTab.ORDERS)
+                }
+            }
+        }
+
+        composeRule.onNode(hasText("Shipped") and isSelectable()).performClick()
+        composeRule.onNodeWithContentDescription("Search orders").performClick()
+        composeRule.onNode(hasText("Shipped") and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasSetTextAction()).performTextInput("Olivia")
+        composeRule.waitUntil(5_000) { composeRule.onNodeWithText("No results for \"Olivia\" in Shipped").isDisplayed() }
+        composeRule.onNodeWithText("Search all orders").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onNodeWithText("Olivia Bennett").isDisplayed() }
+        composeRule.onNodeWithTag("navBackButton").performClick()
+
+        composeRule.onNode(hasText("Products") and isSelectable()).performClick()
+        composeRule.onNodeWithText("Low stock").performClick()
+        composeRule.onNodeWithContentDescription("Search products").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("Round Vase")
+        composeRule.onNodeWithText("Dome Pendant").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Restock").performClick()
+        composeRule.onNodeWithText("Add stock").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("5 left").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -390,19 +447,23 @@ class MerchantWorkflowsUiTest {
             composeRule.onAllNodesWithText("Dome Pendant").fetchSemanticsNodes().isNotEmpty()
         }
 
+        composeRule.onNodeWithContentDescription("Search products").performClick()
         val search = composeRule.onNode(hasSetTextAction())
-        search.performTouchInput { click(percentOffset(0.06f, 0.5f)) }
         search.assertIsFocused()
         search.performTextInput("no-such-product")
         search.assertIsFocused()
-        composeRule.onNodeWithText("No matching products").assertIsDisplayed()
+        composeRule.onNodeWithText("No results for \"no-such-product\"").assertIsDisplayed()
         search.performTextReplacement("Dome")
         search.assertIsFocused()
         search.performImeAction()
         composeRule.onNodeWithText("Studio Chair").assertDoesNotExist()
         composeRule.onAllNodesWithText("Dome Pendant").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Dome Pendant").onFirst().performClick()
+        composeRule.onNodeWithTag("navBackButton").performClick()
+        search.assertTextContains("Dome")
         composeRule.onNodeWithContentDescription("Clear search").performClick()
         composeRule.onNodeWithText("Studio Chair").assertIsDisplayed()
+        composeRule.onNodeWithTag("navBackButton").performClick()
 
         composeRule.onNodeWithTag("toggleProductLayoutButton").performClick()
         composeRule.onNodeWithText("Low stock").performClick()
@@ -419,6 +480,7 @@ class MerchantWorkflowsUiTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Edit product").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.onNode(isToggleable() and hasText("Published")).performScrollTo().assertIsOn().performClick().assertIsOff().performClick().assertIsOn()
         composeRule.onNodeWithTag("editPriceField").performTextReplacement("142")
         composeRule.onNodeWithText("White").performClick()
         composeRule.onNodeWithText("Discard changes?").assertIsDisplayed()
@@ -479,19 +541,19 @@ class MerchantWorkflowsUiTest {
         }
         composeRule.onNodeWithText("Black · 12 in stock").assertIsDisplayed()
 
-        composeRule.onNodeWithText("New on hand: 13 in stock (12 + 1)").assertIsDisplayed()
+        composeRule.onNodeWithText("12 now, 13 after adding").assertIsDisplayed()
         composeRule.onNodeWithText("Set exact").performClick()
         composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
         composeRule.onNodeWithContentDescription("Increase Stock on hand").performClick()
-        composeRule.onNodeWithText("Change: +2 -> 14 in stock").assertIsDisplayed()
+        composeRule.onNodeWithText("12 now, 14 after update").assertIsDisplayed()
         composeRule.onNodeWithTag("scannerSubmitButton").assertIsEnabled().performClick()
 
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Black · 14 in stock").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("Add (+)").performClick()
-        composeRule.onNodeWithText("New on hand: 15 in stock (14 + 1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Add").performClick()
+        composeRule.onNodeWithText("14 now, 15 after adding").assertIsDisplayed()
         composeRule.onNodeWithTag("scannerSubmitButton").performClick()
 
         composeRule.waitUntil(5_000) {

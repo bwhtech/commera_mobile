@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,9 +20,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +48,7 @@ import com.commera.mobile.ui.components.AttentionRow
 import com.commera.mobile.ui.components.CommeraMark
 import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
@@ -88,7 +89,7 @@ fun MenuScreen(
             text = "Menu",
             color = colors.ink,
             style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+            modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
         )
 
         MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
@@ -96,12 +97,12 @@ fun MenuScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onOpenStoreSwitcher)
+                        .clickable(role = Role.Button, onClick = onOpenStoreSwitcher)
                         .padding(vertical = CommeraSpacing.md),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
                 ) {
-                    CommeraMark(size = 38.dp)
+                    CommeraMark(size = 34.dp)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = session.activeStore?.storeName ?: "Commera",
@@ -125,7 +126,7 @@ fun MenuScreen(
                 AttentionRow(
                     title = "Connect another store",
                     iconRes = R.drawable.ic_commera_plus,
-                    iconColor = colors.brand,
+                    iconColor = colors.hot,
                     badgeFill = colors.tint,
                     onClick = onOpenSignIn,
                 )
@@ -137,7 +138,7 @@ fun MenuScreen(
                 AttentionRow(
                     title = "Notifications",
                     iconRes = R.drawable.ic_commera_bell,
-                    iconColor = colors.brand,
+                    iconColor = colors.hot,
                     badgeFill = colors.tint,
                     onClick = onOpenNotifications,
                 )
@@ -171,7 +172,7 @@ fun MenuScreen(
                 text = "Store dashboard",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+                modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
             )
             MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
                 Column {
@@ -191,7 +192,7 @@ fun MenuScreen(
                 text = "Help and legal",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+                modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
             )
             MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
                 Column {
@@ -232,9 +233,9 @@ fun AppearanceCard() {
     val current = session.appearance
 
     val icon = when (current) {
-        AppAppearance.SYSTEM -> Icons.Default.BrightnessAuto
-        AppAppearance.LIGHT -> Icons.Default.LightMode
-        AppAppearance.DARK -> Icons.Default.DarkMode
+        AppAppearance.SYSTEM -> Icons.Outlined.BrightnessAuto
+        AppAppearance.LIGHT -> Icons.Outlined.LightMode
+        AppAppearance.DARK -> Icons.Outlined.DarkMode
     }
 
     MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = 14.dp)) {
@@ -269,7 +270,7 @@ fun AppearanceCard() {
                         colors = SegmentedButtonDefaults.colors(
                             activeContainerColor = colors.ink,
                             activeContentColor = colors.paper,
-                            activeBorderColor = colors.line,
+                            activeBorderColor = colors.ink,
                             inactiveContainerColor = colors.paper,
                             inactiveContentColor = colors.ink,
                             inactiveBorderColor = colors.line,

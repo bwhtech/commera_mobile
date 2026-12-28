@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -33,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,12 +52,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
 import com.commera.mobile.core.orders.OrderDetail
 import com.commera.mobile.core.orders.OrderLineItem
@@ -65,15 +65,18 @@ import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.support.CommeraDateParser
 import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
+import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoaderIllustration
 import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
@@ -296,18 +299,9 @@ fun OrderDetailScreen(
                             OrderCustomerSection(order = current)
                         }
                         errorMessage != null -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 60.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Text(text = "Couldn't load order", color = colors.ink, style = MaterialTheme.typography.titleMedium)
-                                Text(text = errorMessage.orEmpty(), color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-                                OutlinedButton(onClick = { errorMessage = null; reloadToken += 1 }) {
-                                    Text("Try again", color = colors.hot)
-                                }
+                            StateNotice("Couldn't load order", errorMessage.orEmpty(), "Try again") {
+                                errorMessage = null
+                                reloadToken += 1
                             }
                         }
                         else -> {
@@ -321,6 +315,7 @@ fun OrderDetailScreen(
                 }
             }
 
+            BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
             ToastBanner(
                 message = toastMessage,
                 modifier = Modifier
@@ -379,7 +374,7 @@ fun OrderTopBar(
             text = title,
             color = colors.ink,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).asHeading(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Spacer(Modifier.size(48.dp))
@@ -387,50 +382,7 @@ fun OrderTopBar(
 }
 
 @Composable
-fun OrderHeaderBlock(order: OrderDetail) {
-    val colors = CommeraThemeTokens.colors
-    Column(
-        modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Text(
-                text = order.displayNumber,
-                color = colors.ink,
-                style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.8).sp),
-                modifier = Modifier.weight(1f),
-            )
-            if (order.placedDateLabel.isNotEmpty()) {
-                Text(
-                    text = order.placedDateLabel,
-                    color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                OrderStatusPills(
-                    isPaid = order.isPaid,
-                    paymentLabel = order.paymentLabel,
-                    fulfilmentStateKey = order.fulfilmentStateKey,
-                    fulfilmentLabel = order.fulfilmentLabel,
-                )
-            }
-            Text(
-                text = CurrencyFormatter.format(order.grandTotal, order.currency),
-                color = colors.ink,
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-            )
-        }
-    }
-}
-
-@Composable
-private fun OrderSummaryBlock(order: OrderDetail) {
+fun OrderSummaryBlock(order: OrderDetail) {
     val colors = CommeraThemeTokens.colors
     Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
         if (order.placedDateLabel.isNotEmpty()) {
@@ -443,8 +395,8 @@ private fun OrderSummaryBlock(order: OrderDetail) {
             Text(
                 text = order.customerName,
                 color = colors.ink,
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.weight(1f).alignByBaseline(),
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.weight(1f).alignByBaseline().asHeading(),
             )
             Text(
                 text = CurrencyFormatter.format(order.grandTotal, order.currency),
@@ -470,7 +422,6 @@ private fun OrderProgress(order: OrderDetail) {
     val payment = order.paymentLabel to order.isPaid
     val shipping = when {
         shipped -> "Shipped"
-        order.fulfilmentStateKey == "to_fulfil" -> "To ship"
         else -> order.fulfilmentLabel
     } to shipped
     val delivery = (if (delivered) "Delivered" else "To deliver") to delivered
@@ -513,7 +464,7 @@ private fun OrderItemsSection(
     currency: String,
 ) {
     Column {
-        Text(text = title, color = CommeraThemeTokens.colors.ink, style = MaterialTheme.typography.titleLarge)
+        Text(text = title, color = CommeraThemeTokens.colors.ink, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
         items.forEach { OrderLineItemRow(item = it, currency = currency) }
     }
 }
@@ -631,7 +582,7 @@ private fun OrderPackageSection(
                     text = if (unitCount > 0) "Package ${pkg.packageNumber} ($unitCount)" else "Package ${pkg.packageNumber}",
                     color = colors.ink,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).asHeading(),
                 )
                 StatusPill(text = pkg.statusLabel, tone = tone)
             }
@@ -661,10 +612,10 @@ private fun OrderPackageSection(
                     pkg.trackingUrl?.takeIf { it.startsWith("http") }?.let { rawUrl ->
                         Text(
                             text = "Track",
-                            color = colors.brand,
+                            color = colors.hot,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             modifier = Modifier
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl))) }
                                 }
                                 .defaultMinSize(minHeight = 48.dp)
@@ -689,7 +640,7 @@ private fun OrderPackageSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
-                        .clickable(enabled = !isMarkingDelivered, onClick = onMarkDelivered)
+                        .clickable(role = Role.Button, enabled = !isMarkingDelivered, onClick = onMarkDelivered)
                         .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -700,14 +651,14 @@ private fun OrderPackageSection(
                         Icon(
                             painter = painterResource(R.drawable.ic_commera_package_check),
                             contentDescription = null,
-                            tint = colors.brand,
+                            tint = colors.hot,
                             modifier = Modifier.size(17.dp),
                         )
                     }
                     Spacer(Modifier.size(8.dp))
                     Text(
                         text = "Mark as delivered",
-                        color = colors.brand,
+                        color = colors.hot,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
@@ -729,7 +680,7 @@ private fun OrderCustomerSection(order: OrderDetail) {
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
+                    .clickable(role = Role.Button) {
                         val action = if (scheme == "tel") Intent.ACTION_DIAL else Intent.ACTION_SENDTO
                         runCatching { context.startActivity(Intent(action, Uri.fromParts(scheme, value, null))) }
                     }
@@ -742,7 +693,7 @@ private fun OrderCustomerSection(order: OrderDetail) {
 
 @Composable
 fun OrderShipToCard(addressLines: List<String>) {
-    MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
+    MerchantCard(contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 18.dp)) {
         OrderAddress(addressLines)
     }
 }
@@ -755,6 +706,7 @@ private fun OrderAddress(addressLines: List<String>) {
             Text(
                 text = "Ship to",
                 color = colors.ink,
+                modifier = Modifier.asHeading(),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
             if (addressLines.isEmpty()) {
@@ -771,7 +723,7 @@ private fun OrderAddress(addressLines: List<String>) {
 @Composable
 private fun CopyButton(label: String, text: String) {
     val context = LocalContext.current
-    IconButton(onClick = {
+    IconButton(modifier = Modifier.offset(x = 15.dp), onClick = {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -36,9 +37,11 @@ import com.commera.mobile.core.catalog.FlatInventorySku
 import com.commera.mobile.core.catalog.ProductListing
 import com.commera.mobile.core.catalog.StockAdjustMode
 import com.commera.mobile.ui.components.AuthenticatedProductImage
+import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
+import com.commera.mobile.ui.components.announced
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
@@ -66,16 +69,13 @@ fun StockAdjustSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
-            Text(
-                text = "Adjust stock",
-                color = colors.ink,
-                style = MaterialTheme.typography.titleLarge,
-            )
+            MerchantSheetHeader(title = "Restock", onDismiss = { if (!isSaving) onDismiss() })
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -101,7 +101,7 @@ fun StockAdjustSheet(
                     ) {
                         if (sku.optionLabel != null) SwatchDot(hex = sku.swatchHex)
                         Text(
-                            text = "${sku.variantSubtitle} · Currently ${sku.stock}",
+                            text = sku.variantSubtitle,
                             color = colors.sub,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
@@ -120,29 +120,30 @@ fun StockAdjustSheet(
                 },
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (mode == StockAdjustMode.ADD) "Quantity to add" else "In stock",
-                    color = colors.ink,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.weight(1f),
-                )
-                StockStepper(
-                    value = quantity,
-                    onValueChange = {
-                        quantity = it
-                        errorMessage = null
-                    },
-                    range = mode.minimumQuantity..99_999,
-                    decreaseFloor = if (mode == StockAdjustMode.ADD) 1 else sku.stock,
-                    label = if (mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (mode == StockAdjustMode.ADD) "Quantity to add" else "In stock",
+                        color = colors.ink,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StockStepper(
+                        value = quantity,
+                        onValueChange = {
+                            quantity = it
+                            errorMessage = null
+                        },
+                        range = mode.minimumQuantity..99_999,
+                        decreaseFloor = if (mode == StockAdjustMode.ADD) 1 else sku.stock,
+                        label = if (mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
+                    )
+                }
+                StockPreviewText(currentStock = sku.stock, mode = mode, quantity = quantity)
             }
-
-            StockPreviewText(currentStock = sku.stock, mode = mode, quantity = quantity)
 
             errorMessage?.let { err ->
                 Row(
@@ -155,7 +156,7 @@ fun StockAdjustSheet(
                         tint = colors.bad,
                         modifier = Modifier.size(16.dp),
                     )
-                    Text(err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+                    Text(err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
                 }
             }
 
@@ -204,12 +205,13 @@ fun AddStockToAllSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
-            Text(text = "Add stock to all", color = colors.ink, style = MaterialTheme.typography.titleLarge)
+            MerchantSheetHeader(title = "Add stock to all", onDismiss = { if (!isSaving) onDismiss() })
             Text(
                 text = "Adds this quantity to all ${listing.sizes.size} sizes of ${listing.fullName}.",
                 color = colors.sub,
@@ -236,7 +238,7 @@ fun AddStockToAllSheet(
                 )
             }
             errorMessage?.let { err ->
-                Text(err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+                Text(err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
             }
             PrimaryCapsuleButton(
                 title = "Add stock",
@@ -277,7 +279,7 @@ fun StockModeSegmented(
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = colors.ink,
                     activeContentColor = colors.paper,
-                    activeBorderColor = colors.line,
+                    activeBorderColor = colors.ink,
                     inactiveContainerColor = colors.paper,
                     inactiveContentColor = colors.ink,
                     inactiveBorderColor = colors.line,
@@ -298,12 +300,10 @@ fun StockPreviewText(
     val colors = CommeraThemeTokens.colors
     val target = mode.resultingStock(currentStock, quantity)
     val text = when (mode) {
-        StockAdjustMode.ADD -> "New on hand: $target in stock ($currentStock + $quantity)"
-        StockAdjustMode.SET_EXACT -> when {
-            target == currentStock -> "$currentStock in stock. Stock can only be increased here."
-            target > currentStock -> "Change: +${target - currentStock} -> $target in stock"
-            else -> "Change: -${currentStock - target} -> $target in stock"
-        }
+        StockAdjustMode.ADD -> "$currentStock now, $target after adding"
+        StockAdjustMode.SET_EXACT ->
+            if (target == currentStock) "$currentStock in stock. Stock can only be increased here."
+            else "$currentStock now, $target after update"
     }
     Text(
         text = text,

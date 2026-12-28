@@ -2,19 +2,23 @@ package com.commera.mobile.ui.navigation
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,11 +36,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import com.commera.mobile.core.orders.OrderTabFilter
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.IntOffset
 import com.commera.mobile.core.catalog.ProductTabFilter
+import com.commera.mobile.ui.components.BottomFade
+import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.features.auth.StoreSignInScreen
 import com.commera.mobile.ui.features.home.HomeScreen
 import com.commera.mobile.ui.features.menu.MenuScreen
@@ -50,7 +60,9 @@ import com.commera.mobile.ui.features.products.EditProductScreen
 import com.commera.mobile.ui.features.products.ProductsScreen
 import com.commera.mobile.ui.features.products.ProductsState
 import com.commera.mobile.ui.features.scanner.ScanInventoryScreen
-import com.commera.mobile.ui.features.search.SearchStoreSheet
+import com.commera.mobile.ui.features.search.SearchScope
+import com.commera.mobile.ui.features.search.SearchScreen
+import com.commera.mobile.ui.features.search.SearchState
 import com.commera.mobile.ui.features.stores.StoreSwitcherSheet
 import com.commera.mobile.ui.features.webbridge.DashboardWebScreen
 import com.commera.mobile.ui.state.LocalAppSession
@@ -58,7 +70,7 @@ import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
-private val StrongEaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+private val PageSlideEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 @Composable
 fun CommeraRootShell(
@@ -84,7 +96,6 @@ fun CommeraRootShell(
     var isShowingStoreSwitcher by remember { mutableStateOf(false) }
     var isShowingSignInSheet by remember { mutableStateOf(false) }
     var isShowingNotificationsSheet by remember { mutableStateOf(false) }
-    var isShowingSearchSheet by remember { mutableStateOf(false) }
     var orderDetailRefreshToken by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(session.activeStore?.siteOrigin) {
@@ -109,8 +120,11 @@ fun CommeraRootShell(
         if (overlayStack.lastOrNull() != route) overlayStack.add(route)
     }
 
-    fun openProducts(filter: ProductTabFilter, query: String = "") {
-        productsState.searchText = query
+    fun openSearch(state: SearchState) {
+        if (overlayStack.isEmpty()) push(NavOverlayRoute.Search(state))
+    }
+
+    fun openProducts(filter: ProductTabFilter) {
         productsState.selectedTab = filter
         selectedTab = AppTab.PRODUCTS
     }
@@ -118,6 +132,8 @@ fun CommeraRootShell(
     val currentOverlay = overlayStack.lastOrNull()
     var lastDepth by remember { mutableIntStateOf(overlayStack.size) }
     LaunchedEffect(overlayStack.size) { lastDepth = overlayStack.size }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(currentOverlay) { focusManager.clearFocus() }
 
     BackHandler(enabled = currentOverlay != null) {
         overlayStack.removeLastOrNull()
@@ -127,9 +143,14 @@ fun CommeraRootShell(
         AnimatedContent(
             targetState = currentOverlay,
             transitionSpec = {
-                val direction = if (overlayStack.size >= lastDepth) 1 else -1
-                (slideInHorizontally(tween(250, easing = StrongEaseOut)) { direction * it / 4 } + fadeIn(tween(150)))
-                    .togetherWith(slideOutHorizontally(tween(250, easing = StrongEaseOut)) { -direction * it / 4 } + fadeOut(tween(150)))
+                val isOpening = overlayStack.size >= lastDepth
+                val slide = tween<IntOffset>(300, easing = PageSlideEasing)
+                ContentTransform(
+                    targetContentEnter = if (isOpening) slideInHorizontally(slide) { it } else EnterTransition.None,
+                    initialContentExit = if (isOpening) ExitTransition.KeepUntilTransitionsFinished else slideOutHorizontally(slide) { it },
+                    targetContentZIndex = overlayStack.size.toFloat(),
+                    sizeTransform = null,
+                )
             },
             label = "overlay",
         ) { overlay ->
@@ -161,7 +182,7 @@ fun CommeraRootShell(
                                     // Partial shipment: return to OrderDetailScreen to show To ship + Package N
                                     overlayStack.remove(overlay)
                                 } else {
-                                    ordersState.toastMessage = "Order ${shipped.displayNumber} shipped"
+                                    ordersState.shippedMessage = "Order ${shipped.displayNumber} shipped"
                                     selectedTab = AppTab.ORDERS
                                     overlayStack.clear()
                                 }
@@ -190,6 +211,17 @@ fun CommeraRootShell(
                             },
                         )
                     }
+                    is NavOverlayRoute.Search -> {
+                        SearchScreen(
+                            state = overlay.state,
+                            productsState = productsState,
+                            isSettled = transition.currentState == EnterExitState.Visible,
+                            onBack = { overlayStack.remove(overlay) },
+                            onSelectOrder = { push(NavOverlayRoute.OrderDetail(it)) },
+                            onSelectProduct = { listingId, focusSku -> push(NavOverlayRoute.EditProduct(listingId, focusSku)) },
+                            onOpenDestination = { push(NavOverlayRoute.WebDashboard(it)) },
+                        )
+                    }
                     NavOverlayRoute.PushSettings -> {
                         PushSettingsScreen(onBack = { overlayStack.remove(overlay) })
                     }
@@ -212,6 +244,7 @@ fun CommeraRootShell(
                                 AppTab.HOME -> {
                                     HomeScreen(
                                         scrollToTop = scrollToTop,
+                                        onOpenSearch = { openSearch(SearchState(SearchScope.STORE)) },
                                         onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
                                         onOpenNotifications = {
                                             hasUnreadNotifications = false
@@ -219,19 +252,20 @@ fun CommeraRootShell(
                                         },
                                         hasUnreadNotifications = hasUnreadNotifications,
                                         onSelectOrdersFilter = { filter ->
-                                            ordersState.clearSearchAndFilters()
+                                            ordersState.clearFilters()
                                             ordersState.selectedTab = filter
                                             selectedTab = AppTab.ORDERS
                                         },
                                         onSelectLowStock = { openProducts(ProductTabFilter.LOW_STOCK) },
                                         onSelectProductsTab = { openProducts(ProductTabFilter.ALL) },
-                                        onSelectTopProduct = { title -> openProducts(ProductTabFilter.ALL, title) },
+                                        onSelectTopProduct = { title -> openSearch(SearchState(SearchScope.PRODUCTS, title)) },
                                     )
                                 }
                                 AppTab.ORDERS -> {
                                     OrdersScreen(
                                         scrollToTop = scrollToTop,
                                         state = ordersState,
+                                        onOpenSearch = { openSearch(SearchState(SearchScope.ORDERS, orderFilters = ordersState.query)) },
                                         onSelectOrder = { orderId ->
                                             push(NavOverlayRoute.OrderDetail(orderId))
                                         },
@@ -241,6 +275,7 @@ fun CommeraRootShell(
                                     ProductsScreen(
                                         scrollToTop = scrollToTop,
                                         state = productsState,
+                                        onOpenSearch = { openSearch(SearchState(SearchScope.PRODUCTS, productTab = productsState.selectedTab)) },
                                         onOpenProduct = { listingId, focusSku ->
                                             push(NavOverlayRoute.EditProduct(listingId, focusSku))
                                         },
@@ -268,7 +303,6 @@ fun CommeraRootShell(
                                         },
                                         onOpenPushSettings = { push(NavOverlayRoute.PushSettings) },
                                         onOpenScanner = {
-                                            selectedTab = AppTab.PRODUCTS
                                             push(NavOverlayRoute.Scanner(null))
                                         },
                                         onOpenDestination = { dest ->
@@ -282,12 +316,15 @@ fun CommeraRootShell(
                                 }
                             }
                         }
+                        BottomFade(
+                            color = if (selectedTab == AppTab.ORDERS || selectedTab == AppTab.PRODUCTS) CommeraThemeTokens.colors.paper else CommeraThemeTokens.colors.surface,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
                     }
-                    if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                    if (selectedTab != AppTab.FLOW || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                         FloatingBottomBar(
                             selectedTab = selectedTab,
                             onSelectTab = { if (it == selectedTab) scrollToTop.tryEmit(Unit) else selectedTab = it },
-                            onOpenSearch = { isShowingSearchSheet = true },
                         )
                     }
                 }
@@ -302,7 +339,11 @@ fun CommeraRootShell(
         )
     }
 
-    if (isShowingSignInSheet) {
+    AnimatedVisibility(
+        visible = isShowingSignInSheet,
+        enter = slideInVertically(tween(250, easing = StrongEaseOut)) { it / 4 } + fadeIn(tween(150)),
+        exit = slideOutVertically(tween(200, easing = StrongEaseOut)) { it / 4 } + fadeOut(tween(150)),
+    ) {
         StoreSignInSheet(
             onDismiss = { isShowingSignInSheet = false },
         )
@@ -321,38 +362,19 @@ fun CommeraRootShell(
             },
         )
     }
-
-    if (isShowingSearchSheet) {
-        SearchStoreSheet(
-            onDismiss = { isShowingSearchSheet = false },
-            onSelectOrder = { orderId ->
-                selectedTab = AppTab.ORDERS
-                push(NavOverlayRoute.OrderDetail(orderId))
-            },
-            onSelectProduct = { listingId ->
-                selectedTab = AppTab.PRODUCTS
-                push(NavOverlayRoute.EditProduct(listingId, null))
-            },
-            onOpenDestination = { dest ->
-                if (dest == DashboardDestination.flow) {
-                    selectedTab = AppTab.FLOW
-                } else {
-                    push(NavOverlayRoute.WebDashboard(dest))
-                }
-            },
-        )
-    }
 }
 
 @Composable
 private fun StoreSignInSheet(onDismiss: () -> Unit) {
     val session = LocalAppSession.current
+    val close = {
+        session.errorMessage = null
+        onDismiss()
+    }
+    BackHandler(onBack = close)
     StoreSignInScreen(
         isModal = true,
-        onDismiss = {
-            session.errorMessage = null
-            onDismiss()
-        },
+        onDismiss = close,
         onSignedIn = onDismiss,
     )
 }

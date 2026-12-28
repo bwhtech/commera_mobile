@@ -92,7 +92,7 @@ enum class ProductTabFilter(val title: String) {
 }
 
 enum class StockAdjustMode(val wireValue: String, val title: String, val minimumQuantity: Int) {
-    ADD("add", "Add (+)", 1),
+    ADD("add", "Add", 1),
     SET_EXACT("set", "Set exact", 0);
 
     fun resultingStock(currentStock: Int, quantity: Int): Int = when (this) {
@@ -457,6 +457,9 @@ data class ProductListing(
     val hasMultipleSizes: Boolean get() = sizes.size > 1
     val hasSiblings: Boolean get() = siblingVariantIds.size > 1
 
+    val stockWord: String
+        get() = if (hasMultipleSizes && lowStockSizes.isNotEmpty()) "total" else "in stock"
+
     val lowStockSizes: List<ProductSizeSku>
         get() = if (!isPublished) emptyList() else sizes.filter { it.isLowStock }.sortedBy { it.stock }
 
@@ -471,14 +474,14 @@ data class ProductListing(
             val outs = lows.filter { it.isOutOfStock }
             if (outs.isNotEmpty()) {
                 return if (outs.size == 1 && hasMultipleSizes && outs[0].sizeLabel != null) {
-                    "${outs[0].sizeLabel} sold out"
+                    "Sold out in ${outs[0].sizeLabel}"
                 } else {
                     "${outs.size} sizes sold out"
                 }
             }
             if (lows.isNotEmpty()) {
                 return if (lows.size == 1 && hasMultipleSizes && lows[0].sizeLabel != null) {
-                    "${lows[0].sizeLabel} low on stock"
+                    "${lows[0].stock} left in ${lows[0].sizeLabel}"
                 } else {
                     "Low stock"
                 }
@@ -515,7 +518,7 @@ data class ProductListing(
             val outs = lows.filter { it.isOutOfStock }
             if (outs.isNotEmpty()) {
                 return if (outs.size == 1 && hasMultipleSizes && outs[0].sizeLabel != null) {
-                    "${outs[0].sizeLabel} sold out" to ProductStockTone.CRITICAL
+                    "Sold out in ${outs[0].sizeLabel}" to ProductStockTone.CRITICAL
                 } else {
                     "${outs.size} sizes sold out" to ProductStockTone.CRITICAL
                 }
@@ -523,7 +526,7 @@ data class ProductListing(
             if (lows.isNotEmpty()) {
                 return when {
                     lows.size == 1 && hasMultipleSizes && lows[0].sizeLabel != null ->
-                        "${lows[0].sizeLabel} low on stock" to ProductStockTone.WARNING
+                        "${lows[0].stock} left in ${lows[0].sizeLabel}" to ProductStockTone.WARNING
                     !hasMultipleSizes -> "$total left" to ProductStockTone.WARNING
                     else -> "${lows.size} sizes running low" to ProductStockTone.WARNING
                 }

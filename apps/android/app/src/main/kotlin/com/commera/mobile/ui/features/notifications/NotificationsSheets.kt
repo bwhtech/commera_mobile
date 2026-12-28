@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +43,7 @@ import com.commera.mobile.core.notifications.MerchantNotificationKind
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSheetHeader
+import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -88,9 +92,10 @@ fun NotificationsSheet(
                 CommeraLoadingView(title = "Loading notifications")
             } else {
                 Column {
+                    if (notifications.isEmpty()) StateNotice("All caught up", "New orders and low stock will appear here.")
                     notifications.forEach { item ->
                         val (iconRes, iconColor, badgeFill) = when (item.kind) {
-                            MerchantNotificationKind.NEW_ORDER -> Triple(R.drawable.ic_commera_orders, colors.brand, colors.tint)
+                            MerchantNotificationKind.NEW_ORDER -> Triple(R.drawable.ic_commera_orders, colors.hot, colors.tint)
                             MerchantNotificationKind.LOW_STOCK -> Triple(R.drawable.ic_commera_package, colors.warn, colors.yellow)
                         }
                         NotificationRow(
@@ -154,7 +159,8 @@ private fun NotificationRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (isUnread) stateDescription = "Unread" }
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),

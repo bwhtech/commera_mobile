@@ -1,11 +1,14 @@
 package com.commera.mobile
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.push.createOrdersChannel
@@ -15,6 +18,7 @@ import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.AppSessionController
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraTheme
+import com.commera.mobile.ui.theme.CommeraThemeTokens
 
 class MainActivity : ComponentActivity() {
     private lateinit var sessionController: AppSessionController
@@ -31,6 +35,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalAppSession provides sessionController) {
                 CommeraTheme(appearance = sessionController.appearance) {
+                    val isDark = CommeraThemeTokens.colors.isDark
+                    LaunchedEffect(isDark) {
+                        val barStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
+                        enableEdgeToEdge(barStyle, barStyle)
+                    }
                     val target = sessionController.pushTarget
                     key(target) {
                         when {

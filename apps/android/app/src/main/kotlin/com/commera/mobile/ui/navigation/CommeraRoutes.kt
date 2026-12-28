@@ -1,5 +1,6 @@
 package com.commera.mobile.ui.navigation
 
+import com.commera.mobile.ui.features.search.SearchState
 import androidx.annotation.DrawableRes
 import com.commera.mobile.R
 
@@ -55,6 +56,7 @@ sealed interface NavOverlayRoute {
     data class ShipOrder(val orderId: String) : NavOverlayRoute
     data class EditProduct(val listingId: String, val focusSku: String? = null) : NavOverlayRoute
     data class Scanner(val initialBarcode: String? = null) : NavOverlayRoute
+    data class Search(val state: SearchState) : NavOverlayRoute
     data object PushSettings : NavOverlayRoute
     data class WebDashboard(val destination: DashboardDestination) : NavOverlayRoute
 }

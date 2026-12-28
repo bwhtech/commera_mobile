@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -35,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,18 +62,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
 import com.commera.mobile.core.catalog.ProductListing
-import com.commera.mobile.core.catalog.ProductSizeSku
 import com.commera.mobile.ui.components.AuthenticatedProductImage
+import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.LoaderIllustration
 import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -132,11 +140,26 @@ fun EditProductScreen(
         bottomBar = {
             if (state.listing != null) {
                 Surface(color = colors.surface, modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .navigationBarsPadding()
-                            .padding(horizontal = CommeraSpacing.xl, vertical = 10.dp),
+                            .padding(horizontal = CommeraSpacing.lg, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
                     ) {
+                        state.errorMessage?.let { err ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_commera_triangle_alert),
+                                    contentDescription = null,
+                                    tint = colors.bad,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(err, color = colors.bad, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.announced())
+                            }
+                        }
                         PrimaryCapsuleButton(
                             title = "Save changes",
                             enabled = state.hasChanges,
@@ -176,14 +199,15 @@ fun EditProductScreen(
                                     val selected = sibling.id == listing.id
                                     Surface(
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clip(CircleShape)
-                                            .clickable(enabled = sibling.id != listing.id) { leave { state.selectSibling(sibling.id) } },
+                                            .selectable(selected, enabled = !selected, role = Role.RadioButton) { leave { state.selectSibling(sibling.id) } },
                                         shape = CircleShape,
                                         color = if (selected) colors.ink else colors.paper,
                                         border = if (selected) null else BorderStroke(1.dp, colors.line),
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            modifier = Modifier.defaultMinSize(minHeight = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
@@ -216,6 +240,7 @@ fun EditProductScreen(
                                 text = listing.title,
                                 color = colors.ink,
                                 style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.6).sp),
+                                modifier = Modifier.asHeading(),
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -230,46 +255,48 @@ fun EditProductScreen(
                             }
                         }
 
-                        MerchantCard(cornerRadius = 20.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+                        MerchantCard(contentPadding = PaddingValues(CommeraSpacing.lg)) {
                             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 44.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "Price (${listing.currency})",
-                                        color = colors.ink,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    BasicTextField(
-                                        value = state.draftPriceText,
-                                        onValueChange = { state.draftPriceText = it },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.titleLarge.copy(
-                                            color = colors.ink,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = TextAlign.End,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        cursorBrush = SolidColor(colors.brand),
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
                                         modifier = Modifier
-                                            .width(140.dp)
-                                            .background(colors.light, RoundedCornerShape(12.dp))
-                                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                                            .testTag("editPriceField"),
-                                    )
-                                }
-
-                                if (listing.hasMultipleSizes) {
-                                    Text(
-                                        text = "Applies to all ${listing.sizes.size} sizes.",
-                                        color = colors.sub,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 44.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Price (${listing.currency})",
+                                            color = colors.ink,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        BasicTextField(
+                                            value = state.draftPriceText,
+                                            onValueChange = { state.draftPriceText = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.titleLarge.copy(
+                                                color = colors.ink,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textAlign = TextAlign.End,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            cursorBrush = SolidColor(colors.brand),
+                                            modifier = Modifier
+                                                .width(140.dp)
+                                                .background(colors.light, RoundedCornerShape(12.dp))
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .semantics { contentDescription = "Price (${listing.currency})" }
+                                                .testTag("editPriceField"),
+                                        )
+                                    }
+                                    if (listing.hasMultipleSizes) {
+                                        Text(
+                                            text = "Applies to all sizes.",
+                                            color = colors.sub,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
                                 }
 
                                 MerchantHairlineDivider()
@@ -277,7 +304,8 @@ fun EditProductScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 44.dp),
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .toggleable(state.draftPublished, role = Role.Switch) { state.draftPublished = it },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
@@ -288,9 +316,9 @@ fun EditProductScreen(
                                     )
                                     Switch(
                                         checked = state.draftPublished,
-                                        onCheckedChange = { state.draftPublished = it },
+                                        onCheckedChange = null,
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
+                                            checkedThumbColor = colors.paper,
                                             checkedTrackColor = colors.good,
                                         ),
                                     )
@@ -317,7 +345,7 @@ fun EditProductScreen(
                             }
                         }
 
-                        MerchantCard(cornerRadius = 20.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+                        MerchantCard(contentPadding = PaddingValues(start = 16.dp, top = if (listing.hasMultipleSizes) 4.dp else 16.dp, end = 16.dp, bottom = 16.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
                                 if (listing.hasMultipleSizes) {
                                     Row(
@@ -325,24 +353,18 @@ fun EditProductScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_commera_store),
-                                            contentDescription = null,
-                                            tint = colors.ink,
-                                            modifier = Modifier.size(20.dp),
-                                        )
                                         Text(
                                             text = "Sizes",
                                             color = colors.ink,
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).asHeading(),
                                         )
                                         Row(
                                             modifier = Modifier
-                                                .defaultMinSize(minHeight = 40.dp)
+                                                .defaultMinSize(minHeight = 48.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .clickable { isShowingAddToAll = true }
-                                                .padding(horizontal = 6.dp)
+                                                .clickable(role = Role.Button) { isShowingAddToAll = true }
+                                                .padding(start = 6.dp)
                                                 .testTag("addToAllButton"),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -350,12 +372,12 @@ fun EditProductScreen(
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_commera_package_plus),
                                                 contentDescription = null,
-                                                tint = colors.brand,
+                                                tint = colors.hot,
                                                 modifier = Modifier.size(17.dp),
                                             )
                                             Text(
                                                 text = "Add to all",
-                                                color = colors.brand,
+                                                color = colors.hot,
                                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                             )
                                         }
@@ -369,7 +391,7 @@ fun EditProductScreen(
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .background(if (highlighted) colors.tint.copy(alpha = 0.7f) else Color.Transparent)
-                                                .padding(8.dp),
+                                                .padding(horizontal = if (highlighted) CommeraSpacing.sm else 0.dp, vertical = CommeraSpacing.sm),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
@@ -468,24 +490,12 @@ fun EditProductScreen(
                                 )
                             }
                         }
-
-                        state.errorMessage?.let { err ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_commera_triangle_alert),
-                                    contentDescription = null,
-                                    tint = colors.bad,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(err, color = colors.bad, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
                     }
                     state.loadErrorMessage != null -> {
-                        Text(state.loadErrorMessage.orEmpty(), color = colors.bad, modifier = Modifier.padding(top = 40.dp))
+                        StateNotice("Couldn't load product", state.loadErrorMessage.orEmpty(), "Try again") {
+                            state.loadErrorMessage = null
+                            scope.launch { state.load(session.makeCatalogRepository()) }
+                        }
                     }
                     else -> {
                         CommeraLoadingView(
@@ -497,6 +507,7 @@ fun EditProductScreen(
                 }
             }
 
+            BottomFade(colors.surface, Modifier.align(Alignment.BottomCenter))
             ToastBanner(
                 message = state.toastMessage,
                 modifier = Modifier
@@ -516,7 +527,7 @@ fun EditProductScreen(
 }
 
 private fun buildSubtitle(listing: ProductListing, draftTotalStock: Int): String {
-    val stock = "$draftTotalStock in stock"
+    val stock = "$draftTotalStock ${listing.stockWord}"
     val sizes = if (listing.hasMultipleSizes) "${listing.sizes.size} sizes" else null
     if (listing.optionLabel != null) {
         return listOfNotNull(listing.optionLabel, sizes, stock).joinToString(" · ")

@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.commera.mobile.ui.components.MerchantCard
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -98,7 +98,7 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                 text = "Push delivery",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+                modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
             )
 
             MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
@@ -113,13 +113,13 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clickable { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                                .clickable(role = Role.Button) { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
                                 .padding(vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "Enable push notifications",
-                                color = colors.brand,
+                                color = colors.hot,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             )
                         }
@@ -132,7 +132,7 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                     text = "Target store",
                     color = colors.sub,
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+                    modifier = Modifier.asHeading().padding(horizontal = CommeraSpacing.xs),
                 )
                 MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
                     Column {
@@ -171,7 +171,7 @@ private fun PushToggleRow(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = colors.paper,
                 checkedTrackColor = colors.brand,
             ),
         )

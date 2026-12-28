@@ -192,7 +192,7 @@ private data class DemoOrderRecord(
     val fulfilmentLabel: String
         get() = when (status) {
             OrderTabFilter.ALL, OrderTabFilter.TO_SHIP ->
-                if (lines.any { it.deliveredQuantity > 0 }) "Partly shipped" else "Unfulfilled"
+                if (lines.any { it.deliveredQuantity > 0 }) "Partly shipped" else "To ship"
             OrderTabFilter.UNPAID -> "Awaiting payment"
             OrderTabFilter.SHIPPED -> "Shipped"
             OrderTabFilter.CLOSED -> "Delivered"
@@ -384,7 +384,8 @@ class DemoOrdersRepository(
         paymentMethod = "Card",
         carrier = record.packages.lastOrNull()?.courier,
         trackingNumber = record.packages.lastOrNull()?.trackingNumber,
-        itemSummary = record.itemSummary,
+        itemSummary = record.lines.firstOrNull()?.title?.let { if (record.lines.size > 1) "$it + ${record.lines.size - 1} more" else it },
+        imagePath = record.lines.firstOrNull()?.imagePath,
         deliveryNotes = record.packages.map { it.deliveryNote },
     )
 
