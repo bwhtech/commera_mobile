@@ -468,25 +468,13 @@ data class ProductListing(
 
     val flagLabel: String?
         get() {
-            if (!isPublished) return "Draft"
-            if (totalStock == 0) return "Sold out"
             val lows = lowStockSizes
-            val outs = lows.filter { it.isOutOfStock }
-            if (outs.isNotEmpty()) {
-                return if (outs.size == 1 && hasMultipleSizes && outs[0].sizeLabel != null) {
-                    "Sold out in ${outs[0].sizeLabel}"
-                } else {
-                    "${outs.size} sizes sold out"
-                }
+            if (!hasMultipleSizes || totalStock == 0 || lows.isEmpty()) {
+                return lowStockSummary.takeIf { stockTone != ProductStockTone.NORMAL }
             }
-            if (lows.isNotEmpty()) {
-                return if (lows.size == 1 && hasMultipleSizes && lows[0].sizeLabel != null) {
-                    "${lows[0].stock} left in ${lows[0].sizeLabel}"
-                } else {
-                    "Low stock"
-                }
-            }
-            return null
+            val outs = lows.count { it.isOutOfStock }
+            val count = if (outs > 0) outs else lows.size
+            return "$count ${if (count == 1) "size" else "sizes"} ${if (outs > 0) "out" else "low"}"
         }
 
     val subtitle: String
