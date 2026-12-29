@@ -29,10 +29,21 @@ struct PrimaryCapsuleButton: View {
             .background(isActive ? CommeraTheme.Colors.ink : CommeraTheme.Colors.light, in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
         .allowsHitTesting(!isLoading)
         .accessibilityLabel(title)
         .accessibilityValue(isLoading ? "In progress" : "")
+    }
+}
+
+private struct PressScaleButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(.snappy(duration: 0.14), value: configuration.isPressed)
     }
 }
 

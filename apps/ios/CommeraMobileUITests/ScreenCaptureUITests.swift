@@ -80,6 +80,9 @@ final class ScreenCaptureUITests: XCTestCase {
 
         tap("Menu")
         try save("19-menu")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch.tap()
+        try save("19-menu-appearance")
+        app.buttons["System"].tap()
         app.swipeUp()
         try save("20-menu-end")
         tap("Notification settings")

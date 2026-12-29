@@ -14,13 +14,13 @@ struct OrderBottomActionBar<Content: View>: View {
             content
         }
         .padding(.horizontal, CommeraTheme.Spacing.xl)
-        .padding(.top, 28)
+        .padding(.top, CommeraTheme.Spacing.lg)
         .padding(.bottom, CommeraTheme.Spacing.sm)
         .background {
             LinearGradient(
                 stops: [
                     .init(color: CommeraTheme.Colors.paper.opacity(0), location: 0),
-                    .init(color: CommeraTheme.Colors.paper, location: 0.45)
+                    .init(color: CommeraTheme.Colors.paper, location: 0.2)
                 ],
                 startPoint: .top,
                 endPoint: .bottom

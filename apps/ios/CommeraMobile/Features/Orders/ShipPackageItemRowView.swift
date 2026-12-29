@@ -12,12 +12,14 @@ struct ShipPackageItemRowView: View {
     let onToggle: () -> Void
     let onChangeQuantity: (Int) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var isSelected: Bool {
         selectedQuantity > 0
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        AdaptiveRow(alignment: .center, spacing: 12) {
             Button(action: onToggle) {
                 HStack(spacing: 12) {
                     checkbox
@@ -29,12 +31,12 @@ struct ShipPackageItemRowView: View {
                         Text(item.title)
                             .font(.headline)
                             .foregroundStyle(isSelected ? CommeraTheme.Colors.ink : CommeraTheme.Colors.sub)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
 
                         Text(subtitle)
                             .font(.footnote)
                             .foregroundStyle(CommeraTheme.Colors.sub)
-                            .lineLimit(2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

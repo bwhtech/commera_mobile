@@ -5,6 +5,7 @@ import SwiftUI
 /// sales with interactive chart and secondary KPI columns,
 /// the Needs attention queue, and Top products.
 struct HomeView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(NotificationsViewModel.self) private var notifications
 
@@ -46,10 +47,16 @@ struct HomeView: View {
                     content
                 }
                 .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.xl)
             }
             .refreshable {
                 await sessionStore.loadMetrics()
+            }
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [CommeraTheme.Colors.paper, CommeraTheme.Colors.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: CommeraTheme.Spacing.sm)
+                    .allowsHitTesting(false)
             }
         }
         .background(CommeraTheme.Colors.paper)
@@ -182,9 +189,9 @@ struct HomeView: View {
                 .merchantHairline()
                 .padding(.top, CommeraTheme.Spacing.xs)
 
-            HStack(spacing: 0) {
+            AdaptiveRow(alignment: .center, spacing: 0) {
                 ForEach(Array(secondaryMetrics.enumerated()), id: \.element.id) { index, metric in
-                    if index > 0 {
+                    if index > 0 && !typeSize.isAccessibilitySize {
                         Rectangle()
                             .fill(CommeraTheme.Colors.line)
                             .frame(width: 1)
@@ -194,6 +201,7 @@ struct HomeView: View {
                     MetricTileButton(metric: metric) {
                         selectMetric(metric.kind)
                     }
+                    .padding(.bottom, typeSize.isAccessibilitySize ? CommeraTheme.Spacing.md : 0)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Content of one Menu row: plain icon, title, optional value and chevron.
+/// Content of one Menu row: plain icon, title, and chevron or browser arrow.
 struct MenuRowLabel: View {
     let title: String
     let icon: ImageResource
-    var value = ""
+    var opensBrowser = false
 
     var body: some View {
         HStack(spacing: CommeraTheme.Spacing.md) {
@@ -21,16 +21,11 @@ struct MenuRowLabel: View {
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            if !value.isEmpty {
-                Text(value)
-                    .foregroundStyle(CommeraTheme.Colors.sub)
-                    .monospacedDigit()
-            }
-
-            Image(systemName: "chevron.right")
+            Image(systemName: opensBrowser ? "arrow.up.right.square" : "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(CommeraTheme.Colors.sub)
-                .accessibilityHidden(true)
+                .accessibilityLabel("Opens in browser")
+                .accessibilityHidden(!opensBrowser)
         }
         .padding(.vertical, 11)
         .frame(minHeight: 48)
@@ -39,6 +34,6 @@ struct MenuRowLabel: View {
 }
 
 #Preview {
-    MenuRowLabel(title: "Low stock", icon: .commeraIconPackage, value: "7")
+    MenuRowLabel(title: "Privacy policy", icon: .commeraIconReceiptText, opensBrowser: true)
         .padding()
 }

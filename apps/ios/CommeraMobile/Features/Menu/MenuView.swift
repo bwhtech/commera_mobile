@@ -10,11 +10,6 @@ struct MenuView: View {
     let onOpenSignIn: () -> Void
     let onOpenDestination: (DashboardDestination) -> Void
     var onOpenScanner: () -> Void = {}
-    var onOpenLowStock: () -> Void = {}
-
-    private var lowStockValue: String {
-        sessionStore.homeMetrics.map { "\($0.attention.lowStock)" } ?? ""
-    }
 
     var body: some View {
         ScrollView {
@@ -26,10 +21,7 @@ struct MenuView: View {
 
                 Divider().merchantHairline()
 
-                VStack(spacing: 0) {
-                    row("Scan inventory", icon: .commeraIconScanBarcode, action: onOpenScanner)
-                    row("Low stock", icon: .commeraIconPackage, value: lowStockValue, action: onOpenLowStock)
-                }
+                row("Scan inventory", icon: .commeraIconScanBarcode, action: onOpenScanner)
 
                 Divider().merchantHairline()
 
@@ -52,8 +44,13 @@ struct MenuView: View {
                 Divider().merchantHairline()
 
                 heading("Help and legal")
-                row("Privacy policy", icon: .commeraIconReceiptText) {
-                    openURL(URL(string: "https://commera.app/privacy")!)
+                VStack(spacing: 0) {
+                    row("Privacy policy", icon: .commeraIconReceiptText, opensBrowser: true) {
+                        openURL(URL(string: "https://commera.app/privacy")!)
+                    }
+                    row("Report content or user", icon: .commeraIconTriangleAlert, opensBrowser: true) {
+                        openURL(URL(string: "https://commera.app/report/")!)
+                    }
                 }
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)
@@ -100,9 +97,9 @@ struct MenuView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ title: String, icon: ImageResource, value: String = "", action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, icon: ImageResource, opensBrowser: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            MenuRowLabel(title: title, icon: icon, value: value)
+            MenuRowLabel(title: title, icon: icon, opensBrowser: opensBrowser)
         }
         .buttonStyle(.plain)
     }

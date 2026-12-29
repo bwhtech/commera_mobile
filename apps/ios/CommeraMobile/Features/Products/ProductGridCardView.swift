@@ -17,7 +17,7 @@ struct ProductGridCardView: View {
             .matchedTransitionSource(id: listing.id, in: photoNamespace)
             .padding(.bottom, CommeraTheme.Spacing.sm)
 
-            HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.sm) {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
                 Text(listing.title)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -27,7 +27,7 @@ struct ProductGridCardView: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(CommeraTheme.Colors.ink)
 
-            HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.sm) {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
                 Text(listing.totalStock > 0 ? "\(listing.subtitle) · \(listing.totalStockLabel.replacing(" ", with: "\u{00A0}"))" : listing.subtitle)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)

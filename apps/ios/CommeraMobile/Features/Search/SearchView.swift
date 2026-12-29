@@ -201,7 +201,10 @@ struct SearchView: View {
         let hasResults = !orders.isEmpty || !listings.isEmpty || !lowStockSKUs.isEmpty || !destinations.isEmpty
         Group {
             if isLoading {
-                if !hasResults {
+                if !hasResults && trimmedQuery.isEmpty {
+                    CommeraLoadingView(title: "Loading your store")
+                        .padding(.vertical, 56)
+                } else if !hasResults {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 56)

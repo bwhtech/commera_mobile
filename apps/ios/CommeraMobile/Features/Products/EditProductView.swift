@@ -130,7 +130,7 @@ struct EditProductView: View {
                     .accessibilityAddTraits(.isStaticText)
             }
         }
-        .padding(.horizontal, CommeraTheme.Spacing.lg)
+        .padding(.horizontal, CommeraTheme.Spacing.xl)
         .padding(.top, CommeraTheme.Spacing.xs)
         .padding(.bottom, CommeraTheme.Spacing.xl)
         .animation(.snappy, value: listing.id)
@@ -150,10 +150,10 @@ struct EditProductView: View {
                     }
                 }
             }
-            .padding(.horizontal, CommeraTheme.Spacing.lg)
+            .padding(.horizontal, CommeraTheme.Spacing.xl)
         }
         .scrollIndicators(.hidden)
-        .padding(.horizontal, -CommeraTheme.Spacing.lg)
+        .padding(.horizontal, -CommeraTheme.Spacing.xl)
         .sensoryFeedback(.selection, trigger: selectedID)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Other colors of \(viewModel.listing?.title ?? "this product")")
@@ -182,7 +182,8 @@ struct EditProductView: View {
 
     /// `Tomato · 2 sizes · 15 in stock`, or `Single item · DO-T-22` without an option.
     private func subtitle(for listing: ProductListing) -> String {
-        let stock = "\(viewModel.draftTotalStock) in stock"
+        let isShort = listing.hasMultipleSizes && !listing.lowStockSizes.isEmpty
+        let stock = "\(viewModel.draftTotalStock) \(isShort ? "total" : "in stock")"
         let sizes = listing.hasMultipleSizes ? "\(listing.sizes.count) sizes" : nil
         if let optionLabel = listing.optionLabel {
             return [optionLabel, sizes, stock].compactMap { $0 }.joined(separator: " · ")

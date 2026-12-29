@@ -177,7 +177,7 @@ struct ShipOrderView: View {
                 .accessibilityLabel("Carrier")
                 .accessibilityValue(carrier.title)
             }
-            .frame(minHeight: 57)
+            .frame(minHeight: 48)
 
             HStack(spacing: CommeraTheme.Spacing.xl) {
                 Text("Tracking")
@@ -192,7 +192,7 @@ struct ShipOrderView: View {
                     .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: CommeraTheme.Radii.control))
                     .accessibilityLabel("Tracking number")
             }
-            .frame(minHeight: 57)
+            .frame(minHeight: 48)
         }
         .font(.body)
         .foregroundStyle(CommeraTheme.Colors.ink)

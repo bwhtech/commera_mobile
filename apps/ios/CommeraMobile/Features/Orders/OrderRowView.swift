@@ -9,6 +9,8 @@ struct OrderRowView: View {
     let caption: String
     let onOpen: (OrdersRoute) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         Button {
             onOpen(.detail(orderID: order.name))
@@ -51,9 +53,9 @@ struct OrderRowView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.md) {
+                AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
                     Text(order.customerName)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(ProductPriceFormatter.string(order.grandTotal, currency: order.currency))
                         .monospacedDigit()
@@ -64,9 +66,9 @@ struct OrderRowView: View {
                 Text(order.itemSummary ?? String(localized: "^[\(order.itemCount) item](inflect: true)"))
                     .font(.body)
                     .foregroundStyle(CommeraTheme.Colors.sub)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
 
-                HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.md) {
+                AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
                     Text([order.displayNumber, caption].filter { !$0.isEmpty }.joined(separator: " · "))
                         .foregroundStyle(CommeraTheme.Colors.sub)
                         .frame(maxWidth: .infinity, alignment: .leading)

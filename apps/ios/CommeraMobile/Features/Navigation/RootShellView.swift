@@ -111,10 +111,6 @@ struct RootShellView: View {
                             onOpenScanner: {
                                 selectedTab = .products
                                 productsPath.append(ProductsRoute.scanner(initialBarcode: nil))
-                            },
-                            onOpenLowStock: {
-                                productsViewModel.selectedTab = .lowStock
-                                selectedTab = .products
                             }
                         )
                         .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)

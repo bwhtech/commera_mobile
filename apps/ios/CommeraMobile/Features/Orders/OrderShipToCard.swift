@@ -52,7 +52,7 @@ struct CopyButton: View {
         .symbolEffect(.bounce, value: copies)
         .sensoryFeedback(.success, trigger: copies)
         .foregroundStyle(CommeraTheme.Colors.sub)
-        .frame(width: 44, height: 44)
+        .frame(width: 44, height: 44, alignment: .trailing)
         .contentShape(.rect)
     }
 }
