@@ -218,8 +218,9 @@ fun ProductsScreen(
                         }
                     } else {
                         val listings = state.filteredListings
+                        val columns = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Fixed(columns),
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 16.dp),
@@ -230,14 +231,14 @@ fun ProductsScreen(
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_grid") { EmptyProductListings(state) }
                             }
                             itemsIndexed(listings, key = { _, listing -> listing.id }) { index, listing ->
-                                val colIndex = index % 2
+                                val colIndex = index % columns
                                 ProductGridCard(
                                     listing = listing,
                                     onClick = { onOpenProduct(listing.id, null) },
                                     onRestock = { restockSku = it },
                                     modifier = Modifier.padding(
                                         start = if (colIndex == 0) CommeraSpacing.xl else 0.dp,
-                                        end = if (colIndex == 1) CommeraSpacing.xl else 0.dp,
+                                        end = if (colIndex == columns - 1) CommeraSpacing.xl else 0.dp,
                                         top = CommeraSpacing.md,
                                         bottom = 10.dp,
                                     ),

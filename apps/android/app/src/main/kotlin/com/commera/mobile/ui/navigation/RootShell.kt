@@ -147,6 +147,8 @@ fun CommeraRootShell(
     val focusManager = LocalFocusManager.current
     LaunchedEffect(currentOverlay) { focusManager.clearFocus() }
 
+    BackHandler(enabled = currentOverlay == null && selectedTab != AppTab.HOME) { selectedTab = AppTab.HOME }
+
     PredictiveBackHandler(enabled = currentOverlay != null) { progress ->
         val previousPage = OverlayPage(overlayStack.getOrNull(overlayStack.size - 2), overlayStack.size - 1)
         try {

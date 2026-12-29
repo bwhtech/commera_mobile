@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
@@ -57,6 +58,7 @@ import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.CommeraRadii
+import com.commera.mobile.ui.features.stores.SignOutDialog
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.flow.Flow
@@ -196,7 +198,34 @@ fun MenuScreen(
                 }
             }
         }
+
+        MerchantHairlineDivider()
+
+        SignOutRow()
     }
+}
+
+@Composable
+private fun SignOutRow() {
+    val colors = CommeraThemeTokens.colors
+    val store = LocalAppSession.current.activeStore ?: return
+    var isConfirming by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
+            .clickable(role = Role.Button) { isConfirming = true },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+    ) {
+        Icon(Icons.AutoMirrored.Outlined.Logout, null, Modifier.width(34.dp).height(22.dp), tint = colors.bad)
+        Text(
+            text = "Sign out",
+            color = colors.bad,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+        )
+    }
+    if (isConfirming) SignOutDialog(store, onDismiss = { isConfirming = false })
 }
 
 @Composable

@@ -199,25 +199,32 @@ fun StoreSwitcherSheet(
     }
 
     pendingRemoval?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingRemoval = null },
-            title = { Text("Sign out of ${target.storeName}?") },
-            text = { Text("You'll need to sign in again to manage this store.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRemoval = null
-                    session.removeStore(target)
-                }) {
-                    Text("Sign out", color = colors.bad, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRemoval = null }) {
-                    Text("Cancel", color = colors.ink)
-                }
-            },
-        )
+        SignOutDialog(target, onDismiss = { pendingRemoval = null })
     }
+}
+
+@Composable
+fun SignOutDialog(store: StoreAccount, onDismiss: () -> Unit) {
+    val session = LocalAppSession.current
+    val colors = CommeraThemeTokens.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign out?") },
+        text = { Text("You'll need to sign in again to manage this store.") },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                session.removeStore(store)
+            }) {
+                Text("Sign out", color = colors.bad, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = colors.ink)
+            }
+        },
+    )
 }
 
 @Composable

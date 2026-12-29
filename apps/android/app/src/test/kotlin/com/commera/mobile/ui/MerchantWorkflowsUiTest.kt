@@ -177,6 +177,24 @@ class MerchantWorkflowsUiTest {
     }
 
     @Test
+    fun backFromOrdersToShip_returnsHome() {
+        val session = AppSessionController(context = null)
+        runBlocking { session.signInDemoStore() }
+        lateinit var backDispatcher: OnBackPressedDispatcher
+        composeRule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            CommeraTheme {
+                CompositionLocalProvider(LocalAppSession provides session) { CommeraRootShell() }
+            }
+        }
+
+        composeRule.onNodeWithText("6 orders to ship").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Search orders").assertIsDisplayed()
+        composeRule.runOnIdle { backDispatcher.onBackPressed() }
+        composeRule.onNodeWithContentDescription("Search store").assertIsDisplayed()
+    }
+
+    @Test
     fun home_switchesMetricsAndKeepsRevenueReadable() {
         val session = AppSessionController(context = null)
         runBlocking { session.signInDemoStore() }

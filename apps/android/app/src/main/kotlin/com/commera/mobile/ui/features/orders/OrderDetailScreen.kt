@@ -286,8 +286,8 @@ fun OrderDetailScreen(
                                     )
                                 }
 
-                                current.packages.forEach { pkg ->
-                                    MerchantHairlineDivider()
+                                current.packages.forEachIndexed { index, pkg ->
+                                    if (index > 0 || remainingItems.isNotEmpty()) MerchantHairlineDivider()
                                     OrderPackageSection(
                                         pkg = pkg,
                                         orderItems = current.items,
@@ -637,13 +637,7 @@ private fun OrderPackageSection(
                 }
             }
 
-            if (resolvedItems.isNotEmpty()) {
-                MerchantHairlineDivider()
-                resolvedItems.forEachIndexed { idx, item ->
-                    if (idx > 0) MerchantHairlineDivider()
-                    OrderLineItemRow(item = item, currency = currency)
-                }
-            }
+            resolvedItems.forEach { OrderLineItemRow(item = it, currency = currency) }
 
             if (pkg.canMarkDelivered && onMarkDelivered != null) {
                 MerchantHairlineDivider()
