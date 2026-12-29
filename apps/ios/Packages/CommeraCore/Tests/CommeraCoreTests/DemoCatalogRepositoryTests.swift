@@ -22,7 +22,7 @@ struct DemoCatalogRepositoryTests {
         #expect(brass.siblingVariantIDs == ["SAV-DOME-PENDANT-BRASS", "SAV-DOME-PENDANT-WHITE"])
         #expect(brass.sizes.map(\.chipLabel) == ["Small · 9", "Large · 3"])
         #expect(brass.lowStockSummary == "3 left in Large")
-        #expect(brass.flagLabel == "3 left in Large")
+        #expect(brass.flagLabel == "1 size low")
     }
 
     @Test("Listing notes match the prototype")
@@ -31,6 +31,7 @@ struct DemoCatalogRepositoryTests {
         let byID = Dictionary(uniqueKeysWithValues: listings.map { ($0.id, $0) })
 
         #expect(byID["SAV-ROUND-VASE-IVORY"]?.lowStockSummary == "Sold out in Large")
+        #expect(byID["SAV-ROUND-VASE-IVORY"]?.flagLabel == "1 size out")
         #expect(byID["SAV-STEEL-BOTTLE-SAGE"]?.lowStockSummary == "Draft")
         #expect(byID["SAV-EVERYDAY-MUG-WHITE"]?.lowStockSummary == "40 in stock")
         #expect(byID["SAV-STONEWARE-CUPS-SAND"]?.lowStockSummary == "3 left in Set of 4")

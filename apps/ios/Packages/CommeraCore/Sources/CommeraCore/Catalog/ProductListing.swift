@@ -106,25 +106,15 @@ public struct ProductListing: Sendable, Equatable, Hashable, Identifiable {
         stockNote.tone
     }
 
-    /// Prototype `listingFlag` pill shown on grid cards; `nil` when nothing needs attention.
+    /// Badge shown on grid photos; `nil` when nothing needs attention.
     public var flagLabel: String? {
-        guard isPublished else { return "Draft" }
-        if totalStock == 0 { return "Sold out" }
         let lows = lowStockSizes
-        let outs = lows.filter(\.isOutOfStock)
-        if !outs.isEmpty {
-            if outs.count == 1, hasMultipleSizes, let size = outs[0].sizeLabel {
-                return "Sold out in \(size)"
-            }
-            return "\(outs.count) sizes sold out"
+        guard hasMultipleSizes, totalStock > 0, !lows.isEmpty else {
+            return stockTone == .normal ? nil : lowStockSummary
         }
-        if !lows.isEmpty {
-            if lows.count == 1, hasMultipleSizes, let size = lows[0].sizeLabel {
-                return "\(lows[0].stock) left in \(size)"
-            }
-            return "Low stock"
-        }
-        return nil
+        let outs = lows.filter(\.isOutOfStock).count
+        let count = outs > 0 ? outs : lows.count
+        return "\(count) \(count == 1 ? "size" : "sizes") \(outs > 0 ? "out" : "low")"
     }
 
     /// "15 in stock", or "15 total" when a low size is named next to it.
