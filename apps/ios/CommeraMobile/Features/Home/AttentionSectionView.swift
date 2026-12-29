@@ -49,13 +49,13 @@ struct AttentionSectionView: View {
             }
         }
         .merchantSection()
-        .task(id: payload) {
-            async let shipping = firstOrders(.toShip)
-            async let owing = firstOrders(.unpaid)
-            async let running = try? sessionStore.makeCatalogRepository().fetchLowStockSKUs()
-            (toShip, unpaid) = await (shipping, owing)
-            var seen: Set<String> = []
-            lowStock = Array((await running ?? []).filter { seen.insert($0.variantName).inserted }.prefix(3))
+        .task(id: AttentionLoad(payload: payload, isLoading: sessionStore.isLoadingMetrics)) {
+            if sessionStore.isLoadingMetrics, let orders = sessionStore.savedOrdersRepository(),
+               let catalog = sessionStore.savedCatalogRepository() {
+                await loadPreviews(orders: orders, catalog: catalog)
+            } else {
+                await loadPreviews(orders: sessionStore.makeOrdersRepository(), catalog: sessionStore.makeCatalogRepository())
+            }
         }
     }
 
@@ -71,7 +71,22 @@ struct AttentionSectionView: View {
         )
     }
 
-    private func firstOrders(_ tab: OrderTabFilter) async -> [OrderListItem] {
-        (try? await sessionStore.makeOrdersRepository().fetchOrders(OrderListQuery(tab: tab, pageLength: 3)).orders) ?? []
+    private func loadPreviews(orders: any OrdersRepositoryProtocol, catalog: any CatalogRepositoryProtocol) async {
+        async let shipping = try? orders.fetchOrders(OrderListQuery(tab: .toShip, pageLength: 3)).orders
+        async let owing = try? orders.fetchOrders(OrderListQuery(tab: .unpaid, pageLength: 3)).orders
+        async let running = try? catalog.fetchLowStockSKUs()
+        let (newToShip, newUnpaid, newLowStock) = await (shipping, owing, running)
+        guard !Task.isCancelled else { return }
+        toShip = newToShip ?? toShip
+        unpaid = newUnpaid ?? unpaid
+        if let newLowStock {
+            var seen: Set<String> = []
+            lowStock = Array(newLowStock.filter { seen.insert($0.variantName).inserted }.prefix(3))
+        }
     }
+}
+
+private struct AttentionLoad: Equatable {
+    let payload: HomeMetricsPayload
+    let isLoading: Bool
 }

@@ -18,8 +18,8 @@ final class AuthenticatedImageCache {
         images.object(forKey: key as NSString)
     }
 
-    /// Returns the cached image for `key`, or loads it with `makeRequest` (once, however many views ask).
-    func image(forKey key: String, makeRequest: @escaping () async -> URLRequest?) async -> UIImage? {
+    /// Returns the cached image for `key`, or loads `resized`, then the original with `makeRequest` (once, however many views ask).
+    func image(forKey key: String, resized: @escaping () async -> Data?, makeRequest: @escaping () async -> URLRequest?) async -> UIImage? {
         if let cached = cachedImage(forKey: key) {
             return cached
         }
@@ -28,13 +28,14 @@ final class AuthenticatedImageCache {
         }
 
         let task = Task { [session] () -> UIImage? in
+            if let data = await resized() { return await Self.decoded(data) }
             guard let request = await makeRequest() else { return nil }
             do {
                 let (data, response) = try await session.data(for: request)
                 if let httpResponse = response as? HTTPURLResponse, !(200 ..< 300).contains(httpResponse.statusCode) {
                     return nil
                 }
-                return await UIImage(data: data)?.byPreparingForDisplay()
+                return await Self.decoded(data)
             } catch {
                 return nil
             }
@@ -46,5 +47,11 @@ final class AuthenticatedImageCache {
             images.setObject(image, forKey: key as NSString)
         }
         return image
+    }
+
+    private static func decoded(_ data: Data) async -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        // byPreparingForDisplay returns nil for palette PNGs, which still draw fine.
+        return await image.byPreparingForDisplay() ?? image
     }
 }

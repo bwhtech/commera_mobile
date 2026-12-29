@@ -1,3 +1,4 @@
+import CommeraCore
 import SwiftUI
 
 /// Shown when an order fails to load and there is nothing cached to display.
@@ -6,6 +7,14 @@ struct OrdersLoadErrorView: View {
     let onRetry: () -> Void
 
     var body: some View {
+        if message == CommeraAPIError.offline.userMessage {
+            StateNoticeView(title: "Couldn't load order", message: message, actionTitle: "Try again", action: onRetry)
+        } else {
+            notice
+        }
+    }
+
+    private var notice: some View {
         VStack(spacing: 10) {
             Image(.commeraIconTriangleAlert)
                 .resizable()
@@ -36,5 +45,5 @@ struct OrdersLoadErrorView: View {
 }
 
 #Preview {
-    OrdersLoadErrorView(message: "You're offline. Check your connection and try again.") {}
+    OrdersLoadErrorView(message: CommeraAPIError.offline.userMessage) {}
 }

@@ -10,7 +10,10 @@ struct AuthenticatedImageView: View {
     var contentMode: ContentMode = .fill
 
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
+    @State private var width = 0.0
+    @State private var attempt = 0
 
     var body: some View {
         Color.clear
@@ -19,19 +22,24 @@ struct AuthenticatedImageView: View {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: contentMode)
+                        .transition(.opacity)
                 } else {
                     ImagePlaceholderView(swatchHex: swatchHex)
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
-            .task(id: cacheKey) {
+            .onGeometryChange(for: Double.self, of: { $0.size.width }) { width = $0 }
+            .task(id: ImageLoad(key: cacheKey, attempt: attempt)) {
                 await loadImage()
+            }
+            .onChange(of: sessionStore.reconnects) {
+                if image == nil { attempt += 1 }
             }
     }
 
     private var cacheKey: String? {
-        guard let path, !path.isEmpty else { return nil }
-        return "\(sessionStore.activeStore?.siteOrigin ?? "")|\(path)"
+        guard let path, !path.isEmpty, width > 0 else { return nil }
+        return "\(sessionStore.activeStore?.siteOrigin ?? "")|\(path)|\(Int(width))"
     }
 
     private func loadImage() async {
@@ -45,12 +53,20 @@ struct AuthenticatedImageView: View {
             return
         }
         image = nil
+        let pixels = width * displayScale
         let loaded = await cache.image(forKey: cacheKey) { [sessionStore] in
+            await sessionStore.resizedImageData(for: path, width: pixels)
+        } makeRequest: { [sessionStore] in
             await sessionStore.makeAuthorizedImageURLRequest(for: path)
         }
         guard !Task.isCancelled else { return }
-        image = loaded
+        withAnimation(.easeOut(duration: 0.2)) { image = loaded }
     }
+}
+
+private struct ImageLoad: Hashable {
+    let key: String?
+    let attempt: Int
 }
 
 #Preview {

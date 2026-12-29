@@ -1,6 +1,8 @@
 import AuthenticationServices
 import CommeraCore
 import Foundation
+import Network
+import UIKit
 import WebKit
 import WidgetKit
 
@@ -32,6 +34,13 @@ final class AppSessionStore {
     var isSigningIn = false
     var errorMessage: String?
     var metricsErrorMessage: String?
+    private(set) var isStoreUnreachable = false
+    /// Bumped when the connection returns, so open pages reload.
+    private(set) var reconnects = 0
+
+    @ObservationIgnored private var wasOffline = false
+    private let pathMonitor = NWPathMonitor()
+    private let saved = SavedResponses()
 
     /// Keychain storage for every store's OAuth tokens or API Key/Secret, keyed by site origin.
     let credentialStore: KeychainTokenStore
@@ -54,6 +63,12 @@ final class AppSessionStore {
         stores = restored.stores
         activeStore = restored.activeStore
 
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let isOnline = path.status == .satisfied
+            Task { @MainActor in self?.connectionDidChange(isOnline: isOnline) }
+        }
+        pathMonitor.start(queue: .main)
+
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demoStore") {
             stores = [demoStore.account]
@@ -62,10 +77,31 @@ final class AppSessionStore {
         #endif
     }
 
+    deinit {
+        pathMonitor.cancel()
+    }
+
     @ObservationIgnored private lazy var demoStore = DemoStore()
 
     private var activeDemoStore: DemoStore? {
         activeStore?.isDemo == true ? demoStore : nil
+    }
+
+    private func connectionDidChange(isOnline: Bool) {
+        if isOnline, wasOffline { reconnects += 1 }
+        wasOffline = !isOnline
+    }
+
+    /// Reloads open pages when the app comes back after the store couldn't be reached.
+    func retryIfUnreachable() {
+        if isStoreUnreachable { reconnects += 1 }
+    }
+
+    @ObservationIgnored private lazy var onReachable: @Sendable (Bool) -> Void = { [weak self] isReachable in
+        Task { @MainActor in
+            guard let self, self.isStoreUnreachable == isReachable else { return }
+            self.isStoreUnreachable = !isReachable
+        }
     }
 
     // MARK: Shared repository factories
@@ -85,6 +121,19 @@ final class AppSessionStore {
         return LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
     }
 
+    private var savedClient: CommeraAPIClient? {
+        guard let activeStore, !activeStore.isDemo, let url = activeStore.siteURL else { return nil }
+        return CommeraAPIClient(configuration: CommeraClientConfiguration(baseURL: url), saved: saved, savedOnly: true)
+    }
+
+    func savedOrdersRepository() -> (any OrdersRepositoryProtocol)? {
+        savedClient.map(LiveOrdersRepository.init(client:))
+    }
+
+    func savedCatalogRepository() -> (any CatalogRepositoryProtocol)? {
+        savedClient.map { LiveCatalogRepository(client: $0, currency: activeStore?.currencyCode ?? "USD") }
+    }
+
     private func makeMetricsRepository() -> any MetricsRepositoryProtocol {
         if let activeDemoStore { return activeDemoStore.metrics }
         return LiveMetricsRepository(clientFactory: makeClientFactory())
@@ -92,7 +141,23 @@ final class AppSessionStore {
 
     /// Authenticated Commera API client scoped to one store's exact origin.
     func makeAPIClient(for store: StoreAccount) -> CommeraAPIClient {
-        Self.makeAPIClient(for: store, credentialStore: credentialStore, oauthClient: oauthClient)
+        Self.makeAPIClient(for: store, credentialStore: credentialStore, oauthClient: oauthClient, saved: saved, onReachable: onReachable)
+    }
+
+    /// The store's smaller copy of a photo, kept on the phone after the first download.
+    func resizedImageData(for path: String, width: Double) async -> Data? {
+        guard let store = activeStore, !store.isDemo, let baseURL = store.siteURL else { return nil }
+        let resolver = CommeraMediaURLResolver(baseURL: baseURL)
+        guard let url = resolver.resolve(path).flatMap({ resolver.resizedURL($0, width: width) }) else { return nil }
+        return await Self.savedImageData(from: url, saved: saved)
+    }
+
+    @concurrent nonisolated private static func savedImageData(from url: URL, saved: SavedResponses) async -> Data? {
+        if let data = saved.data(for: url) { return data }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200, UIImage(data: data) != nil else { return nil }
+        saved.save(data, for: url)
+        return data
     }
 
     /// Request for a Frappe file path (`/files/...`, `/private/files/...`) or absolute image URL.
@@ -123,18 +188,20 @@ final class AppSessionStore {
     }
 
     private func makeClientFactory() -> @Sendable (StoreAccount) throws -> any CommeraAPIClientProtocol {
-        { [credentialStore, oauthClient] account in
+        { [credentialStore, oauthClient, saved, onReachable] account in
             guard account.siteURL != nil else {
                 throw CommeraAPIError.invalidURL
             }
-            return Self.makeAPIClient(for: account, credentialStore: credentialStore, oauthClient: oauthClient)
+            return Self.makeAPIClient(for: account, credentialStore: credentialStore, oauthClient: oauthClient, saved: saved, onReachable: onReachable)
         }
     }
 
     nonisolated private static func makeAPIClient(
         for store: StoreAccount,
         credentialStore: KeychainTokenStore,
-        oauthClient: FrappeOAuthClient
+        oauthClient: FrappeOAuthClient,
+        saved: SavedResponses,
+        onReachable: @escaping @Sendable (Bool) -> Void
     ) -> CommeraAPIClient {
         // A saved store's origin always parses; the file URL fallback only makes requests fail visibly.
         let url = store.siteURL ?? URL(filePath: "/")
@@ -146,7 +213,9 @@ final class AppSessionStore {
             tokenStore: credentialStore,
             credentialStore: credentialStore,
             oauthConfiguration: oauthConfig,
-            oauthClient: oauthConfig != nil ? oauthClient : nil
+            oauthClient: oauthConfig != nil ? oauthClient : nil,
+            saved: saved,
+            onReachable: onReachable
         )
     }
 
@@ -184,6 +253,11 @@ final class AppSessionStore {
         metricsErrorMessage = nil
         defer { isLoadingMetrics = false }
 
+        if homeMetrics == nil, let savedClient {
+            let copy = try? await LiveMetricsRepository(clientFactory: { _ in savedClient }).fetchMetrics(for: store, range: .last30Days)
+            if let copy, activeStore?.siteOrigin == store.siteOrigin { homeMetrics = copy }
+        }
+
         do {
             let payload = try await makeMetricsRepository().fetchMetrics(for: store, range: .last30Days)
             guard activeStore?.siteOrigin == store.siteOrigin else { return }
@@ -193,7 +267,10 @@ final class AppSessionStore {
             metricsErrorMessage = "Session expired for \(store.storeName). Sign in again from the store switcher."
         } catch let CommeraAPIError.serverErrors(_, errors) {
             metricsErrorMessage = errors.first?.message ?? "Store returned an error while loading metrics."
+        } catch CommeraAPIError.offline {
+            if homeMetrics == nil { metricsErrorMessage = CommeraAPIError.offline.userMessage }
         } catch {
+            guard !Task.isCancelled else { return }
             metricsErrorMessage = "Could not reach \(store.hostDisplay): \(error.localizedDescription)"
         }
     }
@@ -306,6 +383,7 @@ final class AppSessionStore {
         } else {
             try? await credentialStore.removeCredential(for: store.siteOrigin)
         }
+        saved.removeAll(for: store.siteOrigin)
 
         await loadMetrics()
     }
@@ -327,6 +405,7 @@ final class AppSessionStore {
             oauthClient: oauthConfig != nil ? oauthClient : nil
         )
 
+        saved.removeAll(for: discovery.siteOrigin)
         do {
             let home = try await apiClient.request(.getHome, as: AdminHomeResponse.self)
             let overview = try? await apiClient.request(.getOverview, as: AdminOverviewResponse.self)

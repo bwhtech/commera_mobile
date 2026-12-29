@@ -202,8 +202,8 @@ struct SearchView: View {
         Group {
             if isLoading {
                 if !hasResults && trimmedQuery.isEmpty {
-                    CommeraLoadingView(title: "Loading your store")
-                        .padding(.vertical, 56)
+                    LoadingSkeletonView(title: "Loading your store")
+                        .padding(.vertical, CommeraTheme.Spacing.lg)
                 } else if !hasResults {
                     ProgressView()
                         .frame(maxWidth: .infinity)

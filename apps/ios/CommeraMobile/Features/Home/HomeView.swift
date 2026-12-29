@@ -49,6 +49,8 @@ struct HomeView: View {
             .refreshable {
                 await sessionStore.loadMetrics()
             }
+            .fadesInAfter(isLoading: sessionStore.homeMetrics == nil && sessionStore.metricsErrorMessage == nil)
+            .savedDataBanner(isShown: sessionStore.isStoreUnreachable && sessionStore.homeMetrics != nil)
             .overlay(alignment: .top) {
                 LinearGradient(colors: [CommeraTheme.Colors.paper, CommeraTheme.Colors.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: CommeraTheme.Spacing.sm)
@@ -97,8 +99,7 @@ struct HomeView: View {
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .frame(maxWidth: .infinity, minHeight: 44)
         } else {
-            CommeraLoadingView(title: "Loading store")
-                .padding(.top, 48)
+            LoadingSkeletonView(title: "Loading store", layout: .home)
         }
     }
 

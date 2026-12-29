@@ -22,7 +22,7 @@ struct NotificationsSheet: View {
                 }
 
                 if viewModel.notifications.isEmpty && !viewModel.hasLoaded {
-                    CommeraLoadingView(title: "Loading notifications", size: 72)
+                    LoadingSkeletonView(title: "Loading notifications", rows: 2)
                 } else {
                     VStack(spacing: 0) {
                         if viewModel.hasFailed {
