@@ -9,10 +9,19 @@ struct SavedResponsesTests {
 
     @Test("Forgets only the store that signed out")
     func removesOneStore() {
+        saved.open(for: "https://shop.example.com")
         saved.save(Data("a".utf8), for: url)
         saved.removeAll(for: "https://other.example.com")
         #expect(saved.data(for: url) == Data("a".utf8))
         saved.removeAll(for: "https://shop.example.com")
+        #expect(saved.data(for: url) == nil)
+    }
+
+    @Test("Doesn't keep a reply that lands after sign-out")
+    func lateReply() {
+        saved.open(for: "https://shop.example.com")
+        saved.removeAll(for: "https://shop.example.com")
+        saved.save(Data("late".utf8), for: url)
         #expect(saved.data(for: url) == nil)
     }
 
@@ -23,6 +32,7 @@ struct SavedResponsesTests {
         await #expect(throws: CommeraAPIError.unexpectedStatusCode(504)) {
             try await client.request(.getHome, as: AdminHomeResponse.self)
         }
+        saved.open(for: configuration.siteOrigin)
         let address = try #require(CommeraEndpoint.orders(pageLength: 1).url(relativeTo: configuration.baseURL))
         saved.save(Data(#"{"data":{"orders":[],"total":7}}"#.utf8), for: address)
         #expect(try await client.request(.orders(pageLength: 1), as: OrderListPage.self).total == 7)

@@ -37,6 +37,7 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
         self.saved = saved
         self.savedOnly = savedOnly
         self.onReachable = onReachable
+        if !savedOnly { saved?.open(for: configuration.siteOrigin) }
         self.decoder = JSONDecoder()
         self.encoder = JSONEncoder()
     }
@@ -114,8 +115,10 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
                (try? await oauthClient.refreshTokens(for: oauthConfiguration)) != nil {
                 return try await performRequest(endpoint, method: method, body: body, as: type, allowUnauthorizedRetry: false)
             }
+            saved?.removeAll(for: configuration.siteOrigin)
             throw CommeraAPIError.unauthorized
         }
+        if httpResponse.statusCode == 403 { saved?.remove(url) }
 
         guard (200 ..< 300).contains(httpResponse.statusCode) else {
             if let errorEnvelope = try? decoder.decode(CommeraErrorEnvelope.self, from: data) {

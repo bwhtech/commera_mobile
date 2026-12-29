@@ -13,14 +13,22 @@ public struct SavedResponses: Sendable {
         try? Data(contentsOf: file(for: url))
     }
 
+    /// Allows saving for a store until `removeAll`, so a reply that lands after sign-out isn't kept.
+    public func open(for siteOrigin: String) {
+        try? FileManager.default.createDirectory(at: folder(for: siteOrigin), withIntermediateDirectories: true)
+    }
+
     public func save(_ data: Data, for url: URL) {
         let file = file(for: url)
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         #if os(iOS)
         try? data.write(to: file, options: [.atomic, .completeFileProtection])
         #else
         try? data.write(to: file, options: .atomic)
         #endif
+    }
+
+    public func remove(_ url: URL) {
+        try? FileManager.default.removeItem(at: file(for: url))
     }
 
     public func removeAll(for siteOrigin: String) {
