@@ -138,6 +138,8 @@ class RepositoriesTest {
             assertEquals(79650.0, payload.salesToday)
             assertEquals("Revenue", payload.metrics[0].label)
             assertEquals(2, payload.metrics[0].series.size)
+            assertEquals(listOf("Nov", "Dec"), payload.metrics[0].days.map { it.label })
+            assertEquals(listOf("7", "12"), payload.metrics[1].days.map { it.formattedValue })
             assertTrue(payload.metrics[3].series.isEmpty())
             assertTrue(payload.metrics.all { it.priorSeries.isEmpty() })
             assertEquals(listOf("Nov", "Nov", "Nov", "Dec"), payload.axisLabels)

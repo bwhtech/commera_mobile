@@ -134,6 +134,7 @@ class LiveMetricsRepository(
                     deltaPercent = revenueDelta,
                     series = salesSeries,
                     priorSeries = emptyList(),
+                    days = revenueReport?.months.orEmpty().map { MetricDay(it.label, CurrencyFormatter.format(it.revenue, currency)) },
                 ),
                 MetricSummary(
                     kind = MetricKind.ORDERS,
@@ -143,6 +144,7 @@ class LiveMetricsRepository(
                     deltaPercent = ordersDelta,
                     series = ordersSeries,
                     priorSeries = emptyList(),
+                    days = revenueReport?.months.orEmpty().map { MetricDay(it.label, CurrencyFormatter.formatInteger(it.orders)) },
                 ),
                 MetricSummary(
                     kind = MetricKind.SESSIONS,
@@ -228,6 +230,10 @@ class DemoMetricsRepository : MetricsRepository {
         val firstDay = LocalDate.now().minusDays(29)
         val dayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.US)
 
+        fun makeDays(series: List<Double>, total: Double, format: (Double) -> String) = series.mapIndexed { index, value ->
+            MetricDay(firstDay.plusDays(index.toLong()).format(dayFormat), format(total * value / series.sum()))
+        }
+
         val metrics = listOf(
             MetricSummary(
                 kind = MetricKind.TOTAL_SALES,
@@ -237,6 +243,7 @@ class DemoMetricsRepository : MetricsRepository {
                 deltaPercent = 18.4,
                 series = salesSeries,
                 priorSeries = emptyList(),
+                days = makeDays(salesSeries, sales) { CurrencyFormatter.format(it, store.currencyCode) },
             ),
             MetricSummary(
                 kind = MetricKind.ORDERS,
@@ -246,6 +253,7 @@ class DemoMetricsRepository : MetricsRepository {
                 deltaPercent = 12.0,
                 series = ordersSeries,
                 priorSeries = emptyList(),
+                days = makeDays(ordersSeries, orders.toDouble()) { CurrencyFormatter.formatInteger(it.roundToInt()) },
             ),
             MetricSummary(
                 kind = MetricKind.SESSIONS,
