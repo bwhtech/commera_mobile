@@ -63,6 +63,7 @@ import com.commera.mobile.core.orders.OrderLineItem
 import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.support.CommeraDateParser
 import com.commera.mobile.core.support.CurrencyFormatter
+import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
@@ -425,6 +426,7 @@ private fun OrderProgress(order: OrderDetail) {
     val payment = order.paymentLabel to order.isPaid
     val shipping = when {
         shipped -> "Shipped"
+        order.fulfilmentStateKey == "awaiting_payment" -> OrderTabFilter.TO_SHIP.title
         else -> order.fulfilmentLabel
     } to shipped
     val delivery = (if (delivered) "Delivered" else "To deliver") to delivered
@@ -468,7 +470,12 @@ private fun OrderItemsSection(
     currency: String,
 ) {
     Column {
-        Text(text = title, color = CommeraThemeTokens.colors.ink, style = MaterialTheme.typography.titleLarge, modifier = Modifier.asHeading())
+        Text(
+            text = title,
+            color = CommeraThemeTokens.colors.ink,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.asHeading().padding(bottom = CommeraSpacing.xs),
+        )
         items.forEach { OrderLineItemRow(item = it, currency = currency) }
     }
 }

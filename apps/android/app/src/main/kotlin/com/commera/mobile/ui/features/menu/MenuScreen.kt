@@ -2,12 +2,14 @@ package com.commera.mobile.ui.features.menu
 
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,22 +18,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,19 +42,21 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
-import com.commera.mobile.ui.components.MenuRow
 import com.commera.mobile.ui.components.CommeraMark
-import com.commera.mobile.ui.components.MerchantSection
+import com.commera.mobile.ui.components.MenuRow
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.components.fadesUnderHeader
 import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.flow.Flow
@@ -149,8 +154,7 @@ fun MenuScreen(
                 iconRes = R.drawable.ic_commera_settings2,
                 onClick = onOpenPushSettings,
             )
-            Spacer(Modifier.height(CommeraSpacing.sm))
-            AppearanceCard()
+            AppearanceRow()
         }
 
         MerchantHairlineDivider()
@@ -195,57 +199,58 @@ fun MenuScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppearanceCard() {
+private fun AppearanceRow() {
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val current = session.appearance
+    var isOpen by remember { mutableStateOf(false) }
 
     val icon = when (current) {
-        AppAppearance.SYSTEM -> Icons.Outlined.BrightnessAuto
+        AppAppearance.SYSTEM -> Icons.Outlined.Contrast
         AppAppearance.LIGHT -> Icons.Outlined.LightMode
         AppAppearance.DARK -> Icons.Outlined.DarkMode
     }
 
-    MerchantSection {
-        Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-            ) {
-                Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.width(34.dp).height(22.dp))
-                Text(
-                    text = "Appearance",
-                    color = colors.ink,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
+            .clickable(role = Role.DropdownList) { isOpen = true },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+    ) {
+        Icon(icon, null, Modifier.width(34.dp).height(22.dp), tint = colors.ink)
+        Text(
+            text = "Appearance",
+            color = colors.ink,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            modifier = Modifier.weight(1f),
+        )
+        Box {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
+                Text(current.title, color = colors.sub, style = MaterialTheme.typography.bodyLarge)
+                Icon(painterResource(R.drawable.ic_commera_chevron_down), null, Modifier.size(15.dp), tint = colors.sub)
             }
-
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                AppAppearance.entries.forEachIndexed { idx, mode ->
-                    SegmentedButton(
-                        selected = current == mode,
-                        icon = {},
-                        onClick = { session.updateAppearance(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, AppAppearance.entries.size),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = colors.ink,
-                            activeContentColor = colors.paper,
-                            activeBorderColor = colors.ink,
-                            inactiveContainerColor = colors.paper,
-                            inactiveContentColor = colors.ink,
-                            inactiveBorderColor = colors.line,
-                        ),
-                        modifier = Modifier.testTag("appearance_${mode.wireValue}"),
-                    ) {
-                        BasicText(
-                            text = mode.title,
-                            style = MaterialTheme.typography.labelLarge.copy(color = if (current == mode) colors.paper else colors.ink),
-                            autoSize = TextAutoSize.StepBased(9.sp, 14.sp),
-                            maxLines = 1,
-                        )
-                    }
+            DropdownMenu(
+                expanded = isOpen,
+                onDismissRequest = { isOpen = false },
+                shape = RoundedCornerShape(CommeraRadii.card),
+                containerColor = colors.paper,
+                border = BorderStroke(1.dp, colors.line),
+            ) {
+                AppAppearance.entries.forEach { mode ->
+                    DropdownMenuItem(
+                        text = { Text(mode.title, style = MaterialTheme.typography.bodyLarge) },
+                        trailingIcon = {
+                            if (mode == current) Icon(painterResource(R.drawable.ic_commera_check), null, Modifier.size(18.dp), tint = colors.ink)
+                        },
+                        onClick = {
+                            isOpen = false
+                            session.updateAppearance(mode)
+                        },
+                        modifier = Modifier.semantics { selected = mode == current }.testTag("appearance_${mode.wireValue}"),
+                    )
                 }
             }
         }

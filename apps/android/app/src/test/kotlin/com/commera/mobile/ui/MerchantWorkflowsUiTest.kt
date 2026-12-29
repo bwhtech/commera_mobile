@@ -231,10 +231,12 @@ class MerchantWorkflowsUiTest {
             composeRule.onAllNodesWithText("Appearance").fetchSemanticsNodes().isNotEmpty()
         }
 
+        composeRule.onNodeWithText("Appearance").performClick()
         composeRule.onNodeWithTag("appearance_dark").performClick()
         composeRule.runOnIdle {
             assertEquals(AppAppearance.DARK, session.appearance)
         }
+        composeRule.onNodeWithText("Appearance").performClick()
         composeRule.onNodeWithTag("appearance_light").performClick()
         composeRule.runOnIdle {
             assertEquals(AppAppearance.LIGHT, session.appearance)
