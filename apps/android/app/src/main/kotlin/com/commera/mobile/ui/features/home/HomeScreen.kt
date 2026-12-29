@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
@@ -399,23 +401,28 @@ private fun AttentionSection(
 ) {
     val colors = CommeraThemeTokens.colors
     val (toShip, unpaid, lowStock) = payload.attention
-    val avatarCount = if (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale >= 1.3f) 1 else 3
+    val pileSize = if (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale >= 1.3f) 1 else 3
+    val pileWidth = if (pileSize == 1) 56.dp else 72.dp
     val rows = buildList<@Composable () -> Unit> {
         if (toShip > 0) add {
             AttentionPreviewRow(
                 title = if (toShip == 1) "1 order to ship" else "$toShip orders to ship",
-                names = preview.toShip.take(avatarCount).map { it.customerName.substringBefore(' ') },
+                names = preview.toShip.take(pileSize).map { it.customerName.substringBefore(' ') },
                 total = toShip,
                 onClick = { onOpenOrders(OrderTabFilter.TO_SHIP) },
-            ) { preview.toShip.take(avatarCount).forEach { CustomerInitials(it.customerName, colors.tint) } }
+                photos = preview.toShip.take(pileSize).map { order -> { AttentionOrderTile(order, colors.tint) } },
+                pileWidth = pileWidth,
+            )
         }
         if (unpaid > 0) add {
             AttentionPreviewRow(
                 title = if (unpaid == 1) "1 unpaid order" else "$unpaid unpaid orders",
-                names = preview.unpaid.take(avatarCount).map { it.customerName.substringBefore(' ') },
+                names = preview.unpaid.take(pileSize).map { it.customerName.substringBefore(' ') },
                 total = unpaid,
                 onClick = { onOpenOrders(OrderTabFilter.UNPAID) },
-            ) { preview.unpaid.take(avatarCount).forEach { CustomerInitials(it.customerName, colors.rose) } }
+                photos = preview.unpaid.take(pileSize).map { order -> { AttentionOrderTile(order, colors.rose) } },
+                pileWidth = pileWidth,
+            )
         }
         if (lowStock > 0) add {
             AttentionPreviewRow(
@@ -423,16 +430,9 @@ private fun AttentionSection(
                 names = preview.lowStock.take(1).map { it.productTitle },
                 total = lowStock,
                 onClick = onOpenLowStock,
-            ) {
-                preview.lowStock.take(avatarCount).forEach {
-                    AuthenticatedProductImage(
-                        path = it.imagePath,
-                        swatchHex = it.swatchHex,
-                        modifier = Modifier.attentionAvatar(colors.paper),
-                        cornerRadius = CommeraRadii.card,
-                    )
-                }
-            }
+                photos = preview.lowStock.take(pileSize).map { sku -> { AttentionPhoto(sku.imagePath, sku.swatchHex) } },
+                pileWidth = pileWidth,
+            )
         }
     }
     Column(
@@ -454,10 +454,7 @@ private fun AttentionSection(
                     modifier = Modifier.padding(vertical = CommeraSpacing.md),
                 )
             }
-            rows.forEachIndexed { index, row ->
-                if (index > 0) MerchantHairlineDivider()
-                row()
-            }
+            rows.forEach { it() }
         }
     }
 }
@@ -468,25 +465,25 @@ private fun AttentionPreviewRow(
     names: List<String>,
     total: Int,
     onClick: () -> Unit,
-    avatars: @Composable () -> Unit,
+    photos: List<@Composable () -> Unit>,
+    pileWidth: Dp,
 ) {
     val colors = CommeraThemeTokens.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 72.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = CommeraSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
     ) {
+        AttentionPile(photos, Modifier.width(pileWidth))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(text = title, color = colors.ink, style = MaterialTheme.typography.titleMedium)
             if (names.isNotEmpty()) {
                 Text(text = namesSummary(names, total), color = colors.sub, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) { avatars() }
         Icon(
             painter = painterResource(R.drawable.ic_commera_chevron_right),
             contentDescription = null,
@@ -502,23 +499,47 @@ private fun namesSummary(names: List<String>, total: Int): String {
     return if (more > 0) "${shown.joinToString(", ")} and $more more" else shown.joinToString(" and ")
 }
 
-private fun Modifier.attentionAvatar(ring: Color) = size(40.dp).background(ring, CircleShape).padding(2.dp)
+@Composable
+private fun AttentionPile(photos: List<@Composable () -> Unit>, modifier: Modifier) {
+    val colors = CommeraThemeTokens.colors
+    Box(modifier = modifier.clearAndSetSemantics {}) {
+        if (photos.isEmpty()) {
+            Box(Modifier.size(52.dp).background(colors.light, RoundedCornerShape(CommeraRadii.control)))
+        }
+        photos.withIndex().reversed().forEach { (depth, photo) ->
+            Box(
+                Modifier
+                    .offset(x = 13.dp * depth - 2.dp)
+                    .scale(1f - 0.14f * depth)
+                    .background(colors.paper, RoundedCornerShape(CommeraRadii.control + 2.dp))
+                    .padding(2.dp),
+            ) { photo() }
+        }
+    }
+}
 
 @Composable
-private fun CustomerInitials(name: String, fill: Color) {
-    val colors = CommeraThemeTokens.colors
+private fun AttentionPhoto(path: String?, swatchHex: String?) {
+    AuthenticatedProductImage(
+        path = path,
+        swatchHex = swatchHex,
+        modifier = Modifier.size(52.dp),
+        cornerRadius = CommeraRadii.control,
+    )
+}
+
+@Composable
+private fun AttentionOrderTile(order: OrderListItem, fill: Color) {
+    if (order.imagePath != null) return AttentionPhoto(order.imagePath, null)
     Box(
-        modifier = Modifier.attentionAvatar(colors.paper).background(fill, CircleShape).clearAndSetSemantics {},
+        modifier = Modifier.size(52.dp).background(fill, RoundedCornerShape(CommeraRadii.control)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = name.split(' ').filter { it.isNotEmpty() }.let { listOfNotNull(it.firstOrNull(), it.drop(1).lastOrNull()) }
+            text = order.customerName.split(' ').filter { it.isNotEmpty() }.let { listOfNotNull(it.firstOrNull(), it.drop(1).lastOrNull()) }
                 .joinToString("") { it.take(1).uppercase() },
-            color = colors.ink,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = with(LocalDensity.current) { 13.dp.toSp() },
-                fontWeight = FontWeight.SemiBold,
-            ),
+            color = CommeraThemeTokens.colors.ink,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = with(LocalDensity.current) { 17.dp.toSp() }),
         )
     }
 }
