@@ -7,6 +7,9 @@ import com.commera.mobile.core.networking.StoreHttp
 import com.commera.mobile.core.orders.LiveOrdersRepository
 import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.support.CommeraMediaUrlResolver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -18,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.TimeUnit
 
 class StoreHttpTest {
     @get:Rule
@@ -64,6 +68,37 @@ class StoreHttpTest {
         assertEquals(3, saved.fetchOrders(OrderListQuery()).total)
         http.removeSaved(configuration.siteOrigin)
         assertTrue(runCatching { saved.fetchOrders(OrderListQuery()) }.isFailure)
+    }
+
+    @Test
+    fun forgetsTheStoreWhenAccessIsRevoked() = runBlocking {
+        server.enqueue(orders(3))
+        server.enqueue(orders(4))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.enqueue(MockResponse().setResponseCode(401))
+        val older = OrderListQuery(start = 50)
+        live.fetchOrders(OrderListQuery())
+        live.fetchOrders(older)
+
+        runCatching { live.fetchOrders(OrderListQuery()) }
+        assertTrue(runCatching { saved.fetchOrders(OrderListQuery()) }.isFailure)
+        assertEquals(4, saved.fetchOrders(older).total)
+
+        runCatching { live.fetchOrders(OrderListQuery()) }
+        assertTrue(runCatching { saved.fetchOrders(older) }.isFailure)
+    }
+
+    @Test
+    fun doesNotKeepAReplyThatLandsAfterSignOut() = runBlocking {
+        server.enqueue(orders(3).throttleBody(8, 100, TimeUnit.MILLISECONDS))
+        val reply = async(Dispatchers.IO) { runCatching { live.fetchOrders(OrderListQuery()) } }
+        server.takeRequest()
+        delay(150)
+        http.removeSaved(configuration.siteOrigin)
+
+        assertTrue(reply.await().isFailure)
+        assertTrue(runCatching { saved.fetchOrders(OrderListQuery()) }.isFailure)
+        assertFalse(http.isUnreachable.value)
     }
 
     @Test
