@@ -22,9 +22,9 @@ final class ProductsViewModel {
         listings.filter(tab.matches)
     }
 
-    /// `7 sizes low on stock`.
+    /// `7 items low on stock`.
     var lowStockBannerText: String {
-        "\(lowStockSKUs.count) \(lowStockSKUs.count == 1 ? "size" : "sizes") low on stock"
+        "\(lowStockSKUs.count) \(lowStockSKUs.count == 1 ? "item" : "items") low on stock"
     }
 
     /// Loads the catalogue from `repository`. Shows the loading state only on the first load;

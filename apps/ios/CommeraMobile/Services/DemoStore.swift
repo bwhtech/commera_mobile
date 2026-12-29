@@ -1,4 +1,3 @@
-#if DEBUG
 import CommeraCore
 
 struct DemoStore {
@@ -9,10 +8,9 @@ struct DemoStore {
         clientID: "demo",
         currencyCode: "USD",
         locationName: "Portland",
-        authMode: .oauthPKCE
+        isDemo: true
     )
     let orders = DemoOrdersRepository()
     let catalog = DemoCatalogRepository()
     let metrics = DemoMetricsRepository()
 }
-#endif

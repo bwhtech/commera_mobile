@@ -29,6 +29,17 @@ final class QuickActionsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Search orders"].waitForExistence(timeout: 5))
     }
 
+    func testSwipingBackFromOrdersToShipReturnsHome() {
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'orders to ship'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Search orders"].waitForExistence(timeout: 5))
+        XCTAssertTrue(orderRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["To ship"].firstMatch.isSelected)
+        swipeBack()
+        XCTAssertTrue(app.buttons["Search store"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Search orders"].exists)
+    }
+
     func testHoldingAProductAddsStock() {
         app.buttons["Products"].firstMatch.tap()
         let product = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dome Pendant'")).firstMatch

@@ -55,16 +55,18 @@ final class AppSessionStore {
         activeStore = restored.activeStore
 
         #if DEBUG
-        if let demoStore {
+        if ProcessInfo.processInfo.arguments.contains("-demoStore") {
             stores = [demoStore.account]
             activeStore = demoStore.account
         }
         #endif
     }
 
-    #if DEBUG
-    @ObservationIgnored private let demoStore = ProcessInfo.processInfo.arguments.contains("-demoStore") ? DemoStore() : nil
-    #endif
+    @ObservationIgnored private lazy var demoStore = DemoStore()
+
+    private var activeDemoStore: DemoStore? {
+        activeStore?.isDemo == true ? demoStore : nil
+    }
 
     // MARK: Shared repository factories
 
@@ -74,23 +76,17 @@ final class AppSessionStore {
     }
 
     func makeOrdersRepository() -> any OrdersRepositoryProtocol {
-        #if DEBUG
-        if let demoStore { return demoStore.orders }
-        #endif
+        if let activeDemoStore { return activeDemoStore.orders }
         return LiveOrdersRepository(client: activeClient)
     }
 
     func makeCatalogRepository() -> any CatalogRepositoryProtocol {
-        #if DEBUG
-        if let demoStore { return demoStore.catalog }
-        #endif
+        if let activeDemoStore { return activeDemoStore.catalog }
         return LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
     }
 
     private func makeMetricsRepository() -> any MetricsRepositoryProtocol {
-        #if DEBUG
-        if let demoStore { return demoStore.metrics }
-        #endif
+        if let activeDemoStore { return activeDemoStore.metrics }
         return LiveMetricsRepository(clientFactory: makeClientFactory())
     }
 
@@ -103,11 +99,9 @@ final class AppSessionStore {
     /// Same-origin requests carry the active store's Authorization header; other origins never do.
     /// Returns `nil` for an empty path, or a relative path without a connected store.
     func makeAuthorizedImageURLRequest(for path: String) async -> URLRequest? {
-        #if DEBUG
-        if demoStore != nil {
+        if activeDemoStore != nil {
             return Bundle.main.url(forResource: path, withExtension: "webp").map { URLRequest(url: $0) }
         }
-        #endif
         guard let store = activeStore, let baseURL = store.siteURL else {
             guard let url = URL(string: path), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
                 return nil
@@ -202,6 +196,13 @@ final class AppSessionStore {
         } catch {
             metricsErrorMessage = "Could not reach \(store.hostDisplay): \(error.localizedDescription)"
         }
+    }
+
+    func signInDemoStore() async {
+        errorMessage = nil
+        demoStore = DemoStore()
+        stores = [demoStore.account] + stores.filter { !$0.isDemo }
+        await selectStore(demoStore.account)
     }
 
     func selectStore(_ store: StoreAccount) async {
@@ -380,6 +381,7 @@ final class AppSessionStore {
             clientID: store.clientID,
             currencyCode: payload.currency,
             locationName: store.locationName,
+            isDemo: store.isDemo,
             authMode: store.authMode,
             lastSignedInAt: store.lastSignedInAt
         )

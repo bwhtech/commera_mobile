@@ -11,6 +11,8 @@ struct MenuView: View {
     let onOpenDestination: (DashboardDestination) -> Void
     var onOpenScanner: () -> Void = {}
 
+    @State private var isConfirmingSignOut = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
@@ -52,6 +54,10 @@ struct MenuView: View {
                         openURL(URL(string: "https://commera.app/report/")!)
                     }
                 }
+
+                Divider().merchantHairline()
+
+                signOutRow
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)
             .padding(.top, CommeraTheme.Spacing.sm)
@@ -60,6 +66,34 @@ struct MenuView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.large)
+    }
+
+    private var signOutRow: some View {
+        Button {
+            isConfirmingSignOut = true
+        } label: {
+            HStack(spacing: CommeraTheme.Spacing.md) {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .font(.title3)
+                    .frame(width: 34)
+                    .accessibilityHidden(true)
+                Text("Sign out")
+                    .font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(CommeraTheme.Colors.bad)
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog("Sign out?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) {
+                guard let store = sessionStore.activeStore else { return }
+                Task { await sessionStore.removeStore(store) }
+            }
+        } message: {
+            Text("You'll need to sign in again to manage this store.")
+        }
     }
 
     private var storeRow: some View {

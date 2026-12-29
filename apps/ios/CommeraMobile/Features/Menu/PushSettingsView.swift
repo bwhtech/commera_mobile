@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 /// Notification settings (prototype `sheet:settings`): per-type merchant toggles,
-/// then APNs permission, device token status and the target store.
+/// then APNs permission and the target store.
 struct PushSettingsView: View {
     @Environment(PushNotificationManager.self) private var pushManager
     @Environment(AppSessionStore.self) private var sessionStore
@@ -33,19 +33,6 @@ struct PushSettingsView: View {
 
                 VStack(spacing: 0) {
                     valueRow("Permission", value: pushManager.statusLabel)
-
-                    if let tokenHex = pushManager.deviceTokenHex {
-                        rowDivider
-                        HStack {
-                            Text("APNs token")
-                                .foregroundStyle(CommeraTheme.Colors.ink)
-                            Spacer()
-                            Text("\(tokenHex.prefix(12))…")
-                                .font(.footnote.monospaced())
-                                .foregroundStyle(CommeraTheme.Colors.sub)
-                        }
-                        .rowFrame()
-                    }
 
                     if !isAuthorized {
                         rowDivider

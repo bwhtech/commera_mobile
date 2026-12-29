@@ -9,18 +9,14 @@ struct HomeView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(NotificationsViewModel.self) private var notifications
 
-    let onSelectOrdersTab: () -> Void
-    let onSelectProductsTab: () -> Void
     let onOpenStoreSwitcher: () -> Void
     let onOpenPushSettings: () -> Void
-    /// Orders to ship → `.toShip`, Unpaid orders → `.unpaid`. Called before `onSelectOrdersTab`.
-    var onSelectOrdersFilter: (OrderTabFilter) -> Void = { _ in }
+    var onOpenOrders: (OrderTabFilter) -> Void = { _ in }
+    var onOpenProducts: (ProductTabFilter) -> Void = { _ in }
     let onOpenSearch: () -> Void
     /// Top product row: opens the product search on that title.
     let onSelectTopProduct: (String) -> Void
-    /// Low stock row. Called before `onSelectProductsTab`.
-    var onSelectLowStock: () -> Void = {}
-    /// Order tapped in the Home-presented `NotificationsSheet`. Called before `onSelectOrdersTab`.
+    /// Order tapped in the Home-presented `NotificationsSheet`.
     var onOpenOrder: (String) -> Void = { _ in }
 
     @State private var isShowingNotifications = false
@@ -68,16 +64,10 @@ struct HomeView: View {
         .sheet(isPresented: $isShowingNotifications, onDismiss: runActionAfterNotifications) {
             NotificationsSheet(
                 onSelectOrder: { orderID in
-                    actionAfterNotifications = {
-                        onOpenOrder(orderID)
-                        onSelectOrdersTab()
-                    }
+                    actionAfterNotifications = { onOpenOrder(orderID) }
                 },
                 onSelectLowStock: { _ in
-                    actionAfterNotifications = {
-                        onSelectLowStock()
-                        onSelectProductsTab()
-                    }
+                    actionAfterNotifications = { onOpenProducts(.lowStock) }
                 },
                 onOpenSettings: {
                     actionAfterNotifications = onOpenPushSettings
@@ -93,7 +83,7 @@ struct HomeView: View {
 
             VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
                 sectionTitle("Needs attention")
-                AttentionSectionView(payload: payload, onOpenOrders: openOrders, onOpenLowStock: openLowStock)
+                AttentionSectionView(payload: payload, onOpenOrders: onOpenOrders, onOpenLowStock: { onOpenProducts(.lowStock) })
             }
 
             if !payload.topProducts.isEmpty {
@@ -153,12 +143,11 @@ struct HomeView: View {
 
     private func salesSection(payload: HomeMetricsPayload, activeMetric: MetricSummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
                 Text(activeMetric.label)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.sub)
-
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !activeMetric.series.isEmpty {
                     Text(payload.range.displayLabel)
@@ -167,7 +156,7 @@ struct HomeView: View {
                 }
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.md) {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
                 Text(activeMetric.formattedValue)
                     .font(.largeTitle.bold())
                     .foregroundStyle(CommeraTheme.Colors.ink)
@@ -217,7 +206,7 @@ struct HomeView: View {
             HStack {
                 sectionTitle("Top products")
                 Spacer()
-                Button("View all", action: onSelectProductsTab)
+                Button("View all") { onOpenProducts(.all) }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.hot)
                     .frame(minHeight: 44)
@@ -252,16 +241,6 @@ struct HomeView: View {
         action?()
     }
 
-    private func openOrders(_ filter: OrderTabFilter) {
-        onSelectOrdersFilter(filter)
-        onSelectOrdersTab()
-    }
-
-    private func openLowStock() {
-        onSelectLowStock()
-        onSelectProductsTab()
-    }
-
     private func selectMetric(_ kind: MetricKind) {
         withAnimation(.snappy) {
             sessionStore.selectedMetricKind = kind
@@ -274,8 +253,6 @@ struct HomeView: View {
 
     NavigationStack {
         HomeView(
-            onSelectOrdersTab: {},
-            onSelectProductsTab: {},
             onOpenStoreSwitcher: {},
             onOpenPushSettings: {},
             onOpenSearch: {},

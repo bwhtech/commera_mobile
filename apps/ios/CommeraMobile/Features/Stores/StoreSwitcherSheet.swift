@@ -25,7 +25,7 @@ struct StoreSwitcherSheet: View {
                                             .font(.body.bold())
                                             .foregroundStyle(CommeraTheme.Colors.ink)
 
-                                        Text("Live")
+                                        Text(store.isDemo ? "Demo" : "Live")
                                             .font(.caption.bold())
                                             .foregroundStyle(CommeraTheme.Colors.good)
                                             .padding(.horizontal, 6)
@@ -87,11 +87,11 @@ struct StoreSwitcherSheet: View {
                 }
             }
             .confirmationDialog(
-                "Sign out of store?",
+                "Sign out?",
                 item: $storePendingRemoval,
                 titleVisibility: .visible
             ) { store in
-                Button("Sign out of \(store.storeName)", role: .destructive) {
+                Button("Sign out", role: .destructive) {
                     removeStore(store)
                 }
             } message: { _ in

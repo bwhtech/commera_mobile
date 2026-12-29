@@ -10,14 +10,16 @@ struct ProductsView: View {
     let onOpenScanner: () -> Void
 
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(\.isPresented) private var isPresented
     @State private var restockSKU: FlatInventorySKU?
     @State private var editedListing: ProductListing?
     @Namespace private var photoNamespace
 
-    private let gridColumns = [
-        GridItem(.flexible(), spacing: 14, alignment: .top),
-        GridItem(.flexible(), spacing: 14, alignment: .top)
-    ]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var gridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,8 +44,8 @@ struct ProductsView: View {
             }
         }
         .background(CommeraTheme.Colors.paper)
-        .navigationTitle("Products")
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(isPresented ? .visible : .hidden, for: .navigationBar)
         .task(id: sessionStore.activeStore?.siteOrigin) {
             await viewModel.load(
                 using: sessionStore.makeCatalogRepository(),
@@ -73,6 +75,8 @@ struct ProductsView: View {
             Text("Products")
                 .font(.largeTitle.bold())
                 .kerning(-0.6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .accessibilityAddTraits(.isHeader)
 

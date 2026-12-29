@@ -10,7 +10,7 @@ struct OrderItemsCard: View {
     var body: some View {
         OrderPanel(spacing: 6) {
             Text(title)
-                .font(.title3.bold())
+                .font(.headline)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .accessibilityAddTraits(.isHeader)
 

@@ -98,13 +98,12 @@ struct ShipOrderView: View {
         let allSelected = selectedCount == totalCount && totalCount > 0
 
         return OrderPanel(spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
                 Text("Package \(order.packages.count + 1) (\(selectedCount))")
                     .font(.headline)
                     .foregroundStyle(CommeraTheme.Colors.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: CommeraTheme.Spacing.sm)
 
                 if items.count > 1 || totalCount > 1 {
                     Button(allSelected ? "Unselect all" : "Select all") {
@@ -151,7 +150,7 @@ struct ShipOrderView: View {
 
     private var shippingDetailsCard: some View {
         OrderPanel(spacing: 0) {
-            HStack(spacing: CommeraTheme.Spacing.md) {
+            AdaptiveRow(alignment: .center, spacing: CommeraTheme.Spacing.md) {
                 Text("Carrier")
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -179,7 +178,7 @@ struct ShipOrderView: View {
             }
             .frame(minHeight: 48)
 
-            HStack(spacing: CommeraTheme.Spacing.xl) {
+            AdaptiveRow(alignment: .center, spacing: CommeraTheme.Spacing.xl) {
                 Text("Tracking")
 
                 TextField("Optional", text: $trackingNumber)

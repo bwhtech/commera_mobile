@@ -10,6 +10,7 @@ struct OrdersView: View {
     let onOpenSearch: () -> Void
 
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(\.isPresented) private var isPresented
     @State private var isShowingFilterSheet = false
 
     var body: some View {
@@ -41,7 +42,8 @@ struct OrdersView: View {
             }
         }
         .background(CommeraTheme.Colors.paper)
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(isPresented ? .visible : .hidden, for: .navigationBar)
         .task(id: reloadKey) {
             await viewModel.load(using: sessionStore.makeOrdersRepository(), storeOrigin: storeOrigin)
         }
@@ -64,6 +66,8 @@ struct OrdersView: View {
             Text("Orders")
                 .font(.largeTitle.bold())
                 .kerning(-0.6)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)

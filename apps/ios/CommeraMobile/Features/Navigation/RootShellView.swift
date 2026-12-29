@@ -10,6 +10,8 @@ struct RootShellView: View {
     @State private var selectedTab: AppTab = .home
     @State private var ordersViewModel = OrdersViewModel()
     @State private var productsViewModel = ProductsViewModel()
+    @State private var homeOrdersViewModel = OrdersViewModel()
+    @State private var homeProductsViewModel = ProductsViewModel()
     @State private var isShowingStoreSwitcher = false
     @State private var isShowingSignInSheet = false
     @State private var isShowingPushSheet = false
@@ -49,25 +51,32 @@ struct RootShellView: View {
                 Tab(value: AppTab.home) {
                     NavigationStack(path: $homePath) {
                         HomeView(
-                            onSelectOrdersTab: { selectedTab = .orders },
-                            onSelectProductsTab: { selectedTab = .products },
                             onOpenStoreSwitcher: { isShowingStoreSwitcher = true },
                             onOpenPushSettings: { isShowingPushSheet = true },
-                            onSelectOrdersFilter: { filter in
-                                ordersViewModel.selectedTab = filter
+                            onOpenOrders: { filter in
+                                homeOrdersViewModel.clearFilters()
+                                homeOrdersViewModel.selectedTab = filter
+                                homePath.append(HomeListRoute.orders)
+                            },
+                            onOpenProducts: { filter in
+                                homeProductsViewModel.selectedTab = filter
+                                homePath.append(HomeListRoute.products)
                             },
                             onOpenSearch: { homePath.append(SearchRoute.store) },
                             onSelectTopProduct: { title in
                                 homePath.append(SearchRoute.products(.all, query: title))
                             },
-                            onSelectLowStock: {
-                                productsViewModel.selectedTab = .lowStock
-                            },
                             onOpenOrder: { orderID in
-                                ordersPath.append(OrdersRoute.detail(orderID: orderID))
+                                homePath.append(OrdersRoute.detail(orderID: orderID))
                             }
                         )
                         .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                        .navigationDestination(for: HomeListRoute.self) { route in
+                            switch route {
+                            case .orders: ordersList(homeOrdersViewModel, path: $homePath)
+                            case .products: productsList(homeProductsViewModel, path: $homePath)
+                            }
+                        }
                         .modifier(destinations(on: $homePath))
                     }
                 } label: {
@@ -76,13 +85,8 @@ struct RootShellView: View {
 
                 Tab(value: AppTab.orders) {
                     NavigationStack(path: $ordersPath) {
-                        OrdersView(
-                            viewModel: ordersViewModel,
-                            onOpen: { ordersPath.append($0) },
-                            onOpenSearch: { ordersPath.append(SearchRoute.orders(ordersViewModel.query)) }
-                        )
-                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
-                        .modifier(destinations(on: $ordersPath))
+                        ordersList(ordersViewModel, path: $ordersPath)
+                            .modifier(destinations(on: $ordersPath))
                     }
                 } label: {
                     Label(AppTab.orders.title, image: AppTab.orders.iconResource)
@@ -90,13 +94,8 @@ struct RootShellView: View {
 
                 Tab(value: AppTab.products) {
                     NavigationStack(path: $productsPath) {
-                        ProductsView(
-                            viewModel: productsViewModel,
-                            onOpenSearch: { productsPath.append(SearchRoute.products(productsViewModel.selectedTab)) },
-                            onOpenScanner: { productsPath.append(ProductsRoute.scanner(initialBarcode: nil)) }
-                        )
-                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
-                        .modifier(destinations(on: $productsPath))
+                        productsList(productsViewModel, path: $productsPath)
+                            .modifier(destinations(on: $productsPath))
                     }
                 } label: {
                     Label(AppTab.products.title, image: AppTab.products.iconResource)
@@ -162,6 +161,24 @@ struct RootShellView: View {
                 open(shortcut)
             }
         }
+    }
+
+    private func ordersList(_ viewModel: OrdersViewModel, path: Binding<NavigationPath>) -> some View {
+        OrdersView(
+            viewModel: viewModel,
+            onOpen: { path.wrappedValue.append($0) },
+            onOpenSearch: { path.wrappedValue.append(SearchRoute.orders(viewModel.query)) }
+        )
+        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+    }
+
+    private func productsList(_ viewModel: ProductsViewModel, path: Binding<NavigationPath>) -> some View {
+        ProductsView(
+            viewModel: viewModel,
+            onOpenSearch: { path.wrappedValue.append(SearchRoute.products(viewModel.selectedTab)) },
+            onOpenScanner: { path.wrappedValue.append(ProductsRoute.scanner(initialBarcode: nil)) }
+        )
+        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
     }
 
     private func destinations(on path: Binding<NavigationPath>) -> StoreDestinations {

@@ -11,7 +11,7 @@ struct OrderSummaryView: View {
                 .font(.body)
                 .foregroundStyle(CommeraTheme.Colors.sub)
 
-            HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.md) {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
                 Text(order.customerName)
                     .font(.largeTitle.bold())
                     .kerning(-0.6)
@@ -53,7 +53,7 @@ struct OrderSummaryView: View {
     private var progress: some View {
         let steps = steps
         let current = steps.firstIndex { !$0.isDone }
-        return HStack(alignment: .top, spacing: CommeraTheme.Spacing.xs) {
+        return HStack(alignment: .top, spacing: CommeraTheme.Spacing.sm) {
             ForEach(steps.indices, id: \.self) { index in
                 let step = steps[index]
                 let isCurrent = index == current
@@ -65,6 +65,8 @@ struct OrderSummaryView: View {
                         .frame(height: 5)
                     Text(step.label)
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(step.isDone ? CommeraTheme.Colors.ink
                             : !isCurrent ? CommeraTheme.Colors.sub
                             : step.isPayment ? CommeraTheme.Colors.bad : CommeraTheme.Colors.hot)

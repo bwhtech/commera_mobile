@@ -69,6 +69,19 @@ struct StoreSignInView: View {
                     .accessibilityIdentifier("continueStoreURLButton")
                     .buttonStyle(.borderedProminent)
                     .disabled(isBusy)
+
+                    if !sessionStore.stores.contains(where: \.isDemo) {
+                        Button(action: openDemoStore) {
+                            Text("Try demo store")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(CommeraTheme.Colors.ink)
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .overlay { Capsule().stroke(CommeraTheme.Colors.line) }
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isBusy)
+                    }
                 }
             }
             .padding(CommeraTheme.Spacing.lg)
@@ -102,11 +115,22 @@ struct StoreSignInView: View {
                 )
             }
             if signedIn {
-                onSignedIn?()
-                if isModal {
-                    dismiss()
-                }
+                finish()
             }
+        }
+    }
+
+    private func openDemoStore() {
+        Task {
+            await sessionStore.signInDemoStore()
+            finish()
+        }
+    }
+
+    private func finish() {
+        onSignedIn?()
+        if isModal {
+            dismiss()
         }
     }
 

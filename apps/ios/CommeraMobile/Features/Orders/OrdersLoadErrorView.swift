@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown when the first Orders load fails and there is nothing cached to display.
+/// Shown when an order fails to load and there is nothing cached to display.
 struct OrdersLoadErrorView: View {
     let message: String
     let onRetry: () -> Void
@@ -14,7 +14,7 @@ struct OrdersLoadErrorView: View {
                 .foregroundStyle(CommeraTheme.Colors.sub)
                 .accessibilityHidden(true)
 
-            Text("Couldn't load orders")
+            Text("Couldn't load order")
                 .font(.headline)
                 .foregroundStyle(CommeraTheme.Colors.ink)
 

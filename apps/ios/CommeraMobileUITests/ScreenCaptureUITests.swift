@@ -87,6 +87,20 @@ final class ScreenCaptureUITests: XCTestCase {
         try save("20-menu-end")
         tap("Notification settings")
         try save("21-notification-settings")
+        goBack()
+        tap("Sign out")
+        try save("23-sign-out")
+        app.buttons.matching(identifier: "Sign out").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.buttons["Try demo store"].waitForExistence(timeout: 6))
+        try save("24-sign-in")
+        tap("Try demo store")
+        tap("Home")
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'orders to ship'")).firstMatch.tap()
+        try save("25-home-orders-to-ship")
+        goBack()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'low on stock'")).firstMatch.tap()
+        try save("26-home-low-stock")
     }
 
     private var orderRow: XCUIElement {

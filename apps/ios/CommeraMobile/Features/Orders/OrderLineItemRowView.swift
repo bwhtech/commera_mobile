@@ -11,24 +11,25 @@ struct OrderLineItemRowView: View {
             AuthenticatedImageView(path: item.imagePath, swatchHex: item.swatchHex, cornerRadius: 12)
                 .frame(width: 68, height: 68)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.headline)
+            AdaptiveRow(alignment: .center, spacing: CommeraTheme.Spacing.sm) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(CommeraTheme.Colors.ink)
+
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(CommeraTheme.Colors.sub)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Text(item.amount, format: .currency(code: currency))
+                    .fixedSize()
+                    .font(.body)
+                    .monospacedDigit()
                     .foregroundStyle(CommeraTheme.Colors.ink)
-
-                Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(CommeraTheme.Colors.sub)
-                    .lineLimit(2)
             }
-
-            Spacer(minLength: CommeraTheme.Spacing.sm)
-
-            Text(item.amount, format: .currency(code: currency))
-                .fixedSize()
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(CommeraTheme.Colors.ink)
         }
         .padding(.vertical, CommeraTheme.Spacing.sm)
         .accessibilityElement(children: .combine)
