@@ -1,5 +1,11 @@
 package com.commera.mobile.ui.features.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +77,7 @@ import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
+import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
@@ -288,14 +295,22 @@ private fun SalesCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
             ) {
-                BasicText(
-                    text = activeMetric.formattedValue,
+                AnimatedContent(
+                    targetState = activeMetric.formattedValue,
                     modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.displaySmall.copy(color = colors.ink, fontFeatureSettings = "tnum"),
-                    autoSize = TextAutoSize.StepBased(18.sp, MaterialTheme.typography.displaySmall.fontSize),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    transitionSpec = {
+                        fadeIn(tween(160, delayMillis = 70, easing = StrongEaseOut)) togetherWith fadeOut(tween(80)) using SizeTransform(clip = false)
+                    },
+                    label = "salesValue",
+                ) { value ->
+                    BasicText(
+                        text = value,
+                        style = MaterialTheme.typography.displaySmall.copy(color = colors.ink, fontFeatureSettings = "tnum"),
+                        autoSize = TextAutoSize.StepBased(18.sp, MaterialTheme.typography.displaySmall.fontSize),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 TrendBadge(activeMetric.deltaPercent)
             }
 

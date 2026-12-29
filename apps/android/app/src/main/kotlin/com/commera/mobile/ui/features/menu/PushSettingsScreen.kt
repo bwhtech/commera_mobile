@@ -48,7 +48,7 @@ fun PushSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = session.notificationPreferences
 
-    var notificationsGranted by remember { mutableStateOf(true) }
+    var notificationsGranted by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationsGranted = NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
@@ -67,22 +67,6 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                 .padding(CommeraSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
-            MerchantSection {
-                Column {
-                    PushToggleRow(
-                        title = "Orders",
-                        checked = prefs.newOrders,
-                        onCheckedChange = { session.updateNotificationPreferences(prefs.copy(newOrders = it)) },
-                    )
-                    MerchantHairlineDivider()
-                    PushToggleRow(
-                        title = "Low stock",
-                        checked = prefs.lowStock,
-                        onCheckedChange = { session.updateNotificationPreferences(prefs.copy(lowStock = it)) },
-                    )
-                }
-            }
-
             Text(
                 text = "On this phone",
                 color = colors.sub,
@@ -117,6 +101,22 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                             )
                         }
                     }
+                }
+            }
+
+            MerchantSection {
+                Column {
+                    PushToggleRow(
+                        title = "Orders",
+                        checked = prefs.newOrders,
+                        onCheckedChange = { session.updateNotificationPreferences(prefs.copy(newOrders = it)) },
+                    )
+                    MerchantHairlineDivider()
+                    PushToggleRow(
+                        title = "Low stock",
+                        checked = prefs.lowStock,
+                        onCheckedChange = { session.updateNotificationPreferences(prefs.copy(lowStock = it)) },
+                    )
                 }
             }
 
