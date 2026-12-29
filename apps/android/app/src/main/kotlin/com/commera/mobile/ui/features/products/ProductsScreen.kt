@@ -155,7 +155,7 @@ fun ProductsScreen(
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                             item(key = "top") { Spacer(Modifier.height(1.dp)) }
                             when {
-                                state.isLoading && !state.hasLoaded -> {
+                                !state.hasLoaded && (state.isLoading || state.errorMessage == null) -> {
                                     item(key = "loading") {
                                         CommeraLoadingView(
                                             title = "Loading catalog",
