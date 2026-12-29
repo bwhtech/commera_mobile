@@ -8,14 +8,9 @@ struct AttentionSectionView: View {
     let onOpenLowStock: () -> Void
 
     @Environment(AppSessionStore.self) private var sessionStore
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var toShip: [OrderListItem] = []
     @State private var unpaid: [OrderListItem] = []
     @State private var lowStock: [FlatInventorySKU] = []
-
-    private var previewCount: Int {
-        dynamicTypeSize >= .accessibility1 ? 0 : 3
-    }
 
     var body: some View {
         let counts = payload.attention
@@ -30,7 +25,6 @@ struct AttentionSectionView: View {
                 )
             }
             if counts.unpaidOrders > 0 {
-                if counts.ordersToShip > 0 { Divider().merchantHairline() }
                 orderRow(
                     title: counts.unpaidOrders == 1 ? "1 unpaid order" : "\(counts.unpaidOrders) unpaid orders",
                     orders: unpaid,
@@ -40,18 +34,13 @@ struct AttentionSectionView: View {
                 )
             }
             if counts.lowStock > 0 {
-                if counts.ordersToShip + counts.unpaidOrders > 0 { Divider().merchantHairline() }
                 AttentionRowView(
                     title: counts.lowStock == 1 ? "1 item low on stock" : "\(counts.lowStock) items low on stock",
                     names: lowStock.prefix(1).map(\.productTitle),
                     total: counts.lowStock,
+                    previews: lowStock.map { AttentionPreview(id: $0.id, imagePath: $0.imagePath, swatchHex: $0.swatchHex) },
                     action: onOpenLowStock
-                ) {
-                    ForEach(lowStock.prefix(previewCount)) { sku in
-                        AuthenticatedImageView(path: sku.imagePath, swatchHex: sku.swatchHex, cornerRadius: 18)
-                            .attentionPreview()
-                    }
-                }
+                )
             }
             if counts.ordersToShip + counts.unpaidOrders + counts.lowStock == 0 {
                 Text("All caught up. New orders and low stock will show here.")
@@ -75,12 +64,11 @@ struct AttentionSectionView: View {
             title: title,
             names: orders.map { String($0.customerName.prefix { $0 != " " }) },
             total: total,
+            previews: orders.prefix(3).map {
+                AttentionPreview(id: $0.id, imagePath: $0.imagePath, customerName: $0.customerName, fill: fill)
+            },
             action: { onOpenOrders(filter) }
-        ) {
-            ForEach(orders.prefix(previewCount)) { order in
-                CustomerInitialsView(name: order.customerName, fill: fill)
-            }
-        }
+        )
     }
 
     private func firstOrders(_ tab: OrderTabFilter) async -> [OrderListItem] {
