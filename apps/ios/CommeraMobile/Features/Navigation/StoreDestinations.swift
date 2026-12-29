@@ -12,8 +12,8 @@ struct StoreDestinations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .navigationDestination(for: OrdersRoute.self, destination: orderScreen)
-            .navigationDestination(for: ProductsRoute.self, destination: productScreen)
+            .navigationDestination(for: OrdersRoute.self, destination: { orderScreen($0).toolbarVisibility(.hidden, for: .tabBar) })
+            .navigationDestination(for: ProductsRoute.self, destination: { productScreen($0).toolbarVisibility(.hidden, for: .tabBar) })
             .navigationDestination(for: SearchRoute.self) { route in
                 SearchView(
                     route: route,
