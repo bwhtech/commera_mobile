@@ -81,7 +81,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 formattedValue: revenue.formatted(.currency(code: currency)),
                 deltaPercent: revenueDelta,
                 series: salesSeries,
-                priorSeries: []
+                priorSeries: [],
+                days: revenueReport?.months.map { MetricDay(label: $0.label, formattedValue: $0.revenue.formatted(.currency(code: currency))) }
             ),
             MetricSummary(
                 kind: .orders,
@@ -90,7 +91,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 formattedValue: Int(orders).formatted(.number),
                 deltaPercent: ordersDelta,
                 series: ordersSeries,
-                priorSeries: []
+                priorSeries: [],
+                days: revenueReport?.months.map { MetricDay(label: $0.label, formattedValue: $0.orders.formatted(.number)) }
             ),
             MetricSummary(
                 kind: .sessions,

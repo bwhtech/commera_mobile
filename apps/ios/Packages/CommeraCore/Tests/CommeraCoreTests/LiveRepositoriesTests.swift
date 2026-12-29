@@ -176,6 +176,8 @@ struct LiveRepositoriesTests {
         #expect(payload.topProducts.first?.imagePath == "/files/dutch-oven.jpg")
         #expect(Set(payload.metric(for: .totalSales)?.series ?? []).count > 1)
         #expect(payload.metric(for: .totalSales)?.label == "Revenue")
+        #expect(payload.metric(for: .totalSales)?.days?.map(\.label) == ["Sep", "Oct", "Nov", "Dec"])
+        #expect(payload.metric(for: .orders)?.days?.last?.formattedValue == revenue.months.last?.orders.formatted(.number))
         #expect(payload.metric(for: .conversion)?.series.isEmpty == true)
         #expect(payload.metrics.allSatisfy { $0.priorSeries.isEmpty })
         #expect(payload.salesToday == revenue.months.last?.revenue)
