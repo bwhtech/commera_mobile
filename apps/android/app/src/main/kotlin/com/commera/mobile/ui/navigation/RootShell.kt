@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.IntOffset
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.ui.components.BottomFade
+import com.commera.mobile.ui.components.OnReconnect
+import com.commera.mobile.ui.components.SavedDataBanner
 import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.features.auth.StoreSignInScreen
@@ -102,14 +105,22 @@ fun CommeraRootShell(
     val ordersState = remember { OrdersState().also { it.selectedTab = initialOrdersFilter } }
     val productsState = remember { ProductsState(initialProductsFilter) }
 
+    val isStoreUnreachable by session.isStoreUnreachable.collectAsState()
     var isShowingStoreSwitcher by remember { mutableStateOf(false) }
     var isShowingSignInSheet by remember { mutableStateOf(false) }
     var isShowingNotificationsSheet by remember { mutableStateOf(false) }
     var orderDetailRefreshToken by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(session.activeStore?.siteOrigin) {
+    OnReconnect(session::didReconnect)
+    LaunchedEffect(session.activeStore?.siteOrigin, session.reconnects) {
         if (session.activeStore != null) {
-            launch { session.loadMetrics() }
+            launch {
+                session.loadMetrics()
+                val origin = session.activeStore?.siteOrigin
+                if (origin != null && ordersState.page == null) {
+                    ordersState.load(session.makeOrdersRepository(), origin, session.savedOrdersRepository())
+                }
+            }
             session.hasUnreadNotifications = false
             runCatching { session.fetchNotifications() }
         }
@@ -334,6 +345,14 @@ fun CommeraRootShell(
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
+                    SavedDataBanner(
+                        isVisible = isStoreUnreachable && when (selectedTab) {
+                            AppTab.HOME -> session.homeMetrics != null
+                            AppTab.ORDERS -> ordersState.page != null
+                            AppTab.PRODUCTS -> productsState.hasLoaded
+                            AppTab.FLOW, AppTab.MENU -> false
+                        },
+                    )
                     if (selectedTab != AppTab.FLOW || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                         FloatingBottomBar(
                             selectedTab = selectedTab,

@@ -34,6 +34,22 @@ class CommeraMediaUrlResolver(baseUrl: String) {
         return base.resolve("/$encoded")?.toString()
     }
 
+    fun resizedUrl(url: String, widthPx: Int): String? {
+        val original = url.toHttpUrlOrNull() ?: return null
+        val path = original.pathSegments.joinToString("/", prefix = "/")
+        val canResize = isSameOrigin(url) && path.startsWith("/files/") && !path.startsWith("/files/commera-images/") &&
+            path.substringAfterLast('.').lowercase() in RESIZABLE_TYPES
+        val width = IMAGE_WIDTHS.firstOrNull { it >= widthPx * 0.9 }
+        if (!canResize || width == null) return null
+        return original.newBuilder()
+            .encodedPath("/api/v2/method/commera.api.storefront.images.get_resized_image")
+            .query(null)
+            .addQueryParameter("path", path)
+            .addQueryParameter("width", width.toString())
+            .build()
+            .toString()
+    }
+
     fun isSameOrigin(url: String): Boolean = configuration.matchesOrigin(url)
 
     private fun encodePath(rawPath: String): String =
@@ -46,4 +62,9 @@ class CommeraMediaUrlResolver(baseUrl: String) {
             val parsed = URI(raw.replace(" ", "%20"))
             parsed.toASCIIString()
         }.getOrNull()
+
+    private companion object {
+        val RESIZABLE_TYPES = setOf("jpg", "jpeg", "png", "webp")
+        val IMAGE_WIDTHS = listOf(160, 320, 480, 640, 960, 1280, 1920)
+    }
 }

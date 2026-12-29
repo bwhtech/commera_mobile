@@ -12,6 +12,7 @@ import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.core.catalog.StockAdjustMode
 import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.ui.components.ToastMessage
+import kotlinx.coroutines.CancellationException
 
 @Stable
 class ProductsState(
@@ -28,6 +29,7 @@ class ProductsState(
     var errorMessage by mutableStateOf<String?>(null)
     var toast by mutableStateOf<ToastMessage?>(null)
 
+    private var isShowingSaved = false
     private var repository: CatalogRepository? = null
     private var loadedStoreOrigin: String? = null
 
@@ -56,7 +58,7 @@ class ProductsState(
             return if (count == 1) "1 item low on stock" else "$count items low on stock"
         }
 
-    suspend fun load(repo: CatalogRepository, storeOrigin: String?) {
+    suspend fun load(repo: CatalogRepository, storeOrigin: String?, saved: CatalogRepository? = null) {
         repository = repo
         if (loadedStoreOrigin != storeOrigin) {
             listings = emptyList()
@@ -65,13 +67,19 @@ class ProductsState(
         }
         isLoading = true
         try {
-            listings = repo.fetchListings()
+            if (!hasLoaded && saved != null) {
+                runCatching { saved.fetchListings() }.onSuccess {
+                    show(it, isSaved = true)
+                    loadedStoreOrigin = storeOrigin
+                }
+            }
+            show(repo.fetchListings(), isSaved = false)
             loadedStoreOrigin = storeOrigin
-            hasLoaded = true
-            errorMessage = null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val msg = formatCatalogError(e)
-            if (!hasLoaded) errorMessage = msg else toast = ToastMessage(msg)
+            if (!hasLoaded) errorMessage = msg else if (e !is CommeraApiException.Offline) toast = ToastMessage(msg)
         } finally {
             isLoading = false
         }
@@ -81,18 +89,26 @@ class ProductsState(
         val repo = repository ?: return
         isLoading = true
         try {
-            listings = repo.fetchListings()
-            hasLoaded = true
-            errorMessage = null
+            show(repo.fetchListings(), isSaved = false)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            toast = ToastMessage(formatCatalogError(e))
+            if (e !is CommeraApiException.Offline) toast = ToastMessage(formatCatalogError(e))
         } finally {
             isLoading = false
         }
     }
 
+    private fun show(items: List<ProductListing>, isSaved: Boolean) {
+        listings = items
+        isShowingSaved = isSaved
+        hasLoaded = true
+        errorMessage = null
+    }
+
     suspend fun adjustStock(sku: FlatInventorySku, mode: StockAdjustMode, quantity: Int) {
         val repo = repository ?: return
+        if (isShowingSaved) throw CommeraApiException.Offline
         val updated = repo.adjustStock(sku, mode, quantity)
         listings = listings.map { listing ->
             if (listing.id != updated.variantName && listing.size(updated.itemCode) == null) {

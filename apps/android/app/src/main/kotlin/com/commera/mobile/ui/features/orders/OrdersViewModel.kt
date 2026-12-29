@@ -16,6 +16,7 @@ import com.commera.mobile.core.orders.OrdersRepository
 import com.commera.mobile.core.orders.OrdersRepositoryException
 import com.commera.mobile.core.support.CommeraDateParser
 import com.commera.mobile.ui.components.ToastMessage
+import kotlinx.coroutines.CancellationException
 
 data class OrderDayGroup(
     val id: String,
@@ -43,6 +44,10 @@ class OrdersState(
     private var loadedQuery by mutableStateOf<OrderListQuery?>(null)
     private var loadedStoreOrigin: String? = null
     private var loadGeneration = 0
+    private var nextStart by mutableIntStateOf(0)
+
+    var hasLoadMoreFailed by mutableStateOf(false)
+        private set
 
     val query: OrderListQuery
         get() = OrderListQuery(
@@ -52,7 +57,7 @@ class OrdersState(
         )
 
     val orders: List<OrderListItem> get() = page?.orders ?: emptyList()
-    val hasAllOrders: Boolean get() = page?.let { it.orders.size >= it.total } ?: false
+    val hasAllOrders: Boolean get() = page?.let { nextStart >= it.total } ?: false
     val hasDisplayablePage: Boolean
         get() = page != null && (orders.isNotEmpty() || loadedQuery == null || loadedQuery == query)
     val hasActiveFilters: Boolean
@@ -90,31 +95,75 @@ class OrdersState(
     suspend fun load(
         repository: OrdersRepository,
         storeOrigin: String,
+        saved: OrdersRepository? = null,
     ) {
         val currentQuery = query
         if (loadedStoreOrigin != storeOrigin) {
             page = null
             errorMessage = null
         }
+        val isRefresh = page != null && loadedQuery == currentQuery
 
         loadGeneration += 1
         val generation = loadGeneration
         isLoading = true
 
         try {
-            val fetched = repository.fetchOrders(currentQuery)
+            if (!isRefresh && saved != null) {
+                val copy = runCatching { saved.fetchOrders(currentQuery) }.getOrNull()
+                if (generation != loadGeneration) return
+                if (copy != null) show(copy, currentQuery, storeOrigin, currentQuery.pageLength)
+            }
+            val wanted = if (isRefresh) nextStart else 0
+            var fetched = repository.fetchOrders(currentQuery)
+            var start = currentQuery.pageLength
+            while (start < minOf(wanted, fetched.total)) {
+                fetched = fetched.adding(repository.fetchOrders(currentQuery.copy(start = start)))
+                start += currentQuery.pageLength
+            }
             if (generation != loadGeneration) return
-            page = fetched
-            loadedQuery = currentQuery
-            loadedStoreOrigin = storeOrigin
-            errorMessage = null
+            show(fetched, currentQuery, storeOrigin, start)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (generation != loadGeneration) return
             val msg = formatOrderError(e)
-            if (hasDisplayablePage) toast = ToastMessage(msg) else errorMessage = msg
+            when {
+                page == null || loadedQuery != currentQuery -> {
+                    page = null
+                    errorMessage = msg
+                }
+                e !is CommeraApiException.Offline -> toast = ToastMessage(msg)
+            }
         } finally {
             if (generation == loadGeneration) isLoading = false
         }
+    }
+
+    suspend fun loadMore(repository: OrdersRepository) {
+        val current = page ?: return
+        val currentQuery = loadedQuery ?: return
+        val generation = loadGeneration
+        hasLoadMoreFailed = false
+        try {
+            val next = repository.fetchOrders(currentQuery.copy(start = nextStart))
+            if (generation != loadGeneration) return
+            nextStart += currentQuery.pageLength
+            page = current.adding(next)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            hasLoadMoreFailed = true
+        }
+    }
+
+    private fun show(fetched: OrderListPage, fetchedQuery: OrderListQuery, storeOrigin: String, fetchedCount: Int) {
+        page = fetched
+        nextStart = fetchedCount
+        loadedQuery = fetchedQuery
+        loadedStoreOrigin = storeOrigin
+        errorMessage = null
+        hasLoadMoreFailed = false
     }
 
     fun retry() {
@@ -133,9 +182,12 @@ class OrdersState(
 
     fun setPreviewPageForTesting(testPage: OrderListPage) {
         page = testPage
+        nextStart = testPage.total
         errorMessage = null
     }
 }
+
+private fun OrderListPage.adding(next: OrderListPage) = next.copy(orders = (orders + next.orders).distinctBy { it.id })
 
 val OrderListItem.clockCaption: String
     get() {

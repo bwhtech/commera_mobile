@@ -18,6 +18,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 interface CommeraApiClientProtocol {
@@ -128,10 +129,14 @@ class CommeraApiClient(
             }
         }
 
-        val (statusCode, rawBody) = withContext(Dispatchers.IO) {
-            httpClient.newCall(builder.build()).execute().use { response ->
-                response.code to response.body?.string().orEmpty()
+        val (statusCode, rawBody) = try {
+            withContext(Dispatchers.IO) {
+                httpClient.newCall(builder.build()).execute().use { response ->
+                    response.code to response.body?.string().orEmpty()
+                }
             }
+        } catch (_: IOException) {
+            throw CommeraApiException.Offline
         }
 
         if (statusCode == 401) {

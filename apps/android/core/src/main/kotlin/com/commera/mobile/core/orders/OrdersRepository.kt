@@ -53,9 +53,7 @@ class LiveOrdersRepository(
                 pageLength = query.pageLength,
             ),
         )
-        if (query.payment == OrderPaymentFilter.ALL) return page
-        val filtered = page.orders.filter { query.payment.matches(it.isPaid) }
-        return OrderListPage(orders = filtered, total = filtered.size, tabCounts = page.tabCounts)
+        return page.copy(orders = page.orders.filter { query.payment.matches(it.isPaid) })
     }
 
     override suspend fun fetchOrder(id: String): OrderDetail =

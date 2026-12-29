@@ -44,6 +44,8 @@ class LiveMetricsRepository(
             return client.request<HomeMetricsPayload>(CommeraAdminEndpoints.mobileMetrics(range))
         } catch (unauthorized: CommeraApiException.Unauthorized) {
             throw unauthorized
+        } catch (offline: CommeraApiException.Offline) {
+            throw offline
         } catch (_: Exception) {
             return fetchFallbackPayload(client, store, range)
         }
