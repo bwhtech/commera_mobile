@@ -9,7 +9,6 @@ final class ProductsViewModel {
     var listings: [ProductListing] = []
     var lowStockSKUs: [FlatInventorySKU] = []
     var selectedTab: ProductTabFilter = .all
-    var isListView = false
     var isLoading = false
     var errorMessage: String?
     var toastMessage: String?

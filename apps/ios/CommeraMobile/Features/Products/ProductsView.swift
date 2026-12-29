@@ -13,12 +13,14 @@ struct ProductsView: View {
     @Environment(\.isPresented) private var isPresented
     @State private var restockSKU: FlatInventorySKU?
     @State private var editedListing: ProductListing?
+    @State private var phoneWidths = 1
+    @AppStorage("commera.productsListView") private var isListView = false
     @Namespace private var photoNamespace
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var gridColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2)
+        Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: (typeSize.isAccessibilitySize ? 1 : 2) * phoneWidths)
     }
 
     var body: some View {
@@ -39,6 +41,7 @@ struct ProductsView: View {
                     .padding(.bottom, CommeraTheme.Spacing.xl)
             }
             .id(viewModel.selectedTab)
+            .onGeometryChange(for: Int.self) { max(1, Int($0.size.width / 360)) } action: { phoneWidths = $0 }
             .fadesInAfter(isLoading: !viewModel.hasLoaded && viewModel.errorMessage == nil)
             .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.hasLoaded)
             .refreshable {
@@ -89,8 +92,8 @@ struct ProductsView: View {
 
             if !viewModel.selectedTab.showsSKURows {
                 IconCircleButton(
-                    title: viewModel.isListView ? "Show as grid" : "Show as list",
-                    icon: viewModel.isListView ? .commeraIconLayoutGrid : .commeraIconList,
+                    title: isListView ? "Show as grid" : "Show as list",
+                    icon: isListView ? .commeraIconLayoutGrid : .commeraIconList,
                     action: toggleLayout
                 )
             }
@@ -129,7 +132,7 @@ struct ProductsView: View {
         let listings = viewModel.listings(in: viewModel.selectedTab)
         if listings.isEmpty {
             emptyState
-        } else if viewModel.isListView {
+        } else if isListView {
             LazyVStack(spacing: 0) {
                 ForEach(listings) { listing in
                     NavigationLink(value: ProductsRoute.edit(listingID: listing.id, focusSKU: nil)) {
@@ -203,7 +206,7 @@ struct ProductsView: View {
 
     private func toggleLayout() {
         withAnimation(.snappy) {
-            viewModel.isListView.toggle()
+            isListView.toggle()
         }
     }
 }
