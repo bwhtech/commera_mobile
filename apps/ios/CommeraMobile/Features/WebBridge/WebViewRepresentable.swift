@@ -41,6 +41,10 @@ struct WebViewRepresentable: UIViewRepresentable {
                 controller.addUserScript(WKUserScript(
                     source: FlowSocketBridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true
                 ))
+            } else {
+                controller.addUserScript(WKUserScript(
+                    source: DashboardAPIHandler.hideWebsiteBarsScript, injectionTime: .atDocumentStart, forMainFrameOnly: true
+                ))
             }
             controller.addScriptMessageHandler(api, contentWorld: .page, name: DashboardAPIHandler.name)
             controller.addUserScript(WKUserScript(

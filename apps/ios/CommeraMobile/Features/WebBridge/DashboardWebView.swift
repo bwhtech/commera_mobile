@@ -71,6 +71,7 @@ struct DashboardWebView: View {
             }
         }
         .animation(.snappy, value: toastMessage)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
     }
