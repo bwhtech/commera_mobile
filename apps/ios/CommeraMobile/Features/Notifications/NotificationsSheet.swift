@@ -1,13 +1,11 @@
 import CommeraCore
 import SwiftUI
 
-/// Prototype Notifications sheet (`sheet:alerts`): newest order, lowest-stock size
-/// and a Notification settings shortcut. Row taps dismiss the sheet, then call the matching callback,
+/// Prototype Notifications sheet (`sheet:alerts`): newest order and lowest-stock size. Row taps dismiss the sheet, then call the matching callback,
 /// so presenters should open follow-up sheets from their `onDismiss`.
 struct NotificationsSheet: View {
     var onSelectOrder: (String) -> Void = { _ in }
     var onSelectLowStock: (String) -> Void = { _ in }
-    var onOpenSettings: () -> Void = {}
 
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.dismiss) private var dismiss
@@ -39,16 +37,11 @@ struct NotificationsSheet: View {
 
                         ForEach(viewModel.notifications) { notification in
                             row(for: notification)
-                            Divider()
-                                .merchantHairline()
+                            if notification.id != viewModel.notifications.last?.id {
+                                Divider()
+                                    .merchantHairline()
+                            }
                         }
-
-                        Button {
-                            dismissThen(onOpenSettings)
-                        } label: {
-                            MenuRowLabel(title: "Notification settings", icon: .commeraIconSettings2)
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
             }
