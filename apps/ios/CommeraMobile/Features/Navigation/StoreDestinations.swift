@@ -21,6 +21,7 @@ struct StoreDestinations: ViewModifier {
                     onOpenOrder: { path.append($0) },
                     onOpenDestination: onOpenDestination
                 )
+                .toolbarVisibility(.hidden, for: .tabBar)
             }
             .navigationDestination(for: DashboardDestination.self) { destination in
                 DashboardWebView(destination: destination)

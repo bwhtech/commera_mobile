@@ -22,13 +22,6 @@ struct PushSettingsView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: CommeraTheme.Spacing.lg) {
-                VStack(spacing: 0) {
-                    toggleRow("Orders", isOn: $push.preferences.newOrders)
-                    rowDivider
-                    toggleRow("Low stock", isOn: $push.preferences.lowStock)
-                }
-                .merchantSection()
-
                 sectionTitle("On this phone")
 
                 VStack(spacing: 0) {
@@ -55,8 +48,14 @@ struct PushSettingsView: View {
                     Text(syncMessage)
                         .font(.footnote)
                         .foregroundStyle(CommeraTheme.Colors.good)
-                        .padding(.horizontal, CommeraTheme.Spacing.xs)
                 }
+
+                VStack(spacing: 0) {
+                    toggleRow("Orders", isOn: $push.preferences.newOrders)
+                    rowDivider
+                    toggleRow("Low stock", isOn: $push.preferences.lowStock)
+                }
+                .merchantSection()
 
                 if let store = sessionStore.activeStore {
                     sectionTitle("Store")

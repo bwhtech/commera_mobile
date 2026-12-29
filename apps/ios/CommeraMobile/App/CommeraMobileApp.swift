@@ -25,6 +25,9 @@ struct CommeraMobileApp: App {
                 .onChange(of: appearanceRawValue) { _, _ in
                     activeAppearance.applyToWindows()
                 }
+                .task {
+                    await pushManager.refreshAuthorizationStatus()
+                }
         }
     }
 }
