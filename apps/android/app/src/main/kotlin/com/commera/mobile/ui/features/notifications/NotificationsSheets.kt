@@ -57,7 +57,6 @@ fun NotificationsSheet(
     onDismiss: () -> Unit,
     onSelectOrder: (String) -> Unit,
     onSelectLowStock: (String) -> Unit,
-    onOpenPushSettings: () -> Unit,
 ) {
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
@@ -131,12 +130,7 @@ fun NotificationsSheet(
                                 }
                             },
                         )
-                        MerchantHairlineDivider()
-                    }
-
-                    MenuRow("Notification settings", R.drawable.ic_commera_settings2) {
-                        onDismiss()
-                        onOpenPushSettings()
+                        if (item != loaded?.last()) MerchantHairlineDivider()
                     }
                 }
             }

@@ -1,6 +1,8 @@
 package com.commera.mobile.ui.features.menu
 
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -29,6 +31,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,13 +51,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.commera.mobile.R
+import com.commera.mobile.core.push.NotificationPreferences
 import com.commera.mobile.ui.components.CommeraMark
 import com.commera.mobile.ui.components.MenuRow
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.components.fadesUnderHeader
+import com.commera.mobile.ui.components.switchable
 import com.commera.mobile.ui.navigation.DashboardDestination
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
@@ -68,7 +77,6 @@ import kotlinx.coroutines.flow.emptyFlow
 fun MenuScreen(
     onOpenStoreSwitcher: () -> Unit,
     onOpenSignIn: () -> Unit,
-    onOpenPushSettings: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenDestination: (DashboardDestination) -> Unit,
     scrollToTop: Flow<Unit> = emptyFlow(),
@@ -151,11 +159,7 @@ fun MenuScreen(
         MerchantHairlineDivider()
 
         MerchantSection {
-            MenuRow(
-                title = "Notification settings",
-                iconRes = R.drawable.ic_commera_settings2,
-                onClick = onOpenPushSettings,
-            )
+            NotificationsRow()
             AppearanceRow()
         }
 
@@ -226,6 +230,53 @@ private fun SignOutRow() {
         )
     }
     if (isConfirming) SignOutDialog(store, onDismiss = { isConfirming = false })
+}
+
+@Composable
+private fun NotificationsRow() {
+    val session = LocalAppSession.current
+    val colors = CommeraThemeTokens.colors
+    val context = LocalContext.current
+    val prefs = session.notificationPreferences
+    var isAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    val isOn = isAllowed && (prefs.newOrders || prefs.lowStock)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
+            .switchable(isOn) {
+                session.updateNotificationPreferences(NotificationPreferences(newOrders = it, lowStock = it, payouts = it))
+                if (it && !isAllowed) {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+    ) {
+        Icon(painterResource(R.drawable.ic_commera_bell), null, Modifier.width(34.dp).height(22.dp), tint = colors.ink)
+        Text(
+            text = "Notifications",
+            color = colors.ink,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = isOn,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.paper,
+                checkedTrackColor = colors.good,
+                uncheckedThumbColor = colors.sub,
+                uncheckedBorderColor = colors.sub,
+            ),
+        )
+    }
 }
 
 @Composable

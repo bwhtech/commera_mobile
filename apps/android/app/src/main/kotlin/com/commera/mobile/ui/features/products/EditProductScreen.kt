@@ -320,6 +320,8 @@ fun EditProductScreen(
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = colors.paper,
                                             checkedTrackColor = colors.good,
+                                            uncheckedThumbColor = colors.sub,
+                                            uncheckedBorderColor = colors.sub,
                                         ),
                                     )
                                 }
