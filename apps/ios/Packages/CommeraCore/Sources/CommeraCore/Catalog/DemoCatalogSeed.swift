@@ -1,7 +1,7 @@
 import Foundation
 
-/// The Original prototype catalogue (`productsSeed`): 8 products, 16 colour/option listings and
-/// 28 sellable sizes, with the prototype's stock levels and barcodes.
+/// The Android demo catalogue: 12 products, 13 colour/option listings and 20 sellable sizes.
+/// `imagePath` names a photo in the app's `DemoPhotos`.
 public enum DemoCatalogSeed {
     public static let currency = "USD"
     public static let lowStockLevel = 5
@@ -9,41 +9,46 @@ public enum DemoCatalogSeed {
     /// Listings in prototype order.
     public static func makeListings() -> [ProductListing] {
         typealias Unit = (size: String?, stock: Int, code: String)
-        typealias Group = (label: String?, swatch: String?, price: Double, active: Bool, units: [Unit])
+        typealias Group = (label: String?, swatch: String?, price: Double, active: Bool, photo: String, units: [Unit])
         typealias Product = (name: String, groups: [Group])
 
         let products: [Product] = [
-            ("Dutch Oven", [
-                ("Tomato", "#c94a32", 128, true, [("22 cm", 12, "8901003110"), ("26 cm", 3, "8901003111")]),
-                ("Onyx", "#2b2d30", 136, true, [("22 cm", 8, "8901003112"), ("26 cm", 0, "8901003113")]),
-                ("Cream", "#e8e0cc", 128, true, [("22 cm", 6, "8901003114"), ("26 cm", 9, "8901003115")])
+            ("Studio Chair", [
+                ("Black", "#2b2d30", 189, true, "chair", [(nil, 12, "8901003110")])
             ]),
-            ("Coffee Pot", [
-                ("Sand", "#d4c1a3", 68, true, [("600 ml", 3, "8901003120"), ("1 L", 7, "8901003121")]),
-                ("White", "#eceae4", 68, true, [("600 ml", 9, "8901003122"), ("1 L", 4, "8901003123")])
+            ("Dome Pendant", [
+                ("Brass", "#b0894f", 145, true, "pendant", [("Small", 9, "8901003120"), ("Large", 3, "8901003121")]),
+                ("White", "#eceae4", 145, true, "pendant-white", [("Small", 14, "8901003122"), ("Large", 8, "8901003123")])
             ]),
-            ("Enamel Cup", [
-                ("Jade", "#4f8a74", 24, true, [(nil, 26, "8901003130")]),
-                ("Seafoam", "#9ac4b4", 24, true, [(nil, 16, "8901003131")]),
-                ("Sky", "#8db4d4", 26, false, [(nil, 10, "8901003132")])
+            ("Round Vase", [
+                ("Ivory", "#e8e0d2", 68, true, "vase", [("Medium", 11, "8901003124"), ("Large", 0, "8901003125")])
             ]),
-            ("Gratin Pan", [
-                ("Saffron", "#e0a52a", 56, true, [("Medium", 9, "8901003140"), ("Large", 7, "8901003141")]),
-                ("Apricot", "#e39468", 56, true, [("Medium", 11, "8901003142"), ("Large", 6, "8901003143")]),
-                ("Tangerine", "#d65f34", 62, true, [("Medium", 8, "8901003144"), ("Large", 0, "8901003145")])
+            ("Desk Planter", [
+                ("Mint", "#a9dccb", 24, true, "planter", [("Small", 26, "8901003126"), ("Large", 12, "8901003127")])
             ]),
-            ("Colander", [
-                (nil, nil, 46, true, [("18 cm", 2, "8901003150"), ("22 cm", 11, "8901003151"), ("26 cm", 6, "8901003152")])
+            ("Everyday Mug", [
+                ("White", "#eceae4", 18, true, "mug", [(nil, 40, "8901003130")])
             ]),
-            ("Delft Jug", [
-                (nil, nil, 58, true, [(nil, 0, "8901003160")])
+            ("Velvet Sofa", [
+                ("Forest", "#1f4f47", 1290, true, "sofa", [("2 seat", 4, "8901003140"), ("3 seat", 6, "8901003141")])
             ]),
-            ("Saucepan", [
-                ("Butter", "#ead074", 64, false, [("16 cm", 10, "8901003170"), ("20 cm", 8, "8901003171")]),
-                ("Sage", "#8ea48d", 68, false, [("16 cm", 6, "8901003172"), ("20 cm", 6, "8901003173")])
+            ("Dining Chair", [
+                ("Dove", "#8d8a88", 165, true, "dining", [(nil, 22, "8901003142")])
             ]),
-            ("Butter Dish", [
-                (nil, nil, 34, true, [(nil, 14, "8901003180")])
+            ("Stoneware Cups", [
+                ("Sand", "#d8c3a0", 42, true, "cups", [("Set of 2", 18, "8901003150"), ("Set of 4", 3, "8901003151")])
+            ]),
+            ("Task Lamp", [
+                ("Graphite", "#4b4d50", 95, true, "task", [(nil, 16, "8901003152")])
+            ]),
+            ("Wood Stool", [
+                ("Grey", "#b9bcc0", 79, true, "stool", [(nil, 13, "8901003160")])
+            ]),
+            ("Amber Candle", [
+                (nil, nil, 28, true, "candle", [(nil, 5, "8901003170")])
+            ]),
+            ("Steel Bottle", [
+                ("Sage", "#5f8a6b", 32, false, "bottle", [("500 ml", 21, "8901003180"), ("750 ml", 17, "8901003181")])
             ])
         ]
 
@@ -60,6 +65,7 @@ public enum DemoCatalogSeed {
                     title: product.name,
                     optionLabel: group.label,
                     swatchHex: group.swatch,
+                    imagePath: group.photo,
                     defaultRate: group.price,
                     currency: currency,
                     isPublished: group.active,

@@ -61,7 +61,7 @@ final class ScreenCaptureUITests: XCTestCase {
 
         tap("Products")
         try save("13-products-grid")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dutch Oven'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dome Pendant'")).firstMatch.tap()
         try save("22-edit-from-photo")
         tap("Back")
         tap("Show as list")
@@ -69,7 +69,7 @@ final class ScreenCaptureUITests: XCTestCase {
         tap("Show as grid")
         tap("Low stock")
         try save("15-low-stock")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dutch Oven'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dome Pendant'")).firstMatch.tap()
         try save("16-edit-product")
         app.swipeUp()
         try save("17-edit-product-end")

@@ -31,7 +31,7 @@ final class QuickActionsUITests: XCTestCase {
 
     func testHoldingAProductAddsStock() {
         app.buttons["Products"].firstMatch.tap()
-        let product = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dutch Oven'")).firstMatch
+        let product = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dome Pendant'")).firstMatch
         XCTAssertTrue(product.waitForExistence(timeout: 5))
         product.press(forDuration: 1)
         let addStock = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add stock'")).firstMatch
@@ -62,7 +62,7 @@ final class QuickActionsUITests: XCTestCase {
 
     func testDraggingAwayKeepsUnsavedStock() {
         app.buttons["Products"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dutch Oven'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dome Pendant'")).firstMatch.tap()
         let increase = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Increase'")).firstMatch
         XCTAssertTrue(increase.waitForExistence(timeout: 5))
         increase.tap()

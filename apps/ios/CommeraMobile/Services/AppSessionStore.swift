@@ -103,6 +103,11 @@ final class AppSessionStore {
     /// Same-origin requests carry the active store's Authorization header; other origins never do.
     /// Returns `nil` for an empty path, or a relative path without a connected store.
     func makeAuthorizedImageURLRequest(for path: String) async -> URLRequest? {
+        #if DEBUG
+        if demoStore != nil {
+            return Bundle.main.url(forResource: path, withExtension: "webp").map { URLRequest(url: $0) }
+        }
+        #endif
         guard let store = activeStore, let baseURL = store.siteURL else {
             guard let url = URL(string: path), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
                 return nil
