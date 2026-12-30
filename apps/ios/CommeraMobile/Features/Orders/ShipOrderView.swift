@@ -74,11 +74,11 @@ struct ShipOrderView: View {
 
                 OrderHairlineDivider()
 
-                OrderShipToCard(addressLines: order.shippingAddressLines)
+                shippingDetailsCard
 
                 OrderHairlineDivider()
 
-                shippingDetailsCard
+                OrderShipToCard(addressLines: order.shippingAddressLines)
             }
         } else if let loadErrorMessage {
             OrdersLoadErrorView(message: loadErrorMessage) {

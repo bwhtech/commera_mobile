@@ -70,6 +70,11 @@ struct StoreSignInView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(isBusy)
 
+                    Text("By continuing, you agree to the [terms of use](https://commera.app/terms/#mobile-app)")
+                        .font(.footnote)
+                        .foregroundStyle(CommeraTheme.Colors.sub)
+                        .tint(CommeraTheme.Colors.hot)
+
                     if !sessionStore.stores.contains(where: \.isDemo) {
                         Button(action: openDemoStore) {
                             Text("Try demo store")

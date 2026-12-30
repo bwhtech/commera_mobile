@@ -34,11 +34,11 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
                 kind: .totalSales,
                 label: "Total sales",
                 value: sales,
-                formattedValue: sales.formatted(.currency(code: store.currencyCode)),
+                formattedValue: sales.formatted(.storeCurrency(store.currencyCode)),
                 deltaPercent: salesDelta,
                 series: Self.makeSeries(seed: rangeSeed, prior: false),
                 priorSeries: Self.makeSeries(seed: rangeSeed, prior: true),
-                days: Self.makeDays(seed: rangeSeed, total: sales) { $0.formatted(.currency(code: store.currencyCode)) }
+                days: Self.makeDays(seed: rangeSeed, total: sales) { $0.formatted(.storeCurrency(store.currencyCode)) }
             ),
             MetricSummary(
                 kind: .orders,

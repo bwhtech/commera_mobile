@@ -23,7 +23,7 @@ struct MarkPaidSheet: View {
 
     var body: some View {
         OrderSheetScaffold(title: "Mark as paid?") {
-            Text("Confirm you received \(order.amountDue, format: .currency(code: order.currency)) from \(order.customerName) for order \(order.displayNumber).")
+            Text("Confirm you received \(order.amountDue, format: .storeCurrency(order.currency)) from \(order.customerName) for order \(order.displayNumber).")
                 .font(.body)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .fixedSize(horizontal: false, vertical: true)

@@ -44,7 +44,7 @@ public struct MerchantNotification: Codable, Sendable, Equatable, Hashable, Iden
             id: "order-\(order.id)",
             kind: .newOrder,
             title: "New order \(order.displayNumber)",
-            subtitle: "\(order.customerName) · \(order.grandTotal.formatted(.currency(code: order.currency)))",
+            subtitle: "\(order.customerName) · \(order.grandTotal.formatted(.storeCurrency(order.currency)))",
             targetOrderID: order.id,
             isUnread: isUnread
         )

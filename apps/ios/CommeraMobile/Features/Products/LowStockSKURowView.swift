@@ -26,7 +26,7 @@ struct LowStockSKURowView: View {
                             }
                             Text(subtitle)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.85)
+                                .minimumScaleFactor(0.8)
                         }
                         .font(.subheadline)
                         .foregroundStyle(CommeraTheme.Colors.sub)
@@ -58,8 +58,8 @@ struct LowStockSKURowView: View {
                     .padding(.leading, 2)
             }
             .foregroundStyle(tone.foreground)
-            .padding(.horizontal, 14)
-            .frame(width: 118)
+            .padding(.horizontal, 10)
+            .frame(width: 110)
             .frame(minHeight: 44)
             .background(tone.background, in: .rect(cornerRadius: CommeraTheme.Radii.control))
             .contentShape(.rect)
