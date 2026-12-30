@@ -264,8 +264,6 @@ fun ShipOrderScreen(
                             }
                         }
 
-                        OrderShipToSection(addressLines = loadedOrder.shippingAddressLines)
-
                         MerchantSection {
                             Column {
                                 Row(
@@ -357,6 +355,8 @@ fun ShipOrderScreen(
                                 }
                             }
                         }
+
+                        OrderShipToSection(addressLines = loadedOrder.shippingAddressLines)
                     }
                     loadErrorMessage != null -> {
                         StateNotice("Couldn't load order", loadErrorMessage.orEmpty(), "Try again") {

@@ -137,7 +137,7 @@ fun StoreSignInScreen(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Go,
                     ),
-                    keyboardActions = KeyboardActions(onGo = { if (!busy && siteUrlText.isNotBlank()) probeSite() }),
+                    keyboardActions = KeyboardActions(onGo = { if (!busy) probeSite() }),
                     colors = fieldColors(),
                     shape = RoundedCornerShape(CommeraRadii.control),
                     modifier = Modifier
@@ -157,7 +157,6 @@ fun StoreSignInScreen(
                         else -> "Continue"
                     },
                     onClick = { probeSite() },
-                    enabled = siteUrlText.isNotBlank(),
                     isLoading = busy,
                     modifier = Modifier.testTag("continueStoreUrlButton"),
                 )
