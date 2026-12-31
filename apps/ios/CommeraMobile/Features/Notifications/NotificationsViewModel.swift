@@ -31,10 +31,10 @@ final class NotificationsViewModel {
 
         var items: [MerchantNotification] = []
 
-        let newestQuery = OrderListQuery(sort: .newest, pageLength: 1)
+        let newestQuery = OrderListQuery(sort: .newest, pageLength: 10)
         var hasFailedSource = false
         do {
-            if let newestOrder = try await ordersRepository.fetchOrders(newestQuery).orders.first {
+            if let newestOrder = try await ordersRepository.fetchOrders(newestQuery).orders.first(where: { $0.tabStatus != .closed }) {
                 items.append(.newOrder(newestOrder))
             }
         } catch {

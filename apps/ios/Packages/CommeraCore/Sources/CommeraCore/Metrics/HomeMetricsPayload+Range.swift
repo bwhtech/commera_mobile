@@ -29,7 +29,7 @@ private extension MetricSummary {
             label: label,
             value: current,
             formattedValue: kind == .totalSales ? current.formatted(.storeCurrency(currency)) : Int(current.rounded()).formatted(.number),
-            deltaPercent: previous > 0 ? (current - previous) / previous * 100 : 0,
+            deltaPercent: previous > 0 ? (current - previous) / previous * 100 : nil,
             series: series.isEmpty ? [] : LiveMetricsRepository.scaled(Array(values.suffix(7))),
             priorSeries: [],
             days: days.suffix(7)
@@ -47,6 +47,10 @@ extension [MetricSummary] {
             let value = (orders.value ?? 0) > 0 ? (sales.value ?? 0) / (orders.value ?? 1) : 0
             return MetricDay(label: sales.label, value: value, formattedValue: value > 0 ? value.formatted(.storeCurrency(currency)) : "No orders")
         }
+        var change: Double?
+        if average > 0, let salesChange = sales.deltaPercent, let ordersChange = orders.deltaPercent, ordersChange > -100 {
+            change = ((100 + salesChange) / (100 + ordersChange) - 1) * 100
+        }
         var metrics = self
         metrics.insert(
             MetricSummary(
@@ -54,7 +58,7 @@ extension [MetricSummary] {
                 label: "Average order",
                 value: average,
                 formattedValue: average.formatted(.storeCurrency(currency)),
-                deltaPercent: average > 0 && orders.deltaPercent > -100 ? ((100 + sales.deltaPercent) / (100 + orders.deltaPercent) - 1) * 100 : 0,
+                deltaPercent: change,
                 series: sales.series.isEmpty ? [] : LiveMetricsRepository.scaled(days.compactMap(\.value)),
                 priorSeries: [],
                 days: days.isEmpty ? nil : days

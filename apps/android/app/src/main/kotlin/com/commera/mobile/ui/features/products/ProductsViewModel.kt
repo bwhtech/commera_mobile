@@ -233,6 +233,7 @@ class EditProductState(private val initialListingId: String) {
     }
 
     suspend fun save() {
+        if (isSaving) return
         val repo = repository ?: return
         var current = listing ?: return
         if (!hasChanges) {
@@ -240,7 +241,7 @@ class EditProductState(private val initialListingId: String) {
             return
         }
         val price = draftPrice
-        if (price <= 0.0) {
+        if (hasPriceChange && price <= 0.0) {
             errorMessage = CatalogRepositoryException.InvalidPrice.userMessage
             return
         }
@@ -306,7 +307,7 @@ class EditProductState(private val initialListingId: String) {
     private fun resetDraft() {
         val current = listing ?: return
         val whole = current.price.toLong().toDouble() == current.price
-        draftPriceText = if (whole) current.price.toLong().toString() else current.price.toString()
+        draftPriceText = if (current.price <= 0.0) "" else if (whole) current.price.toLong().toString() else current.price.toString()
         draftPublished = current.isPublished
         draftStocks = current.sizes.associate { it.itemCode to it.stock }
     }

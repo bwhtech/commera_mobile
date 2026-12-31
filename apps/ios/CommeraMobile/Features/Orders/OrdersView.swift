@@ -14,33 +14,34 @@ struct OrdersView: View {
     @State private var isShowingFilterSheet = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        ScrollViewReader { proxy in
+            List {
+                Color.clear
+                    .frame(height: 1)
+                    .plainListRow()
+                    .id("top")
+                results
+            }
+            .plainList()
+            .fadesInAfter(isLoading: viewModel.isInitialLoading)
+            .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.page != nil)
+            .refreshable {
+                await viewModel.refresh(using: sessionStore.makeOrdersRepository(), storeOrigin: storeOrigin)
+            }
+            .onChange(of: viewModel.selectedTab) {
+                proxy.scrollTo("top", anchor: .top)
+            }
+        }
+        .glassHeader(hidesOnScroll: true) {
+            VStack(spacing: 0) {
+                header
 
-            FilterTabStripView(
-                tabs: OrderTabFilter.allCases,
-                selection: $viewModel.selectedTab,
-                title: \.title
-            )
-            .padding(.vertical, CommeraTheme.Spacing.xs)
-
-            ScrollViewReader { proxy in
-                List {
-                    Color.clear
-                        .frame(height: 1)
-                        .plainListRow()
-                        .id("top")
-                    results
-                }
-                .plainList()
-                .fadesInAfter(isLoading: viewModel.isInitialLoading)
-                .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.page != nil)
-                .refreshable {
-                    await viewModel.refresh(using: sessionStore.makeOrdersRepository(), storeOrigin: storeOrigin)
-                }
-                .onChange(of: viewModel.selectedTab) {
-                    proxy.scrollTo("top", anchor: .top)
-                }
+                FilterTabStripView(
+                    tabs: OrderTabFilter.allCases,
+                    selection: $viewModel.selectedTab,
+                    title: \.title
+                )
+                .padding(.vertical, CommeraTheme.Spacing.xs)
             }
         }
         .background(CommeraTheme.Colors.paper)

@@ -44,7 +44,6 @@ struct ShipOrderView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle(order.map { "Ship \($0.displayNumber)" } ?? "Ship order")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .task(id: reloadToken) {
             await loadOrderIfNeeded()
         }
@@ -301,9 +300,9 @@ struct ShipOrderView: View {
             }
             : nil
 
+        guard !isSubmitting else { return }
         errorMessage = nil
         isSubmitting = true
-        defer { isSubmitting = false }
         let tracking = trackingNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let shipped = try await sessionStore.makeOrdersRepository().shipOrder(
@@ -323,6 +322,7 @@ struct ShipOrderView: View {
             onShipped(shipped)
         } catch {
             errorMessage = OrdersErrorMessage.message(for: error)
+            isSubmitting = false
         }
     }
 }

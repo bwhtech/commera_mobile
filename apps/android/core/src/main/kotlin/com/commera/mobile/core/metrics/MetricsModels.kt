@@ -52,13 +52,11 @@ data class MetricSummary(
     val label: String,
     val value: Double,
     @SerialName("formatted_value") val formattedValue: String,
-    @SerialName("delta_percent") val deltaPercent: Double,
+    @SerialName("delta_percent") val deltaPercent: Double? = null,
     val series: List<Double>,
     @SerialName("prior_series") val priorSeries: List<Double>,
     val days: List<MetricDay> = emptyList(),
 ) {
-    val isPositiveDelta: Boolean get() = deltaPercent >= 0.0
-
     internal fun showing(lastDays: Int, currency: String): MetricSummary {
         if (days.isEmpty()) return this
         val values = days.map { it.value ?: 0.0 }
@@ -67,7 +65,7 @@ data class MetricSummary(
         return copy(
             value = current,
             formattedValue = if (kind == MetricKind.TOTAL_SALES) CurrencyFormatter.format(current, currency) else CurrencyFormatter.formatInteger(current.roundToInt()),
-            deltaPercent = if (previous > 0) (current - previous) / previous * 100 else 0.0,
+            deltaPercent = if (previous > 0) (current - previous) / previous * 100 else null,
             series = if (series.isEmpty()) series else LiveMetricsRepository.scaled(values.takeLast(7)),
             days = days.takeLast(7),
         )
@@ -88,7 +86,9 @@ internal fun List<MetricSummary>.withAverageOrder(currency: String): List<Metric
         label = "Average order",
         value = average,
         formattedValue = CurrencyFormatter.format(average, currency),
-        deltaPercent = if (average > 0 && orders.deltaPercent > -100) ((100 + sales.deltaPercent) / (100 + orders.deltaPercent) - 1) * 100 else 0.0,
+        deltaPercent = sales.deltaPercent?.let { salesChange ->
+            orders.deltaPercent?.takeIf { average > 0 && it > -100 }?.let { ((100 + salesChange) / (100 + it) - 1) * 100 }
+        },
         series = if (sales.series.isEmpty()) emptyList() else LiveMetricsRepository.scaled(days.map { it.value ?: 0.0 }),
         priorSeries = emptyList(),
         days = days,

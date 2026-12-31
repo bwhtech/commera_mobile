@@ -40,7 +40,6 @@ struct ScanInventoryView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Scan inventory")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.currentSKU != nil {
                 PrimaryCapsuleButton(

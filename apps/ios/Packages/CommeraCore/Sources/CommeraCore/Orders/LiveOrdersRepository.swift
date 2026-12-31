@@ -48,16 +48,20 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
             throw amount == nil ? OrdersRepositoryError.alreadyPaid : OrdersRepositoryError.invalidAmount
         }
 
+        let booking = "payment \(id) \(resolvedAmount) \(method)"
         _ = try await client.post(
             .recordPayment,
             parameters: [
                 "sales_order": .string(id),
                 "amount": .double(resolvedAmount),
-                "method": .string(method)
+                "method": .string(method),
+                "request_key": await UnconfirmedBookings.shared.requestKey(for: booking)
             ],
             as: CommeraJSONValue.self
         )
-        return try await fetchOrder(id: id)
+        let updated = try await fetchOrder(id: id)
+        await UnconfirmedBookings.shared.confirm(booking)
+        return updated
     }
 
     public func shipOrder(
@@ -68,6 +72,9 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
         items: [OrderShipmentPick]? = nil
     ) async throws -> OrderDetail {
         var order = try await fetchOrder(id: id)
+        if let count = await UnconfirmedBookings.shared.endShipment(of: id), order.packages.count > count {
+            throw OrdersRepositoryError.shipmentWentThrough
+        }
         if order.needsConfirmation {
             order = try await confirmOrder(id: id)
         }
@@ -93,6 +100,7 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
             )
         }
 
+        await UnconfirmedBookings.shared.startShipment(of: id, packageCount: order.packages.count)
         let response = try await client.post(
             .fulfilItems,
             parameters: fulfilParameters,
@@ -115,7 +123,9 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
             _ = try await client.post(.setPackageTracking, parameters: parameters, as: CommeraJSONValue.self)
         }
 
-        return try await fetchOrder(id: id)
+        let shipped = try await fetchOrder(id: id)
+        await UnconfirmedBookings.shared.endShipment(of: id)
+        return shipped
     }
 
     public func markPackageDelivered(
@@ -135,7 +145,11 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
             }
             parameters["amount"] = .double(amount)
         }
+        let booking = "delivery \(deliveryNote) \(collected.rawValue) \(amount ?? 0)"
+        parameters["request_key"] = await UnconfirmedBookings.shared.requestKey(for: booking)
         _ = try await client.post(.markPackageDelivered, parameters: parameters, as: CommeraJSONValue.self)
-        return try await fetchOrder(id: orderID)
+        let updated = try await fetchOrder(id: orderID)
+        await UnconfirmedBookings.shared.confirm(booking)
+        return updated
     }
 }

@@ -30,8 +30,14 @@ data class OrderListQuery(
     val sort: OrderSortOption = OrderSortOption.NEWEST,
     val payment: OrderPaymentFilter = OrderPaymentFilter.ALL,
     val start: Int = 0,
-    val pageLength: Int = 50,
-)
+    val pageLength: Int = PAGE,
+) {
+    companion object {
+        const val PAGE = 50
+        /** The store cannot filter by payment, so that filter reads the biggest pages it allows. */
+        const val LARGEST_PAGE = 100
+    }
+}
 
 @Serializable(with = OrderListPageSerializer::class)
 data class OrderListPage(

@@ -121,6 +121,7 @@ sealed class OrdersRepositoryException(message: String) : Exception(message) {
     data object AlreadyPaid : OrdersRepositoryException("This order has already been paid.")
     data object InvalidAmount : OrdersRepositoryException("Enter a payment amount greater than zero.")
     data object NothingToShip : OrdersRepositoryException("There are no remaining items to ship.")
+    data object ShipmentWentThrough : OrdersRepositoryException("Your last shipment went through. Check the order before shipping more.")
     data object MissingDeliveryNote : OrdersRepositoryException("Shipment created, but delivery note ID was missing.")
 
     val userMessage: String get() = message ?: "Order operation failed."

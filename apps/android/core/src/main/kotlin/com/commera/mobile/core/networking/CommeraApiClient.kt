@@ -116,7 +116,7 @@ class CommeraApiClient(
         if (bodyJson != null) {
             builder.method(
                 method,
-                bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()),
+                bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()).sentOnce(),
             )
             builder.header("Content-Type", "application/json")
         } else {
@@ -156,6 +156,8 @@ class CommeraApiClient(
             }
             throw CommeraApiException.Unauthorized
         }
+
+        if (statusCode == 429) throw CommeraApiException.UnexpectedStatusCode(statusCode)
 
         if (statusCode !in 200..299) {
             val errorEnvelope = runCatching {

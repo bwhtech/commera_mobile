@@ -123,6 +123,90 @@ struct LiveRepositoriesTests {
         }
     }
 
+    @Test("A retry after a lost reply reuses the request key, and the next booking gets a new one")
+    func retriesOnce() async throws {
+        let client = RecordingAPIClient(responses: [
+            "inventory.receive_stock": Data(#"{"data":{"stock_entries":["MAT-STE-1"]}}"#.utf8),
+            "catalog.get_product": LiveAdminJSON.getProduct
+        ])
+        let repository = LiveCatalogRepository(client: client, currency: "INR")
+        let sku = FlatInventorySKU(
+            itemCode: "DUTCH-OVEN-TOMATO-26",
+            variantName: "SAV-0001",
+            productTemplate: "ITEM-0001",
+            productTitle: "Dutch Oven",
+            optionLabel: "Tomato",
+            sizeLabel: "26 cm",
+            stock: 2,
+            isPublished: true,
+            currency: "INR"
+        )
+
+        await client.loseNextReply()
+        await #expect(throws: CommeraAPIError.offline) {
+            _ = try await repository.adjustStock(sku: sku, mode: .add, quantity: 41)
+        }
+        _ = try await repository.adjustStock(sku: sku, mode: .add, quantity: 41)
+        _ = try await repository.adjustStock(sku: sku, mode: .add, quantity: 41)
+
+        let keys = await client.posts.map { $0.body["request_key"] }
+        #expect(keys[0] != nil && keys[0] == keys[1])
+        #expect(keys[1] != keys[2])
+
+        await #expect(throws: CatalogRepositoryError.stockChanged(3)) {
+            _ = try await repository.adjustStock(sku: sku, mode: .setExact, quantity: 9)
+        }
+    }
+
+    @Test("A retry after a lost reply does not ship the same items twice")
+    func shipsOnce() async throws {
+        let order = try #require(String(bytes: LiveAdminJSON.getOrder, encoding: .utf8))
+        let shipped = order.replacing(/"packages": \[/, with: #""packages": [{"id":"MAT-DN-NEW","no":9,"status":"fulfilled","lines":[]},"#)
+        try #require(shipped != order)
+        let client = RecordingAPIClient(responses: [
+            "orders.get_order": LiveAdminJSON.getOrder,
+            "fulfilment.fulfil_items": Data(#"{"data":{"delivery_note":"MAT-DN-NEW"}}"#.utf8)
+        ])
+        let repository = LiveOrdersRepository(client: client)
+        let picks = [OrderShipmentPick(lineID: "SO-ITEM-001", quantity: 1)]
+
+        await client.loseNextReply(order: Data(shipped.utf8))
+        await #expect(throws: CommeraAPIError.offline) {
+            _ = try await repository.shipOrder(id: "SHIP-ONCE", carrier: nil, trackingNumber: nil, trackingURL: nil, items: picks)
+        }
+        await #expect(throws: OrdersRepositoryError.shipmentWentThrough) {
+            _ = try await repository.shipOrder(id: "SHIP-ONCE", carrier: nil, trackingNumber: nil, trackingURL: nil, items: picks)
+        }
+        #expect(await client.posts.count == 1)
+    }
+
+    @Test("Home shows no change and no unpaid count when the store cannot tell")
+    func showsNoInventedFigures() throws {
+        let overview = try JSONDecoder().decode(AdminOverviewResponse.self, from: Data(#"""
+        {"currency":"INR","window_days":30,"needs_attention_total":7,"running_low_total":0,"stats":[{"key":"revenue","label":"Revenue","value":500,"format":"currency","delta":null},{"key":"orders","label":"Orders","value":2,"format":"number","delta":null}]}
+        """#.utf8))
+        let store = StoreAccount(siteOrigin: "https://a.test", storeName: "A", hostDisplay: "a.test", clientID: "c", currencyCode: "INR", locationName: "")
+        let payload = LiveMetricsRepository.composePayload(store: store, range: .last30Days, overview: overview, topProducts: nil)
+
+        #expect(payload.attention.unpaidOrders == 0)
+        #expect(payload.metrics.allSatisfy { $0.deltaPercent == nil })
+        #expect(payload.metric(for: .conversion)?.value == 250)
+    }
+
+    @Test("A catalogue longer than one page is asked for again in full")
+    func loadsEveryProduct() async throws {
+        let inventory = try #require(String(bytes: LiveAdminJSON.getInventory, encoding: .utf8)).replacing("\"total\": 4", with: "\"total\": 1500")
+        let client = RecordingAPIClient(responses: [
+            "inventory.get_inventory": Data(inventory.utf8),
+            "catalog.get_pricing_rows": LiveAdminJSON.getPricingRows
+        ])
+        _ = try await LiveCatalogRepository(client: client, currency: "INR").fetchListings()
+
+        let sizes = await client.requests.filter { $0.methodPath == "inventory.get_inventory" }
+            .map { $0.queryItems.first { $0.name == "page_length" }?.value }
+        #expect(sizes == ["1000", "1500"])
+    }
+
     @Test("Publish toggles post set_variant_published")
     func publishes() async throws {
         let client = RecordingAPIClient(responses: [

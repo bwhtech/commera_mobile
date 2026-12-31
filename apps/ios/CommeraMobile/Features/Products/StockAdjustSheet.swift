@@ -104,13 +104,14 @@ struct StockAdjustSheet: View {
     }
 
     private func submit() async {
+        guard !isSaving else { return }
         isSaving = true
-        defer { isSaving = false }
         do {
             try await onSubmit(mode, quantity)
             dismiss()
         } catch {
             errorMessage = ProductsViewModel.message(for: error)
+            isSaving = false
         }
     }
 }

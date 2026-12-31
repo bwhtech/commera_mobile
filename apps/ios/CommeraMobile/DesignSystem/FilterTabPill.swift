@@ -21,7 +21,8 @@ struct FilterTabPill: View {
             .foregroundStyle(isSelected ? CommeraTheme.Colors.paper : CommeraTheme.Colors.ink)
             .padding(.horizontal, 11)
             .frame(minHeight: 34)
-            .background(isSelected ? CommeraTheme.Colors.ink : CommeraTheme.Colors.light, in: .capsule)
+            .background(isSelected ? CommeraTheme.Colors.ink : .clear, in: .capsule)
+            .glassButton(in: .capsule)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }

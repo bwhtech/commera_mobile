@@ -21,6 +21,8 @@ public enum CommeraAPIError: LocalizedError, Sendable, Equatable {
             "The store address is not valid."
         case .unauthorized:
             "Your session expired. Sign in to the store again."
+        case .serverErrors(429, _), .unexpectedStatusCode(429):
+            "Too many requests. Wait a minute and try again."
         case .serverErrors(let statusCode, let errors):
             errors.first?.message ?? "The store returned HTTP \(statusCode)."
         case .unexpectedStatusCode(let statusCode):
