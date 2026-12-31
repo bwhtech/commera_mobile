@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// One order in a `List`: photo, customer and total, what was bought, then number, time and status.
-/// Hold for quick actions, or swipe left to ship or record a payment.
+/// Hold for quick actions, or swipe left to ship, record a payment or deliver.
 struct OrderRowView: View {
     let order: OrderListItem
     /// Time for date sorts, day for `Highest total`.
@@ -41,6 +41,11 @@ struct OrderRowView: View {
         if order.tabStatus == .unpaid {
             Button("Mark as paid", systemImage: "banknote") {
                 onOpen(.detail(orderID: order.name, isRecordingPayment: true))
+            }
+        }
+        if order.tabStatus == .shipped {
+            Button("Mark as delivered", systemImage: "checkmark.circle") {
+                onOpen(.detail(orderID: order.name))
             }
         }
     }
