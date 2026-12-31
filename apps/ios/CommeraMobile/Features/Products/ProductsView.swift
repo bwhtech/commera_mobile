@@ -36,7 +36,7 @@ struct ProductsView: View {
 
             ScrollView {
                 content
-                    .padding(.horizontal, CommeraTheme.Spacing.xl)
+                    .padding(.horizontal, CommeraTheme.Spacing.lg)
                     .padding(.top, CommeraTheme.Spacing.md)
                     .padding(.bottom, CommeraTheme.Spacing.xl)
             }
@@ -100,7 +100,7 @@ struct ProductsView: View {
 
             IconCircleButton(title: "Scan inventory", icon: .commeraIconScanBarcode, action: onOpenScanner)
         }
-        .padding(.leading, CommeraTheme.Spacing.xl)
+        .padding(.leading, CommeraTheme.Spacing.lg)
         .padding(.trailing, CommeraTheme.Spacing.lg)
         .padding(.top, CommeraTheme.Spacing.sm)
     }

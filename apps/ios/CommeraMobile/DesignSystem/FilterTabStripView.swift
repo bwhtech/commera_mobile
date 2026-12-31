@@ -22,7 +22,7 @@ struct FilterTabStripView<Tab: Hashable & Identifiable>: View {
                     }
                 }
             }
-            .padding(.horizontal, CommeraTheme.Spacing.xl)
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
         }
         .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: selection)

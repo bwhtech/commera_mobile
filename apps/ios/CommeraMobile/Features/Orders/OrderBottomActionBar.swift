@@ -13,7 +13,7 @@ struct OrderBottomActionBar<Content: View>: View {
         VStack(spacing: CommeraTheme.Spacing.sm) {
             content
         }
-        .padding(.horizontal, CommeraTheme.Spacing.xl)
+        .padding(.horizontal, CommeraTheme.Spacing.lg)
         .padding(.top, CommeraTheme.Spacing.lg)
         .padding(.bottom, CommeraTheme.Spacing.sm)
         .background {

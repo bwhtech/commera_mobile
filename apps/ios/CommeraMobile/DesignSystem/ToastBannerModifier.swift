@@ -14,7 +14,7 @@ struct ToastBannerModifier: ViewModifier {
             .overlay(alignment: .bottom) {
                 if let message {
                     ToastBannerView(message: message)
-                        .padding(.horizontal, CommeraTheme.Spacing.xl)
+                        .padding(.horizontal, CommeraTheme.Spacing.lg)
                         .padding(.bottom, bottomPadding)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)

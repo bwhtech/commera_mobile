@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(NotificationsViewModel.self) private var notifications
+    @ScaledMetric(relativeTo: .largeTitle) private var totalSize = 44
 
     let onOpenStoreSwitcher: () -> Void
     var onOpenOrders: (OrderTabFilter) -> Void = { _ in }
@@ -161,7 +162,8 @@ struct HomeView: View {
 
             AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
                 Text(selectedDay?.formattedValue ?? activeMetric.formattedValue)
-                    .font(.largeTitle.bold())
+                    .font(.system(size: totalSize, weight: .bold))
+                    .kerning(-1)
                     .foregroundStyle(CommeraTheme.Colors.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -233,7 +235,7 @@ struct HomeView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.title3.bold())
+            .font(.title2.bold())
             .foregroundStyle(CommeraTheme.Colors.ink)
             .accessibilityAddTraits(.isHeader)
     }

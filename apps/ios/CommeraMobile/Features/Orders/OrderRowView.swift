@@ -64,7 +64,7 @@ struct OrderRowView: View {
                 .foregroundStyle(CommeraTheme.Colors.ink)
 
                 (order.itemSummary.map { Text($0) } ?? Text("^[\(order.itemCount) item](inflect: true)"))
-                    .font(.body)
+                    .font(.subheadline)
                     .foregroundStyle(CommeraTheme.Colors.sub)
                     .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
 
@@ -73,11 +73,11 @@ struct OrderRowView: View {
                         .foregroundStyle(CommeraTheme.Colors.sub)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(status.text)
-                        .fontWeight(.semibold)
+                        .fontWeight(status.color == CommeraTheme.Colors.sub ? .regular : .semibold)
                         .foregroundStyle(status.color)
                         .layoutPriority(1)
                 }
-                .font(.subheadline)
+                .font(.footnote)
             }
         }
         .padding(.vertical, CommeraTheme.Spacing.md)
