@@ -9,12 +9,20 @@ actor RecordingAPIClient: CommeraAPIClientProtocol {
         let body: [String: CommeraJSONValue]
     }
 
-    private let responses: [String: Data]
+    private var responses: [String: Data]
+    private var losesNextReply = false
+    private var orderAfterLostReply: Data?
     private(set) var posts: [RecordedPost] = []
     private(set) var requests: [CommeraEndpoint] = []
 
     init(responses: [String: Data]) {
         self.responses = responses
+    }
+
+    /// Books the next write but loses its reply, then answers `get_order` with `order`.
+    func loseNextReply(order: Data? = nil) {
+        losesNextReply = true
+        orderAfterLostReply = order
     }
 
     func request<Payload: Decodable & Sendable>(_ endpoint: CommeraEndpoint, as type: Payload.Type) async throws -> Payload {
@@ -30,6 +38,11 @@ actor RecordingAPIClient: CommeraAPIClientProtocol {
         let data = try JSONEncoder().encode(body)
         let object = try JSONDecoder().decode([String: CommeraJSONValue].self, from: data)
         posts.append(RecordedPost(methodPath: endpoint.methodPath, body: object))
+        if losesNextReply {
+            losesNextReply = false
+            if let orderAfterLostReply { responses["orders.get_order"] = orderAfterLostReply }
+            throw CommeraAPIError.offline
+        }
         return try decode(endpoint, as: type)
     }
 

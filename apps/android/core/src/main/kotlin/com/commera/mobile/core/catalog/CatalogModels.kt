@@ -599,6 +599,9 @@ sealed class CatalogRepositoryException(message: String) : Exception(message) {
     data object StockDecreaseNotSupported :
         CatalogRepositoryException("Lowering stock below current count requires desktop Stock Reconciliation.")
 
+    data class StockChanged(val stock: Int) :
+        CatalogRepositoryException("Stock changed to $stock while you were editing. Open the product again and check the count.")
+
     data class PublishBlocked(val blockers: List<String>) :
         CatalogRepositoryException(blockers.joinToString("\n").ifEmpty { "Listing cannot be published yet." })
 

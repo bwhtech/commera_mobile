@@ -233,6 +233,7 @@ class EditProductState(private val initialListingId: String) {
     }
 
     suspend fun save() {
+        if (isSaving) return
         val repo = repository ?: return
         var current = listing ?: return
         if (!hasChanges) {
