@@ -47,7 +47,6 @@ import com.commera.mobile.core.orders.OrderListItem
 import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.orders.OrderPaymentFilter
 import com.commera.mobile.core.orders.OrderTabFilter
-import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
@@ -173,8 +172,9 @@ fun SearchScreen(
             state.orders.filter { it.searchableText.contains(query, ignoreCase = true) }
         }
         if (query.isNotEmpty()) delay(250)
+        val pageLength = if (state.orderFilters.payment == OrderPaymentFilter.ALL) state.limit else OrderListQuery.LARGEST_PAGE
         val found = runCatching {
-            session.makeOrdersRepository().fetchOrders(state.orderFilters.copy(search = query, pageLength = state.limit)).orders
+            session.makeOrdersRepository().fetchOrders(state.orderFilters.copy(search = query, pageLength = pageLength)).orders.take(state.limit)
         }
         ensureActive()
         state.orders = found.getOrDefault(emptyList())
@@ -402,7 +402,7 @@ private fun ProductResultRow(listing: ProductListing, onClick: () -> Unit, onRes
                 )
             }
             Text(
-                text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
+                text = listing.priceText,
                 color = colors.ink,
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
             )

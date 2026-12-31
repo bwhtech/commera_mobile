@@ -155,8 +155,9 @@ fun MarkPaidSheet(
                 title = "Confirm payment",
                 isLoading = isSubmitting,
                 onClick = {
+                    if (isSubmitting) return@PrimaryCapsuleButton
+                    isSubmitting = true
                     scope.launch {
-                        isSubmitting = true
                         errorMessage = null
                         try {
                             val updated = repository.markPaid(order.name, amount = null, method = method.wireValue)
@@ -164,7 +165,6 @@ fun MarkPaidSheet(
                             onDismiss()
                         } catch (e: Exception) {
                             errorMessage = formatOrderError(e)
-                        } finally {
                             isSubmitting = false
                         }
                     }
@@ -241,8 +241,9 @@ fun MarkDeliveredSheet(
                 title = "Mark as delivered",
                 isLoading = isSubmitting,
                 onClick = {
+                    if (isSubmitting) return@PrimaryCapsuleButton
+                    isSubmitting = true
                     scope.launch {
-                        isSubmitting = true
                         errorMessage = null
                         try {
                             val updated = repository.markPackageDelivered(
@@ -255,7 +256,6 @@ fun MarkDeliveredSheet(
                             onDismiss()
                         } catch (e: Exception) {
                             errorMessage = formatOrderError(e)
-                        } finally {
                             isSubmitting = false
                         }
                     }

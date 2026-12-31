@@ -262,16 +262,16 @@ struct SearchView: View {
     private func searchOrders() async {
         guard route.searchesOrders else { return }
         isLoadingOrders = true
-        if !orders.isEmpty {
+        if !trimmedQuery.isEmpty {
             do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
         }
         var request = orderFilters
         request.search = trimmedQuery
-        request.pageLength = resultLimit
+        request.pageLength = request.payment == .all ? resultLimit : OrderListQuery.largestPage
         do {
             let found = try await sessionStore.makeOrdersRepository().fetchOrders(request).orders
             guard !Task.isCancelled else { return }
-            orders = found
+            orders = Array(found.prefix(resultLimit))
             haveOrdersFailed = false
         } catch {
             guard !Task.isCancelled else { return }

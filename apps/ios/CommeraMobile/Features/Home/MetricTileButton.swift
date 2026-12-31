@@ -33,8 +33,8 @@ struct MetricTileButton: View {
                 .minimumScaleFactor(0.7)
                 .contentTransition(.numericText())
 
-            TrendBadgeView(deltaPercent: metric.deltaPercent)
-                .opacity(showsTrend ? 1 : 0)
+            TrendBadgeView(deltaPercent: metric.deltaPercent ?? 0)
+                .opacity(showsTrend && metric.deltaPercent != nil ? 1 : 0)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)

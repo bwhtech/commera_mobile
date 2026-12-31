@@ -166,15 +166,15 @@ fun StockAdjustSheet(
                 enabled = mode == StockAdjustMode.ADD || quantity > sku.stock,
                 isLoading = isSaving,
                 onClick = {
+                    if (isSaving) return@PrimaryCapsuleButton
+                    isSaving = true
                     scope.launch {
-                        isSaving = true
                         errorMessage = null
                         try {
                             onSubmit(mode, quantity)
                             onDismiss()
                         } catch (e: Exception) {
                             errorMessage = formatCatalogError(e)
-                        } finally {
                             isSaving = false
                         }
                     }
@@ -245,15 +245,15 @@ fun AddStockToAllSheet(
                 title = "Add stock",
                 isLoading = isSaving,
                 onClick = {
+                    if (isSaving) return@PrimaryCapsuleButton
+                    isSaving = true
                     scope.launch {
-                        isSaving = true
                         errorMessage = null
                         try {
                             onSubmit(quantity)
                             onDismiss()
                         } catch (e: Exception) {
                             errorMessage = formatCatalogError(e)
-                        } finally {
                             isSaving = false
                         }
                     }

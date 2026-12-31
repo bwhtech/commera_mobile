@@ -65,12 +65,12 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
         visitsReport: AdminStorefrontReport? = nil
     ) -> HomeMetricsPayload {
         let revenue = overview.stat(forKey: "revenue")?.value ?? 0
-        let revenueDelta = overview.stat(forKey: "revenue")?.delta ?? 0
+        let revenueDelta = overview.stat(forKey: "revenue")?.delta
         let orders = overview.stat(forKey: "orders")?.value ?? 0
-        let ordersDelta = overview.stat(forKey: "orders")?.delta ?? 0
+        let ordersDelta = overview.stat(forKey: "orders")?.delta
         let toShip = Int(overview.stat(forKey: "to_fulfil")?.value ?? 0)
         let productsLive = overview.stat(forKey: "products_live")?.value ?? 0
-        let productsLiveDelta = overview.stat(forKey: "products_live")?.delta ?? 0
+        let productsLiveDelta = overview.stat(forKey: "products_live")?.delta
 
         let currency = overview.currency.isEmpty ? store.currencyCode : overview.currency
         let revenueCurve = revenueReport.flatMap(Self.makeRevenueCurve)
@@ -136,7 +136,7 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
             metrics: metrics,
             attention: AttentionCounts(
                 ordersToShip: orderCounts?.count(for: .toShip) ?? toShip,
-                unpaidOrders: orderCounts?.count(for: .unpaid) ?? overview.needsAttentionTotal,
+                unpaidOrders: orderCounts?.count(for: .unpaid) ?? 0,
                 lowStock: overview.runningLowTotal
             ),
             topProducts: mappedTopProducts,
@@ -144,14 +144,14 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
         )
     }
 
-    /// Daily revenue and order curves scaled into the Home chart's 0–100 domain. `nil` when the store has no revenue yet.
+    /// Daily revenue and order curves scaled into the Home chart's 0–100 domain. The curves are empty when the store has no revenue yet.
     static func makeRevenueCurve(
         _ report: AdminRevenueReport
     ) -> (sales: [Double], orders: [Double], axisLabels: [String])? {
-        guard report.hasRevenue, report.months.count >= 2 else { return nil }
+        guard report.months.count >= 2 else { return nil }
 
-        let sales = scaled(report.months.map(\.revenue))
-        let orders = scaled(report.months.map { Double($0.orders) })
+        let sales = report.hasRevenue ? scaled(report.months.map(\.revenue)) : []
+        let orders = report.hasRevenue ? scaled(report.months.map { Double($0.orders) }) : []
 
         let labels = report.months.map(\.label)
         let lastIndex = labels.count - 1
@@ -169,7 +169,7 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
             label: "Visits",
             value: value,
             formattedValue: Int(value).formatted(.number),
-            deltaPercent: previous > 0 ? (value - previous) / previous * 100 : 0,
+            deltaPercent: previous > 0 ? (value - previous) / previous * 100 : nil,
             series: scaled(report.days.map { Double($0.sessions) }),
             priorSeries: [],
             days: report.days.map { MetricDay(label: $0.label, value: Double($0.sessions), formattedValue: $0.sessions.formatted(.number)) }

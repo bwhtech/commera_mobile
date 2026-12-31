@@ -159,8 +159,9 @@ fun ShipOrderScreen(
                             isLoading = isSubmitting,
                             modifier = Modifier.testTag("markAsShippedButton"),
                             onClick = {
+                                if (isSubmitting) return@PrimaryCapsuleButton
+                                isSubmitting = true
                                 scope.launch {
-                                    isSubmitting = true
                                     errorMessage = null
                                     val picks = if (selectedUnitCount < totalUnitCount) {
                                         items.mapNotNull { item ->
@@ -189,7 +190,6 @@ fun ShipOrderScreen(
                                         }
                                     } catch (e: Exception) {
                                         errorMessage = formatOrderError(e)
-                                    } finally {
                                         isSubmitting = false
                                     }
                                 }

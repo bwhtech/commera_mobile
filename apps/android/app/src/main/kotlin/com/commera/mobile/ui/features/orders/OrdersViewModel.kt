@@ -54,6 +54,7 @@ class OrdersState(
             tab = selectedTab,
             sort = sortOption,
             payment = paymentFilter,
+            pageLength = if (hasPaymentFilter) OrderListQuery.LARGEST_PAGE else OrderListQuery.PAGE,
         )
 
     val orders: List<OrderListItem> get() = page?.orders ?: emptyList()

@@ -386,7 +386,7 @@ private fun ProductGridCard(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = CurrencyFormatter.formatCompactPrice(listing.price, listing.currency),
+                    text = listing.priceText,
                     color = colors.ink,
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                 )
@@ -453,7 +453,7 @@ private fun ProductListRow(
                     SwatchDot(hex = listing.swatchHex)
                     val parts = buildList {
                         listing.optionLabel?.let { add(it) }
-                        add(CurrencyFormatter.formatCompactPrice(listing.price, listing.currency))
+                        add(listing.priceText)
                     }.joinToString(" · ")
                     Text(
                         text = if (listing.hasMultipleSizes) AnnotatedString(parts) else stockLine(parts, listing),

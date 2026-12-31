@@ -6,16 +6,12 @@ public struct MetricSummary: Codable, Sendable, Equatable, Identifiable {
     public let label: String
     public let value: Double
     public let formattedValue: String
-    public let deltaPercent: Double
+    public let deltaPercent: Double?
     public let series: [Double]
     public let priorSeries: [Double]
     public let days: [MetricDay]?
 
     public var id: MetricKind { kind }
-
-    public var isPositiveDelta: Bool {
-        deltaPercent >= 0
-    }
 
     enum CodingKeys: String, CodingKey {
         case kind
@@ -33,7 +29,7 @@ public struct MetricSummary: Codable, Sendable, Equatable, Identifiable {
         label: String,
         value: Double,
         formattedValue: String,
-        deltaPercent: Double,
+        deltaPercent: Double?,
         series: [Double],
         priorSeries: [Double],
         days: [MetricDay]? = nil

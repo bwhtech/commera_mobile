@@ -2,6 +2,10 @@ import Foundation
 
 /// Everything the Orders list asks a repository for: tab, search text, sort, payment filter and page.
 public struct OrderListQuery: Sendable, Equatable, Hashable {
+    public static let page = 50
+    /// The store cannot filter by payment, so that filter reads the biggest pages it allows.
+    public static let largestPage = 100
+
     public var tab: OrderTabFilter
     public var search: String
     public var sort: OrderSortOption
@@ -15,7 +19,7 @@ public struct OrderListQuery: Sendable, Equatable, Hashable {
         sort: OrderSortOption = .newest,
         payment: OrderPaymentFilter = .all,
         start: Int = 0,
-        pageLength: Int = 50
+        pageLength: Int = OrderListQuery.page
     ) {
         self.tab = tab
         self.search = search

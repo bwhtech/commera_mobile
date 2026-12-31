@@ -6,6 +6,7 @@ public enum OrdersRepositoryError: Error, Sendable, Equatable {
     case alreadyPaid
     case invalidAmount
     case nothingToShip
+    case shipmentWentThrough
     case missingDeliveryNote
 
     public var userMessage: String {
@@ -14,6 +15,7 @@ public enum OrdersRepositoryError: Error, Sendable, Equatable {
         case .alreadyPaid: "This order is already paid in full."
         case .invalidAmount: "Enter an amount above zero."
         case .nothingToShip: "This order has nothing left to ship."
+        case .shipmentWentThrough: "Your last shipment went through. Check the order before shipping more."
         case .missingDeliveryNote: "The store shipped the order but did not return its package."
         }
     }
