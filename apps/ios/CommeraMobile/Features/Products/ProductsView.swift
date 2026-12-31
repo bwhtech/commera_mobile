@@ -24,28 +24,29 @@ struct ProductsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        ScrollView {
+            content
+                .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.top, CommeraTheme.Spacing.md)
+                .padding(.bottom, CommeraTheme.Spacing.xl)
+        }
+        .id(viewModel.selectedTab)
+        .onGeometryChange(for: Int.self) { max(1, Int($0.size.width / 360)) } action: { phoneWidths = $0 }
+        .fadesInAfter(isLoading: !viewModel.hasLoaded && viewModel.errorMessage == nil)
+        .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.hasLoaded)
+        .refreshable {
+            await viewModel.refresh()
+        }
+        .glassHeader(hidesOnScroll: true) {
+            VStack(spacing: 0) {
+                header
 
-            FilterTabStripView(
-                tabs: ProductTabFilter.allCases,
-                selection: $viewModel.selectedTab,
-                title: \.title
-            )
-            .padding(.vertical, CommeraTheme.Spacing.xs)
-
-            ScrollView {
-                content
-                    .padding(.horizontal, CommeraTheme.Spacing.lg)
-                    .padding(.top, CommeraTheme.Spacing.md)
-                    .padding(.bottom, CommeraTheme.Spacing.xl)
-            }
-            .id(viewModel.selectedTab)
-            .onGeometryChange(for: Int.self) { max(1, Int($0.size.width / 360)) } action: { phoneWidths = $0 }
-            .fadesInAfter(isLoading: !viewModel.hasLoaded && viewModel.errorMessage == nil)
-            .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.hasLoaded)
-            .refreshable {
-                await viewModel.refresh()
+                FilterTabStripView(
+                    tabs: ProductTabFilter.allCases,
+                    selection: $viewModel.selectedTab,
+                    title: \.title
+                )
+                .padding(.vertical, CommeraTheme.Spacing.xs)
             }
         }
         .background(CommeraTheme.Colors.paper)

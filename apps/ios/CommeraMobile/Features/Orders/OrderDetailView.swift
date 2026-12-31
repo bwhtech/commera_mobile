@@ -35,7 +35,6 @@ struct OrderDetailView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle(order?.displayNumber ?? "Order details")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .refreshable {
             await loadOrder()
         }

@@ -44,7 +44,6 @@ struct ShipOrderView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle(order.map { "Ship \($0.displayNumber)" } ?? "Ship order")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .task(id: reloadToken) {
             await loadOrderIfNeeded()
         }

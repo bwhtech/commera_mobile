@@ -53,7 +53,6 @@ struct EditProductView: View {
         } message: {
             Text("Your edits to \(viewModel.listing?.fullName ?? "this product") haven't been saved.")
         }
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.listing != nil {
                 PrimaryCapsuleButton(title: "Save changes", isLoading: viewModel.isSaving, action: save)

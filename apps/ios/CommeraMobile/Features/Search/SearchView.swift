@@ -42,23 +42,21 @@ struct SearchView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        List {
+            orderResults
+            productResults
+            destinationResults
+            notice
+        }
+        .plainList()
+        .scrollDismissesKeyboard(.immediately)
+        .glassHeader {
             filterTabs
                 .padding(.vertical, CommeraTheme.Spacing.xs)
-
-            List {
-                orderResults
-                productResults
-                destinationResults
-                notice
-            }
-            .plainList()
-            .scrollDismissesKeyboard(.immediately)
         }
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .searchable(
             text: $query,
             isPresented: $isSearching,

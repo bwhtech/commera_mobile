@@ -44,32 +44,26 @@ struct HomeView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xl) {
+                content
+            }
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
+            .padding(.top, CommeraTheme.Spacing.sm)
+            .padding(.bottom, CommeraTheme.Spacing.xl)
+        }
+        .refreshable {
+            await sessionStore.loadMetrics()
+        }
+        .fadesInAfter(isLoading: sessionStore.homeMetrics == nil && sessionStore.metricsErrorMessage == nil)
+        .savedDataBanner(
+            isShown: sessionStore.homeMetrics != nil && (sessionStore.isStoreUnreachable || sessionStore.metricsErrorMessage != nil),
+            error: sessionStore.metricsErrorMessage
+        )
+        .glassHeader(hidesOnScroll: true) {
             header
                 .padding(.horizontal, CommeraTheme.Spacing.lg)
                 .padding(.vertical, CommeraTheme.Spacing.xs)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xl) {
-                    content
-                }
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
-                .padding(.top, CommeraTheme.Spacing.sm)
-                .padding(.bottom, CommeraTheme.Spacing.xl)
-            }
-            .refreshable {
-                await sessionStore.loadMetrics()
-            }
-            .fadesInAfter(isLoading: sessionStore.homeMetrics == nil && sessionStore.metricsErrorMessage == nil)
-            .savedDataBanner(
-                isShown: sessionStore.homeMetrics != nil && (sessionStore.isStoreUnreachable || sessionStore.metricsErrorMessage != nil),
-                error: sessionStore.metricsErrorMessage
-            )
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [CommeraTheme.Colors.paper, CommeraTheme.Colors.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: CommeraTheme.Spacing.sm)
-                    .allowsHitTesting(false)
-            }
         }
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Home")
