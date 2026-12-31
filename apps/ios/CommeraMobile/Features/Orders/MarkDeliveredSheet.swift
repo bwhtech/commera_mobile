@@ -53,9 +53,9 @@ struct MarkDeliveredSheet: View {
     }
 
     private func confirmDelivered() async {
+        guard !isSubmitting else { return }
         errorMessage = nil
         isSubmitting = true
-        defer { isSubmitting = false }
         do {
             let updated = try await repository.markPackageDelivered(
                 orderID: order.name,
@@ -68,6 +68,7 @@ struct MarkDeliveredSheet: View {
             dismiss()
         } catch {
             errorMessage = OrdersErrorMessage.message(for: error)
+            isSubmitting = false
         }
     }
 }

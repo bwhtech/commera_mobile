@@ -4,6 +4,7 @@ import com.commera.mobile.core.catalog.DemoCatalogSeed
 import com.commera.mobile.core.catalog.FlatInventorySku
 import com.commera.mobile.core.networking.CommeraAdminEndpoints
 import com.commera.mobile.core.networking.CommeraApiClientProtocol
+import com.commera.mobile.core.networking.UnconfirmedBookings
 import com.commera.mobile.core.networking.post
 import com.commera.mobile.core.networking.request
 import com.commera.mobile.core.support.lossyNonEmptyString
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -72,15 +74,18 @@ class LiveOrdersRepository(
         if (resolvedAmount <= 0.0) {
             throw if (amount == null) OrdersRepositoryException.AlreadyPaid else OrdersRepositoryException.InvalidAmount
         }
-        client.post<JsonElement>(
-            CommeraAdminEndpoints.recordPayment,
-            parameters = mapOf(
-                "sales_order" to JsonPrimitive(id),
-                "amount" to JsonPrimitive(resolvedAmount),
-                "method" to JsonPrimitive(method),
-            ),
-        )
-        return fetchOrder(id)
+        return UnconfirmedBookings.book("payment $id $resolvedAmount $method") { requestKey ->
+            client.post<JsonElement>(
+                CommeraAdminEndpoints.recordPayment,
+                parameters = mapOf(
+                    "sales_order" to JsonPrimitive(id),
+                    "amount" to JsonPrimitive(resolvedAmount),
+                    "method" to JsonPrimitive(method),
+                    "request_key" to requestKey,
+                ),
+            )
+            fetchOrder(id)
+        }
     }
 
     override suspend fun shipOrder(
@@ -91,6 +96,7 @@ class LiveOrdersRepository(
         items: List<OrderShipmentPick>?,
     ): OrderDetail {
         var order = fetchOrder(id)
+        unconfirmedShipments.remove(id)?.let { if (order.packages.size > it) throw OrdersRepositoryException.ShipmentWentThrough }
         if (order.needsConfirmation) {
             order = confirmOrder(id)
         }
@@ -116,6 +122,7 @@ class LiveOrdersRepository(
             )
         }
 
+        unconfirmedShipments[id] = order.packages.size
         val response = client.post<JsonElement>(
             CommeraAdminEndpoints.fulfilItems,
             parameters = fulfilParameters,
@@ -137,7 +144,7 @@ class LiveOrdersRepository(
             client.post<JsonElement>(CommeraAdminEndpoints.setPackageTracking, parameters = trackingParams)
         }
 
-        return fetchOrder(id)
+        return fetchOrder(id).also { unconfirmedShipments.remove(id) }
     }
 
     override suspend fun markPackageDelivered(
@@ -155,8 +162,15 @@ class LiveOrdersRepository(
             if (amount <= 0.0) throw OrdersRepositoryException.InvalidAmount
             parameters["amount"] = JsonPrimitive(amount)
         }
-        client.post<JsonElement>(CommeraAdminEndpoints.markPackageDelivered, parameters = parameters)
-        return fetchOrder(orderId)
+        return UnconfirmedBookings.book("delivery $deliveryNote $collected $amount") { requestKey ->
+            client.post<JsonElement>(CommeraAdminEndpoints.markPackageDelivered, parameters = parameters + ("request_key" to requestKey))
+            fetchOrder(orderId)
+        }
+    }
+
+    private companion object {
+        /** Packages an order had before a shipment whose reply has not arrived. */
+        val unconfirmedShipments = ConcurrentHashMap<String, Int>()
     }
 }
 

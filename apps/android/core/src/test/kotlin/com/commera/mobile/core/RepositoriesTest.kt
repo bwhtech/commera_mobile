@@ -18,15 +18,19 @@ import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.orders.OrderShipmentPick
 import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.core.orders.DemoOrdersRepository
+import com.commera.mobile.core.orders.OrdersRepositoryException
 import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.core.support.CommeraJson
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -207,6 +211,75 @@ class RepositoriesTest {
 
             val decErr = runCatching { repo.adjustStock(upcFound, StockAdjustMode.SET_EXACT, 2) }.exceptionOrNull()
             assertTrue(decErr is CatalogRepositoryException.StockDecreaseNotSupported)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `a retry after a lost reply cannot book the same stock twice`() = withLostReplies { client, posts ->
+        val repo = LiveCatalogRepository(client, "INR")
+        val sku = repo.lookupSKU("SKU-1")!!
+
+        assertTrue(runCatching { repo.adjustStock(sku, StockAdjustMode.ADD, 5) }.isFailure)
+        repo.adjustStock(sku, StockAdjustMode.ADD, 5)
+        repo.adjustStock(sku, StockAdjustMode.ADD, 5)
+
+        val keys = posts.map { it.getValue("request_key") }
+        assertEquals(keys[0], keys[1])
+        assertNotEquals(keys[1], keys[2])
+    }
+
+    @Test
+    fun `a retry after a lost reply cannot ship the same items twice`() = withLostReplies { client, posts ->
+        val repo = LiveOrdersRepository(client)
+        suspend fun shipOne() = repo.shipOrder("SO-1", null, null, null, listOf(OrderShipmentPick("line-1", 1)))
+
+        assertTrue(runCatching { shipOne() }.isFailure)
+        assertEquals(OrdersRepositoryException.ShipmentWentThrough, runCatching { shipOne() }.exceptionOrNull())
+        assertEquals(1, posts.size)
+        shipOne()
+        assertEquals(2, posts.size)
+    }
+
+    @Test
+    fun `setting an exact count stops when the stock moved`() = withLostReplies { client, posts ->
+        val repo = LiveCatalogRepository(client, "INR")
+        val sku = repo.lookupSKU("SKU-1")!!.copy(stock = 2)
+
+        assertEquals(CatalogRepositoryException.StockChanged(5), runCatching { repo.adjustStock(sku, StockAdjustMode.SET_EXACT, 9) }.exceptionOrNull())
+        assertTrue(posts.isEmpty())
+    }
+
+    /** A store that books the first write but loses its reply. */
+    private fun withLostReplies(check: suspend (CommeraApiClient, List<JsonObject>) -> Unit) = runTest {
+        val posts = mutableListOf<JsonObject>()
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                val body = when {
+                    request.method == "POST" -> {
+                        posts += CommeraJson.decodeObjectOrNull(request.body.readUtf8())!!
+                        if (posts.size == 1) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                        """{"delivery_note":"DN-${posts.size}"}"""
+                    }
+                    path.contains("scan_barcode") -> """{"item_code":"SKU-1","barcode":"SKU-1"}"""
+                    path.contains("get_inventory") ->
+                        """{"rows":[{"item_code":"SKU-1","product":"Cup","product_name":"CUP","option":"Jade","variant":"CUP-JADE","size":"S","stock":5,"committed":0,"is_published":true,"low_stock_level":5}],"total":1}"""
+                    path.contains("get_product") ->
+                        """{"name":"CUP","title":"Cup","variants":[{"name":"CUP-JADE","option":"Jade","is_published":true,"sizes":[{"size":"S","item_code":"SKU-1","stock":5,"committed":0}]}]}"""
+                    else -> {
+                        val packages = posts.indices.joinToString { """{"id":"DN-$it","no":${it + 1},"status":"fulfilled","lines":[]}""" }
+                        """{"name":"SO-1","customer":"A","currency":"INR","can_fulfil":true,"state":{"key":"to_fulfil","label":"To fulfil"},"payment_state":{"key":"paid","label":"Paid"},"items":[{"so_detail":"line-1","item_code":"SKU-1","title":"Cup","qty":3,"delivered_qty":0,"rate":1,"amount":3}],"packages":[$packages]}"""
+                    }
+                }
+                return MockResponse().setBody("""{"data":$body}""")
+            }
+        }
+        server.start()
+        try {
+            check(CommeraApiClient(CommeraClientConfiguration(server.url("").toString().trimEnd('/'))), posts)
         } finally {
             server.shutdown()
         }

@@ -5,6 +5,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.commera.mobile.core.networking.CommeraApiClient
+import com.commera.mobile.core.networking.sentOnce
 import com.commera.mobile.core.support.CommeraJson
 import com.commera.mobile.core.webbridge.DashboardApiProxyRequest
 import com.commera.mobile.core.webbridge.DashboardRequests
@@ -201,7 +202,7 @@ internal class AndroidDashboardBridge(
             val builder = Request.Builder()
                 .url(proxyReq.url)
                 .header("Authorization", authorization)
-                .method(method, requestBody)
+                .method(method, requestBody?.sentOnce())
             proxyReq.acceptHeader?.let { builder.header("Accept", it) }
             return builder.build()
         }

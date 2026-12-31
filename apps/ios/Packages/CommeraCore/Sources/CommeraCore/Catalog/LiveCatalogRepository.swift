@@ -135,29 +135,43 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
         if mode == .add, quantity <= 0 { throw CatalogRepositoryError.invalidQuantity }
         if delta < 0 { throw CatalogRepositoryError.stockDecreaseNotSupported }
 
-        if delta > 0 {
-            _ = try await client.post(
-                .receiveStock,
-                parameters: ["received_quantities": .object([sku.itemCode: .int(delta)])],
-                as: CommeraJSONValue.self
-            )
+        if mode == .setExact {
+            let latest = try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+            guard latest.stock == sku.stock else { throw CatalogRepositoryError.stockChanged(latest.stock) }
+            if delta == 0 { return latest }
         }
-        return try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+
+        let booking = "receive \(sku.itemCode) \(delta) onto \(sku.stock)"
+        _ = try await client.post(
+            .receiveStock,
+            parameters: [
+                "received_quantities": .object([sku.itemCode: .int(delta)]),
+                "request_key": await UnconfirmedBookings.shared.requestKey(for: booking)
+            ],
+            as: CommeraJSONValue.self
+        )
+        let updated = try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+        await UnconfirmedBookings.shared.confirm(booking)
+        return updated
     }
 
     public func receiveStock(listing: ProductListing, quantityPerSize: Int) async throws -> ProductListing {
         guard quantityPerSize > 0 else { throw CatalogRepositoryError.invalidQuantity }
         let quantities = Dictionary(uniqueKeysWithValues: listing.sizes.map { ($0.itemCode, CommeraJSONValue.int(quantityPerSize)) })
 
+        let booking = "receive \(listing.id) \(quantityPerSize) onto \(listing.sizes.map(\.stock))"
         _ = try await client.post(
             .receiveProductStock,
             parameters: [
                 "style_attribute_variant": .string(listing.id),
-                "received_quantities": .object(quantities)
+                "received_quantities": .object(quantities),
+                "request_key": await UnconfirmedBookings.shared.requestKey(for: booking)
             ],
             as: CommeraJSONValue.self
         )
-        return try await refreshedListing(listing)
+        let updated = try await refreshedListing(listing)
+        await UnconfirmedBookings.shared.confirm(booking)
+        return updated
     }
 
     // MARK: Helpers

@@ -9,6 +9,7 @@ public enum CatalogRepositoryError: Error, Sendable, Equatable {
     case invalidQuantity
     /// Commera only records stock receipts; it cannot lower stock through the merchant API.
     case stockDecreaseNotSupported
+    case stockChanged(Int)
     case publishBlocked([String])
 
     public var userMessage: String {
@@ -19,6 +20,7 @@ public enum CatalogRepositoryError: Error, Sendable, Equatable {
         case .invalidPrice: "Enter a price above zero."
         case .invalidQuantity: "Enter a quantity above zero."
         case .stockDecreaseNotSupported: "Stock can only be increased from the app. Use Stock count on the web dashboard to lower it."
+        case .stockChanged(let stock): "Stock changed to \(stock) while you were editing. Open the product again and check the count."
         case .publishBlocked(let blockers): "Cannot publish yet: \(blockers.formatted())."
         }
     }

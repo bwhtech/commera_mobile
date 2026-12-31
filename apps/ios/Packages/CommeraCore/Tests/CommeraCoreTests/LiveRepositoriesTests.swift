@@ -123,6 +123,63 @@ struct LiveRepositoriesTests {
         }
     }
 
+    @Test("A retry after a lost reply reuses the request key, and the next booking gets a new one")
+    func retriesOnce() async throws {
+        let client = RecordingAPIClient(responses: [
+            "inventory.receive_stock": Data(#"{"data":{"stock_entries":["MAT-STE-1"]}}"#.utf8),
+            "catalog.get_product": LiveAdminJSON.getProduct
+        ])
+        let repository = LiveCatalogRepository(client: client, currency: "INR")
+        let sku = FlatInventorySKU(
+            itemCode: "DUTCH-OVEN-TOMATO-26",
+            variantName: "SAV-0001",
+            productTemplate: "ITEM-0001",
+            productTitle: "Dutch Oven",
+            optionLabel: "Tomato",
+            sizeLabel: "26 cm",
+            stock: 2,
+            isPublished: true,
+            currency: "INR"
+        )
+
+        await client.loseNextReply()
+        await #expect(throws: CommeraAPIError.offline) {
+            _ = try await repository.adjustStock(sku: sku, mode: .add, quantity: 41)
+        }
+        _ = try await repository.adjustStock(sku: sku, mode: .add, quantity: 41)
+        _ = try await repository.adjustStock(sku: sku, mode: .add, quantity: 41)
+
+        let keys = await client.posts.map { $0.body["request_key"] }
+        #expect(keys[0] != nil && keys[0] == keys[1])
+        #expect(keys[1] != keys[2])
+
+        await #expect(throws: CatalogRepositoryError.stockChanged(3)) {
+            _ = try await repository.adjustStock(sku: sku, mode: .setExact, quantity: 9)
+        }
+    }
+
+    @Test("A retry after a lost reply does not ship the same items twice")
+    func shipsOnce() async throws {
+        let order = try #require(String(bytes: LiveAdminJSON.getOrder, encoding: .utf8))
+        let shipped = order.replacing(/"packages": \[/, with: #""packages": [{"id":"MAT-DN-NEW","no":9,"status":"fulfilled","lines":[]},"#)
+        try #require(shipped != order)
+        let client = RecordingAPIClient(responses: [
+            "orders.get_order": LiveAdminJSON.getOrder,
+            "fulfilment.fulfil_items": Data(#"{"data":{"delivery_note":"MAT-DN-NEW"}}"#.utf8)
+        ])
+        let repository = LiveOrdersRepository(client: client)
+        let picks = [OrderShipmentPick(lineID: "SO-ITEM-001", quantity: 1)]
+
+        await client.loseNextReply(order: Data(shipped.utf8))
+        await #expect(throws: CommeraAPIError.offline) {
+            _ = try await repository.shipOrder(id: "SHIP-ONCE", carrier: nil, trackingNumber: nil, trackingURL: nil, items: picks)
+        }
+        await #expect(throws: OrdersRepositoryError.shipmentWentThrough) {
+            _ = try await repository.shipOrder(id: "SHIP-ONCE", carrier: nil, trackingNumber: nil, trackingURL: nil, items: picks)
+        }
+        #expect(await client.posts.count == 1)
+    }
+
     @Test("Publish toggles post set_variant_published")
     func publishes() async throws {
         let client = RecordingAPIClient(responses: [

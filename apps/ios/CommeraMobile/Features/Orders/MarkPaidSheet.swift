@@ -59,9 +59,9 @@ struct MarkPaidSheet: View {
     }
 
     private func confirmPayment() async {
+        guard !isSubmitting else { return }
         errorMessage = nil
         isSubmitting = true
-        defer { isSubmitting = false }
         do {
             let updated = try await repository.markPaid(id: order.name, amount: nil, method: method.rawValue)
             didSucceed = true
@@ -69,6 +69,7 @@ struct MarkPaidSheet: View {
             dismiss()
         } catch {
             errorMessage = OrdersErrorMessage.message(for: error)
+            isSubmitting = false
         }
     }
 }

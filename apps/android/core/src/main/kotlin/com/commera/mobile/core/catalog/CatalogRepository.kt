@@ -4,6 +4,7 @@ import com.commera.mobile.core.networking.CommeraAdminEndpoints
 import com.commera.mobile.core.networking.CommeraApiClientProtocol
 import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.core.networking.CommeraEndpoint
+import com.commera.mobile.core.networking.UnconfirmedBookings
 import com.commera.mobile.core.networking.post
 import com.commera.mobile.core.networking.request
 import kotlinx.coroutines.async
@@ -160,29 +161,38 @@ class LiveCatalogRepository(
         val delta = target - sku.stock
         if (mode == StockAdjustMode.ADD && quantity <= 0) throw CatalogRepositoryException.InvalidQuantity
         if (delta < 0) throw CatalogRepositoryException.StockDecreaseNotSupported
+        if (mode == StockAdjustMode.SET_EXACT) {
+            val latest = refreshedSku(sku.itemCode, sku.variantName, sku.productTemplate)
+            if (latest.stock != sku.stock) throw CatalogRepositoryException.StockChanged(latest.stock)
+            if (delta == 0) return latest
+        }
 
-        if (delta > 0) {
+        return UnconfirmedBookings.book("receive ${sku.itemCode} $delta onto ${sku.stock}") { requestKey ->
             client.post<JsonElement>(
                 CommeraAdminEndpoints.receiveStock,
                 parameters = mapOf(
                     "received_quantities" to JsonObject(mapOf(sku.itemCode to JsonPrimitive(delta))),
+                    "request_key" to requestKey,
                 ),
             )
+            refreshedSku(sku.itemCode, sku.variantName, sku.productTemplate)
         }
-        return refreshedSku(sku.itemCode, sku.variantName, sku.productTemplate)
     }
 
     override suspend fun receiveStock(listing: ProductListing, quantityPerSize: Int): ProductListing {
         if (quantityPerSize <= 0) throw CatalogRepositoryException.InvalidQuantity
         val quantities = JsonObject(listing.sizes.associate { it.itemCode to JsonPrimitive(quantityPerSize) })
-        client.post<JsonElement>(
-            CommeraAdminEndpoints.receiveProductStock,
-            parameters = mapOf(
-                "style_attribute_variant" to JsonPrimitive(listing.id),
-                "received_quantities" to quantities,
-            ),
-        )
-        return refreshedListing(listing)
+        return UnconfirmedBookings.book("receive ${listing.id} $quantityPerSize onto ${listing.sizes.map { it.stock }}") { requestKey ->
+            client.post<JsonElement>(
+                CommeraAdminEndpoints.receiveProductStock,
+                parameters = mapOf(
+                    "style_attribute_variant" to JsonPrimitive(listing.id),
+                    "received_quantities" to quantities,
+                    "request_key" to requestKey,
+                ),
+            )
+            refreshedListing(listing)
+        }
     }
 
     private suspend fun refreshedListing(listing: ProductListing): ProductListing {
