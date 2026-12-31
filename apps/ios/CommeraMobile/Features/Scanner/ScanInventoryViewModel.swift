@@ -12,7 +12,7 @@ final class ScanInventoryViewModel {
     private(set) var saveError: String?
     var mode: StockAdjustMode = .add
     var quantity = 0
-    var toastMessage: String?
+    var toastMessage: ToastMessage?
 
     init(initialBarcode: String?) {
         code = initialBarcode
@@ -88,7 +88,7 @@ final class ScanInventoryViewModel {
             currentSKU = updated
             mode = .setExact
             resetQuantity()
-            toastMessage = "Stock updated · \(updated.stock) in stock"
+            toastMessage = ToastMessage(text: "Stock updated · \(updated.stock) in stock")
         } catch {
             // A receipt might have committed even if the response or subsequent refresh failed.
             needsRescan = sendingReceipt

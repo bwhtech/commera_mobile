@@ -5,6 +5,8 @@ import SwiftUI
 struct OrderSummaryView: View {
     let order: OrderDetail
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xs) {
             Text(order.placedDateLabel)
@@ -58,11 +60,18 @@ struct OrderSummaryView: View {
                 let step = steps[index]
                 let isCurrent = index == current
                 VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
-                    Capsule()
-                        .fill(step.isDone ? CommeraTheme.Colors.good
-                            : !isCurrent ? CommeraTheme.Colors.line
-                            : step.isPayment ? CommeraTheme.Colors.bad : CommeraTheme.Colors.brand)
+                    CommeraTheme.Colors.line
+                        .overlay {
+                            (step.isPayment ? CommeraTheme.Colors.bad : CommeraTheme.Colors.brand)
+                                .scaleEffect(x: step.isDone || isCurrent ? 1 : 0, anchor: .leading)
+                        }
+                        .overlay {
+                            CommeraTheme.Colors.good
+                                .scaleEffect(x: step.isDone ? 1 : 0, anchor: .leading)
+                        }
                         .frame(height: 5)
+                        .clipShape(.capsule)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.4).delay(step.isDone ? 0 : 0.3), value: current)
                     Text(step.label)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)

@@ -73,7 +73,7 @@ struct EditProductView: View {
         }
         .toastBanner(message: $viewModel.toastMessage, bottomPadding: 84)
         .sensoryFeedback(.success, trigger: viewModel.toastMessage) { _, newValue in
-            newValue == "Changes saved"
+            newValue?.text == "Changes saved"
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
