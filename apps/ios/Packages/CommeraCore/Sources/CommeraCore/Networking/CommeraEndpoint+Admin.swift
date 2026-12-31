@@ -120,11 +120,11 @@ extension CommeraEndpoint {
         )
     }
 
-    /// `GET analytics.get_storefront_report` — monthly sessions and funnel figures.
-    public static func storefrontReport(months: Int = 12) -> CommeraEndpoint {
+    /// `GET analytics.get_storefront_report` — daily visits for the last `days` (7 or 30).
+    public static func storefrontReport(days: Int = 30) -> CommeraEndpoint {
         CommeraEndpoint(
             methodPath: "analytics.get_storefront_report",
-            queryItems: [URLQueryItem(name: "months", value: String(months))]
+            queryItems: [URLQueryItem(name: "days", value: String(days))]
         )
     }
 }

@@ -32,12 +32,14 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
             async let topProductsTask = client.request(.getTopProducts, as: AdminTopProductsResponse.self)
             async let orderCountsTask = client.request(.orders(pageLength: 1), as: OrderListPage.self)
             async let revenueTask = client.request(.revenueReport(days: 30), as: AdminRevenueReport.self)
+            async let visitsTask = client.request(.storefrontReport(days: 30), as: AdminStorefrontReport.self)
 
             let home = try? await homeTask
             let overview = try await overviewTask
             let topProducts = try? await topProductsTask
             let orderCounts = try? await orderCountsTask
             let revenueReport = try? await revenueTask
+            let visitsReport = try? await visitsTask
 
             return Self.composePayload(
                 store: store,
@@ -46,7 +48,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 overview: overview,
                 topProducts: topProducts,
                 orderCounts: orderCounts,
-                revenueReport: revenueReport
+                revenueReport: revenueReport,
+                visitsReport: visitsReport
             )
         }
     }
@@ -58,7 +61,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
         overview: AdminOverviewResponse,
         topProducts: AdminTopProductsResponse?,
         orderCounts: OrderListPage? = nil,
-        revenueReport: AdminRevenueReport? = nil
+        revenueReport: AdminRevenueReport? = nil,
+        visitsReport: AdminStorefrontReport? = nil
     ) -> HomeMetricsPayload {
         let revenue = overview.stat(forKey: "revenue")?.value ?? 0
         let revenueDelta = overview.stat(forKey: "revenue")?.delta ?? 0
@@ -82,7 +86,7 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 deltaPercent: revenueDelta,
                 series: salesSeries,
                 priorSeries: [],
-                days: revenueReport?.months.map { MetricDay(label: $0.label, formattedValue: $0.revenue.formatted(.storeCurrency(currency))) }
+                days: revenueReport?.months.map { MetricDay(label: $0.label, value: $0.revenue, formattedValue: $0.revenue.formatted(.storeCurrency(currency))) }
             ),
             MetricSummary(
                 kind: .orders,
@@ -92,9 +96,9 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 deltaPercent: ordersDelta,
                 series: ordersSeries,
                 priorSeries: [],
-                days: revenueReport?.months.map { MetricDay(label: $0.label, formattedValue: $0.orders.formatted(.number)) }
+                days: revenueReport?.months.map { MetricDay(label: $0.label, value: Double($0.orders), formattedValue: $0.orders.formatted(.number)) }
             ),
-            MetricSummary(
+            makeVisits(visitsReport, matching: revenueReport) ?? MetricSummary(
                 kind: .sessions,
                 label: "Products live",
                 value: productsLive,
@@ -102,17 +106,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 deltaPercent: productsLiveDelta,
                 series: [],
                 priorSeries: []
-            ),
-            MetricSummary(
-                kind: .conversion,
-                label: "Low stock",
-                value: Double(overview.runningLowTotal),
-                formattedValue: overview.runningLowTotal.formatted(.number),
-                deltaPercent: 0,
-                series: [],
-                priorSeries: []
             )
-        ]
+        ].withAverageOrder(currency: currency)
 
         let mappedTopProducts = (topProducts?.products ?? []).prefix(5).map { item in
             TopProductMetric(
@@ -165,7 +160,23 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
         return (sales, orders, axisLabels)
     }
 
-    private static func scaled(_ values: [Double]) -> [Double] {
+    /// `nil` when the store has no visits recorded or its server can't send them per day.
+    private static func makeVisits(_ report: AdminStorefrontReport?, matching revenue: AdminRevenueReport?) -> MetricSummary? {
+        guard let report, report.stats.sessions.value > 0, report.days.map(\.label) == revenue?.months.map(\.label) else { return nil }
+        let (value, previous) = (report.stats.sessions.value, report.stats.sessions.previous)
+        return MetricSummary(
+            kind: .sessions,
+            label: "Visits",
+            value: value,
+            formattedValue: Int(value).formatted(.number),
+            deltaPercent: previous > 0 ? (value - previous) / previous * 100 : 0,
+            series: scaled(report.days.map { Double($0.sessions) }),
+            priorSeries: [],
+            days: report.days.map { MetricDay(label: $0.label, value: Double($0.sessions), formattedValue: $0.sessions.formatted(.number)) }
+        )
+    }
+
+    static func scaled(_ values: [Double]) -> [Double] {
         let peak = values.max() ?? 0
         guard peak > 0 else { return values.map { _ in 8 } }
         return values.map { min(98, max(4, $0 / peak * 94 + 4)) }

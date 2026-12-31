@@ -7,6 +7,8 @@ public enum MetricsRange: String, Codable, Sendable, Equatable, CaseIterable, Id
     case last7Days = "7d"
     case last30Days = "30d"
 
+    public static let homeChoices: [MetricsRange] = [.today, .last7Days, .last30Days]
+
     public var id: String { rawValue }
 
     public var displayLabel: String {
