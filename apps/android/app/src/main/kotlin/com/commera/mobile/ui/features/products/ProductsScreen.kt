@@ -1,6 +1,7 @@
 package com.commera.mobile.ui.features.products
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -350,12 +351,34 @@ private fun ProductGridCard(
         Column(
             modifier = Modifier.fillMaxWidth(),
         ) {
-            AuthenticatedProductImage(
-                path = listing.imagePath,
-                swatchHex = listing.swatchHex,
-                modifier = Modifier.fillMaxWidth().aspectRatio(0.82f),
-                cornerRadius = CommeraRadii.card,
-            )
+            Box {
+                AuthenticatedProductImage(
+                    path = listing.imagePath,
+                    swatchHex = listing.swatchHex,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(0.82f),
+                    cornerRadius = CommeraRadii.card,
+                )
+                listing.flagLabel?.let { flag ->
+                    val tone = listing.stockTone.textColor()
+                    val shape = RoundedCornerShape(CommeraRadii.chip)
+                    Text(
+                        text = flag,
+                        color = tone,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(CommeraSpacing.sm)
+                            .background(colors.paper, shape)
+                            .border(1.dp, tone.copy(alpha = 0.7f), shape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.padding(top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
@@ -393,13 +416,6 @@ private fun ProductGridCard(
                         ),
                     )
                 }
-            }
-            listing.flagLabel?.let { flag ->
-                Text(
-                    text = flag,
-                    color = listing.stockTone.textColor(),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
         }
     }
