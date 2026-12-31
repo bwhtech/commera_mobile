@@ -21,6 +21,7 @@ data class CommeraErrorEnvelope(
 sealed class CommeraApiException(message: String) : Exception(message) {
     data object InvalidUrl : CommeraApiException("Invalid store URL.")
     data object Unauthorized : CommeraApiException("Session expired or unauthorized.")
+    data object Offline : CommeraApiException("Could not reach the store.")
     data class ServerErrors(
         val statusCode: Int,
         val errors: List<CommeraErrorItem>,
@@ -39,6 +40,7 @@ sealed class CommeraApiException(message: String) : Exception(message) {
         get() = when (this) {
             is InvalidUrl -> "The store URL is invalid."
             is Unauthorized -> "Your store session has expired. Please sign in again."
+            is Offline -> "We couldn't reach your store. Check your internet connection."
             is ServerErrors -> errors.firstOrNull()?.message ?: "Store returned HTTP $statusCode."
             is UnexpectedStatusCode -> "Store returned HTTP $statusCode."
             is DecodingFailed -> "Could not parse the store response."

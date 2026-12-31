@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.R
 import com.commera.mobile.core.orders.OrderDetail
 import com.commera.mobile.core.orders.OrderLineItem
@@ -82,6 +83,7 @@ import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -132,6 +134,7 @@ fun OrderDetailScreen(
     val scope = rememberCoroutineScope()
 
     var order by remember { mutableStateOf(initialOrder) }
+    var isSaved by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var toast by remember { mutableStateOf<ToastMessage?>(null) }
@@ -145,22 +148,29 @@ fun OrderDetailScreen(
         isRefreshing = true
         try {
             order = session.makeOrdersRepository().fetchOrder(orderId)
+            isSaved = false
             errorMessage = null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             val msg = formatOrderError(e)
+            if (order == null && e is CommeraApiException.Offline) {
+                order = runCatching { session.savedOrdersRepository()?.fetchOrder(orderId) }.getOrNull()
+                isSaved = order != null
+            }
             if (order == null) errorMessage = msg else toast = ToastMessage(msg)
         } finally {
             isRefreshing = false
         }
     }
 
-    LaunchedEffect(orderId, reloadToken, refreshTrigger) {
+    LaunchedEffect(orderId, reloadToken, refreshTrigger, session.reconnects) {
         if (initialOrder == null || reloadToken > 0 || refreshTrigger > 0) {
             loadOrder()
         }
     }
 
-    val opensPayment = isRecordingPayment && order?.canMarkPaid == true
+    val opensPayment = isRecordingPayment && order?.canMarkPaid == true && !isSaved
     LaunchedEffect(opensPayment) { if (opensPayment) isShowingMarkPaidSheet = true }
 
     LaunchedEffect(toast) {
@@ -204,7 +214,7 @@ fun OrderDetailScreen(
             OrderTopBar(title = order?.displayNumber ?: "Order details", onBack = onBack)
         },
         bottomBar = {
-            order?.let { loadedOrder ->
+            order?.takeUnless { isSaved }?.let { loadedOrder ->
                 val action = OrderDetailAction.resolve(loadedOrder)
                 Surface(
                     color = colors.paper,
@@ -294,7 +304,7 @@ fun OrderDetailScreen(
                                         currency = current.currency,
                                         fallbackToAllItems = current.packages.size == 1 && remainingItems.isEmpty(),
                                         isMarkingDelivered = deliveringPackageId == pkg.deliveryNote,
-                                        onMarkDelivered = if (pkg.canMarkDelivered && OrderDetailAction.resolve(current) != OrderDetailAction.MarkDelivered(pkg)) {
+                                        onMarkDelivered = if (!isSaved && pkg.canMarkDelivered && OrderDetailAction.resolve(current) != OrderDetailAction.MarkDelivered(pkg)) {
                                             { triggerMarkDelivered(pkg, current) }
                                         } else {
                                             null

@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.commera.mobile.core.catalog.CatalogRepository
+import com.commera.mobile.core.orders.OrdersRepository
 import com.commera.mobile.R
 import com.commera.mobile.core.catalog.FlatInventorySku
 import com.commera.mobile.core.metrics.HomeMetricsPayload
@@ -69,6 +71,7 @@ import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.CommeraMark
+import com.commera.mobile.ui.components.fadesInAfter
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoadingLayout
 import com.commera.mobile.ui.components.MerchantSection
@@ -116,8 +119,15 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     val payload = session.homeMetrics
-    val attentionPreview by produceState(AttentionPreview(), session.activeStore, payload) {
-        if (payload != null) value = loadAttentionPreview(session)
+    val attentionPreview by produceState(AttentionPreview(), session.activeStore, payload, session.isLoadingMetrics) {
+        if (payload == null) return@produceState
+        val savedOrders = session.savedOrdersRepository()
+        val savedCatalog = session.savedCatalogRepository()
+        if (session.isLoadingMetrics && savedOrders != null && savedCatalog != null) {
+            value = loadAttentionPreview(savedOrders, savedCatalog, value)
+        } else {
+            value = loadAttentionPreview(session.makeOrdersRepository(), session.makeCatalogRepository(), value)
+        }
     }
     val activeMetric = payload?.metric(session.selectedMetricKind) ?: payload?.metrics?.firstOrNull()
 
@@ -150,6 +160,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .fadesInAfter(payload == null && session.metricsErrorMessage == null)
                         .verticalScroll(scrollState)
                         .padding(horizontal = CommeraSpacing.lg)
                         .padding(bottom = 16.dp),
@@ -185,7 +196,7 @@ fun HomeScreen(
                             )
                         }
                         else -> {
-                            CommeraLoadingView(title = "Loading store", layout = LoadingLayout.CARDS)
+                            CommeraLoadingView(title = "Loading store", layout = LoadingLayout.HOME)
                         }
                     }
                 }
@@ -384,24 +395,27 @@ private data class AttentionPreview(
     val lowStock: List<FlatInventorySku> = emptyList(),
 )
 
-private suspend fun loadAttentionPreview(session: AppSessionController): AttentionPreview = coroutineScope {
-    val orders = session.makeOrdersRepository()
-    suspend fun firstOrders(tab: OrderTabFilter) = try {
+private suspend fun loadAttentionPreview(
+    orders: OrdersRepository,
+    catalog: CatalogRepository,
+    previous: AttentionPreview,
+): AttentionPreview = coroutineScope {
+    suspend fun firstOrders(tab: OrderTabFilter, known: List<OrderListItem>) = try {
         orders.fetchOrders(OrderListQuery(tab = tab, pageLength = 3)).orders.take(3)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        emptyList()
+        known
     }
-    val toShip = async { firstOrders(OrderTabFilter.TO_SHIP) }
-    val unpaid = async { firstOrders(OrderTabFilter.UNPAID) }
+    val toShip = async { firstOrders(OrderTabFilter.TO_SHIP, previous.toShip) }
+    val unpaid = async { firstOrders(OrderTabFilter.UNPAID, previous.unpaid) }
     val lowStock = async {
         try {
-            session.makeCatalogRepository().fetchLowStockSKUs().sortedBy { it.stock }.distinctBy { it.variantName }.take(3)
+            catalog.fetchLowStockSKUs().sortedBy { it.stock }.distinctBy { it.variantName }.take(3)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            previous.lowStock
         }
     }
     AttentionPreview(toShip.await(), unpaid.await(), lowStock.await())

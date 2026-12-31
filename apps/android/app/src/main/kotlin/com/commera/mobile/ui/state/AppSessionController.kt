@@ -56,16 +56,22 @@ import com.commera.mobile.core.support.CommeraMediaUrlResolver
 import com.commera.mobile.data.KeystoreSiteCredentialStore
 import com.commera.mobile.data.PushPreferencesStore
 import com.commera.mobile.data.SharedPreferencesStoreAccountStore
+import com.commera.mobile.data.sharedStoreHttp
+import com.commera.mobile.ui.components.ResizedImageInterceptor
 import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.AppearancePreferences
 import com.commera.mobile.widget.showInSalesWidget
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.util.UUID
@@ -104,6 +110,12 @@ class AppSessionController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val appearancePrefs = context?.let(::AppearancePreferences)
     private val pushPrefs = context?.let(::PushPreferencesStore)
+    private val storeHttp = context?.let(::sharedStoreHttp)
+
+    val isStoreUnreachable: StateFlow<Boolean> = storeHttp?.isUnreachable ?: MutableStateFlow(false)
+
+    var reconnects by mutableIntStateOf(0)
+        private set
 
     var stores by mutableStateOf<List<StoreAccount>>(emptyList())
         private set
@@ -169,6 +181,10 @@ class AppSessionController(
         context?.showInSalesWidget(metrics)
     }
 
+    fun didReconnect() {
+        reconnects += 1
+    }
+
     fun updateAppearance(mode: AppAppearance) {
         appearance = mode
         appearancePrefs?.save(mode)
@@ -215,11 +231,26 @@ class AppSessionController(
         }
         return CommeraApiClient(
             configuration = CommeraClientConfiguration(store.siteOrigin),
+            httpClient = storeHttp?.client ?: CommeraApiClient.defaultHttpClient(),
             tokenStore = credentialStore,
             credentialStore = credentialStore,
             oauthConfiguration = oauthConfig,
             oauthClient = oauthConfig?.let { oauthClient },
         )
+    }
+
+    private fun savedApiClient(): CommeraApiClient? {
+        val store = activeStore?.takeUnless { it.isDemo } ?: return null
+        return storeHttp?.let { CommeraApiClient(CommeraClientConfiguration(store.siteOrigin), it.savedOnlyClient) }
+    }
+
+    fun savedOrdersRepository(): OrdersRepository? = savedApiClient()?.let(::LiveOrdersRepository)
+
+    fun savedCatalogRepository(): CatalogRepository? =
+        savedApiClient()?.let { LiveCatalogRepository(it, activeStore?.currencyCode.orEmpty()) }
+
+    private suspend fun removeSaved(siteOrigin: String) = withContext(Dispatchers.IO) {
+        runCatching { storeHttp?.removeSaved(siteOrigin) }
     }
 
     private fun makeMetricsRepository(store: StoreAccount): MetricsRepository {
@@ -287,7 +318,6 @@ class AppSessionController(
 
         val resolver = CommeraMediaUrlResolver(store.siteOrigin)
         val okHttp = OkHttpClient.Builder()
-            .followRedirects(false)
             .followSslRedirects(false)
             .addInterceptor { chain ->
                 val req = chain.request()
@@ -308,6 +338,7 @@ class AppSessionController(
 
         val loader = ImageLoader.Builder(androidContext)
             .components {
+                add(ResizedImageInterceptor(resolver))
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttp }))
             }
             .build()
@@ -481,6 +512,8 @@ class AppSessionController(
         } else {
             runCatching { credentialStore.removeCredential(store.siteOrigin) }
         }
+        removeSaved(store.siteOrigin)
+        withContext(Dispatchers.IO) { cachedImageLoader?.diskCache?.clear() }
 
         loadMetrics()
     }
@@ -496,6 +529,12 @@ class AppSessionController(
         isLoadingMetrics = true
         metricsErrorMessage = null
         try {
+            if (homeMetrics == null) {
+                savedApiClient()?.let { saved ->
+                    runCatching { LiveMetricsRepository { saved }.fetchMetrics(store, MetricsRange.LAST_30_DAYS) }
+                        .onSuccess { if (isStillActive(store)) showMetrics(it) }
+                }
+            }
             val payload = makeMetricsRepository(store).fetchMetrics(store, MetricsRange.LAST_30_DAYS)
             if (!isStillActive(store)) return
             showMetrics(payload)
@@ -505,6 +544,10 @@ class AppSessionController(
             metricsErrorMessage = "Session expired for ${store.storeName}. Sign in again from the store switcher."
         } catch (e: CommeraApiException.ServerErrors) {
             metricsErrorMessage = e.errors.firstOrNull()?.message ?: "Store returned an error while loading metrics."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: CommeraApiException.Offline) {
+            if (homeMetrics == null) metricsErrorMessage = CommeraApiException.Offline.userMessage
         } catch (e: Exception) {
             metricsErrorMessage = "Could not reach ${store.hostDisplay}: ${e.message ?: "Network error"}"
         } finally {
@@ -531,6 +574,7 @@ class AppSessionController(
         )
 
         return try {
+            removeSaved(discovery.siteOrigin)
             val home = apiClient.request<AdminHomeResponse>(CommeraEndpoint.getHome)
             val overview = runCatching {
                 apiClient.request<AdminOverviewResponse>(CommeraEndpoint.getOverview)

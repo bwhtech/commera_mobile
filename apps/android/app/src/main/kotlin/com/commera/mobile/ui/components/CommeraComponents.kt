@@ -1,5 +1,8 @@
 package com.commera.mobile.ui.components
 
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -9,8 +12,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -66,10 +71,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +90,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -103,6 +112,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.R
 import com.commera.mobile.core.catalog.ProductListing
 import com.commera.mobile.core.catalog.ProductStockTone
@@ -110,6 +120,7 @@ import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import com.commera.mobile.ui.theme.parseHexColor
+import kotlinx.coroutines.launch
 
 enum class StatusPillTone {
     GREEN,
@@ -657,6 +668,7 @@ fun StateNotice(
     onSecondary: () -> Unit = {},
 ) {
     val colors = CommeraThemeTokens.colors
+    val isOffline = message == CommeraApiException.Offline.userMessage
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -664,7 +676,10 @@ fun StateNotice(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(text = title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.announced())
+        if (isOffline) {
+            Icon(painterResource(R.drawable.ic_commera_wifi_off), contentDescription = null, tint = colors.sub, modifier = Modifier.size(32.dp))
+        }
+        Text(text = if (isOffline) "No connection" else title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, modifier = Modifier.announced())
         Text(text = message, color = colors.sub, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         if (actionTitle != null) {
             OutlinedButton(onClick = onAction, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
@@ -692,6 +707,56 @@ fun Modifier.fadesUnderHeader(state: ScrollableState, color: Color) = drawWithCo
     val height = 16.dp.toPx()
     if (state.canScrollBackward) {
         drawRect(Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), endY = height), size = size.copy(height = height))
+    }
+}
+
+@Composable
+fun Modifier.fadesInAfter(isLoading: Boolean): Modifier {
+    val shown by animateFloatAsState(if (isLoading) 0f else 1f, tween(200, easing = StrongEaseOut), label = "content")
+    return graphicsLayer { alpha = if (isLoading) 1f else shown }
+}
+
+@Composable
+fun SavedDataBanner(isVisible: Boolean) {
+    val colors = CommeraThemeTokens.colors
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = expandVertically(tween(200, easing = StrongEaseOut)) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(150, easing = StrongEaseOut)) + fadeOut(tween(150)),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.xs).announced(),
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_commera_wifi_off), contentDescription = null, tint = colors.sub, modifier = Modifier.size(16.dp))
+            Text("No connection. Showing saved data.", color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+fun OnReconnect(onReconnect: () -> Unit) {
+    val context = LocalContext.current
+    val currentOnReconnect by rememberUpdatedState(onReconnect)
+    val scope = rememberCoroutineScope()
+    DisposableEffect(context) {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return@DisposableEffect onDispose {}
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var wasOffline = connectivity.activeNetwork == null
+
+            override fun onLost(network: Network) {
+                wasOffline = true
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (!wasOffline || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
+                wasOffline = false
+                scope.launch { currentOnReconnect() }
+            }
+        }
+        connectivity.registerDefaultNetworkCallback(callback)
+        onDispose { connectivity.unregisterNetworkCallback(callback) }
     }
 }
 
@@ -746,7 +811,7 @@ fun ToastBanner(toast: ToastMessage?, modifier: Modifier = Modifier) {
     }
 }
 
-enum class LoadingLayout { ROWS, GRID, CARDS }
+enum class LoadingLayout { ROWS, GRID, CARDS, HOME }
 
 @Composable
 fun CommeraLoadingView(
@@ -769,14 +834,7 @@ fun CommeraLoadingView(
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xxl),
     ) {
         when (layout) {
-            LoadingLayout.ROWS -> repeat(rows) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
-                    LoadingBlock(Modifier.size(64.dp), CommeraRadii.control)
-                    LoadingLines()
-                    Spacer(Modifier.weight(1f))
-                    LoadingBlock(Modifier.size(width = 48.dp, height = 14.dp))
-                }
-            }
+            LoadingLayout.ROWS -> repeat(rows) { LoadingRow(photoSize = 64.dp) }
             LoadingLayout.GRID -> repeat(2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                     repeat(2) {
@@ -791,15 +849,35 @@ fun CommeraLoadingView(
                 LoadingBlock(Modifier.fillMaxWidth().height(240.dp), CommeraRadii.card)
                 LoadingLines()
             }
+            LoadingLayout.HOME -> {
+                Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    LoadingBlock(Modifier.size(width = 88.dp, height = 14.dp))
+                    LoadingBlock(Modifier.size(width = 184.dp, height = 36.dp))
+                    LoadingBlock(Modifier.fillMaxWidth().height(176.dp), CommeraRadii.control)
+                    Row { repeat(3) { Box(Modifier.weight(1f)) { LoadingLines(width = 72.dp) } } }
+                }
+                LoadingBlock(Modifier.size(width = 152.dp, height = 20.dp))
+                repeat(3) { LoadingRow(photoSize = 52.dp) }
+            }
         }
     }
 }
 
 @Composable
-private fun LoadingLines() {
+private fun LoadingRow(photoSize: Dp) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+        LoadingBlock(Modifier.size(photoSize), CommeraRadii.control)
+        LoadingLines()
+        Spacer(Modifier.weight(1f))
+        LoadingBlock(Modifier.size(width = 48.dp, height = 14.dp))
+    }
+}
+
+@Composable
+private fun LoadingLines(width: Dp = 136.dp) {
     Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
-        LoadingBlock(Modifier.size(width = 136.dp, height = 14.dp))
-        LoadingBlock(Modifier.size(width = 88.dp, height = 12.dp))
+        LoadingBlock(Modifier.size(width = width, height = 14.dp))
+        LoadingBlock(Modifier.size(width = width * 0.65f, height = 12.dp))
     }
 }
 

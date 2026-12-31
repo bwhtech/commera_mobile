@@ -18,9 +18,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +52,7 @@ import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesInAfter
 import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
@@ -76,10 +79,18 @@ fun OrdersScreen(
 
     var isShowingFilterSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(storeOrigin, state.query, state.reloadToken) {
+    LaunchedEffect(storeOrigin, state.query, state.reloadToken, session.reconnects) {
         if (session.activeStore != null) {
-            state.load(session.makeOrdersRepository(), storeOrigin)
+            state.load(session.makeOrdersRepository(), storeOrigin, session.savedOrdersRepository())
         }
+    }
+
+    val isNearEnd by remember {
+        derivedStateOf { listState.layoutInfo.run { (visibleItemsInfo.lastOrNull()?.index ?: 0) >= totalItemsCount - 10 } }
+    }
+    val canLoadMore = state.page != null && !state.isLoading && !state.hasAllOrders && !state.hasLoadMoreFailed
+    LaunchedEffect(isNearEnd, state.page, canLoadMore) {
+        if (isNearEnd && canLoadMore) state.loadMore(session.makeOrdersRepository())
     }
 
     LaunchedEffect(scrollToTop) { scrollToTop.collect { listState.animateScrollToItem(0) } }
@@ -100,7 +111,7 @@ fun OrdersScreen(
         PullToRefreshBox(
             isRefreshing = state.isLoading && state.hasDisplayablePage,
             onRefresh = {
-                scope.launch { state.load(session.makeOrdersRepository(), storeOrigin) }
+                scope.launch { state.load(session.makeOrdersRepository(), storeOrigin, session.savedOrdersRepository()) }
             },
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -145,7 +156,7 @@ fun OrdersScreen(
                 ScrollEdge(listState, colors.paper) {
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().fadesInAfter(!state.hasDisplayablePage && state.errorMessage == null),
                     ) {
                         item(key = "top") { Spacer(Modifier.height(1.dp)) }
                         when {
@@ -167,7 +178,7 @@ fun OrdersScreen(
                                     )
                                 }
                             }
-                            state.orders.isEmpty() -> {
+                            state.orders.isEmpty() && state.hasAllOrders -> {
                                 item(key = "empty") {
                                     if (state.hasActiveFilters) {
                                         StateNotice(
@@ -219,6 +230,23 @@ fun OrdersScreen(
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+
+                        if (state.hasDisplayablePage && !state.hasAllOrders) {
+                            item(key = "more") {
+                                if (state.hasLoadMoreFailed) {
+                                    TextButton(
+                                        onClick = { scope.launch { state.loadMore(session.makeOrdersRepository()) } },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) { Text("Load more orders", color = colors.hot) }
+                                } else {
+                                    CommeraLoadingView(
+                                        title = "Loading more orders",
+                                        rows = 1,
+                                        modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
+                                    )
                                 }
                             }
                         }

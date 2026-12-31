@@ -74,6 +74,7 @@ import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesInAfter
 import com.commera.mobile.ui.components.stockLine
 import com.commera.mobile.ui.components.textColor
 import com.commera.mobile.ui.state.LocalAppSession
@@ -102,9 +103,9 @@ fun ProductsScreen(
     val storeOrigin = session.activeStore?.siteOrigin
     var restockSku by remember { mutableStateOf<FlatInventorySku?>(null) }
 
-    LaunchedEffect(storeOrigin) {
+    LaunchedEffect(storeOrigin, session.reconnects) {
         if (session.activeStore != null) {
-            state.load(session.makeCatalogRepository(), storeOrigin)
+            state.load(session.makeCatalogRepository(), storeOrigin, session.savedCatalogRepository())
         }
     }
 
@@ -143,7 +144,11 @@ fun ProductsScreen(
                         scope.launch { gridState.scrollToItem(0) }
                     },
                 )
-                ScrollEdge(if (state.showsRows) listState else gridState, colors.paper) {
+                ScrollEdge(
+                    if (state.showsRows) listState else gridState,
+                    colors.paper,
+                    Modifier.fadesInAfter(!state.hasLoaded && state.errorMessage == null),
+                ) {
                     if (state.showsRows) {
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                             item(key = "top") { Spacer(Modifier.height(1.dp)) }
@@ -160,7 +165,7 @@ fun ProductsScreen(
                                 state.errorMessage != null && !state.hasLoaded -> {
                                     item(key = "error") {
                                         StateNotice("Couldn't load products", state.errorMessage.orEmpty(), "Try again") {
-                                            scope.launch { state.load(session.makeCatalogRepository(), storeOrigin) }
+                                            scope.launch { state.load(session.makeCatalogRepository(), storeOrigin, session.savedCatalogRepository()) }
                                         }
                                     }
                                 }
