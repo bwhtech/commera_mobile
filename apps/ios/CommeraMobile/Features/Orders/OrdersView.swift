@@ -33,6 +33,8 @@ struct OrdersView: View {
                     results
                 }
                 .plainList()
+                .fadesInAfter(isLoading: viewModel.isInitialLoading)
+                .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.page != nil)
                 .refreshable {
                     await viewModel.refresh(using: sessionStore.makeOrdersRepository(), storeOrigin: storeOrigin)
                 }
@@ -45,7 +47,11 @@ struct OrdersView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(isPresented ? .visible : .hidden, for: .navigationBar)
         .task(id: reloadKey) {
-            await viewModel.load(using: sessionStore.makeOrdersRepository(), storeOrigin: storeOrigin)
+            await viewModel.load(
+                using: sessionStore.makeOrdersRepository(),
+                storeOrigin: storeOrigin,
+                saved: sessionStore.savedOrdersRepository()
+            )
         }
         .sheet(isPresented: $isShowingFilterSheet) {
             OrderFilterSheet(sort: $viewModel.sortOption, payment: $viewModel.paymentFilter)
@@ -58,7 +64,7 @@ struct OrdersView: View {
     }
 
     private var reloadKey: OrdersReloadKey {
-        OrdersReloadKey(storeOrigin: storeOrigin, query: viewModel.query, token: viewModel.reloadToken)
+        OrdersReloadKey(storeOrigin: storeOrigin, query: viewModel.query, token: viewModel.reloadToken, reconnects: sessionStore.reconnects)
     }
 
     private var header: some View {
@@ -93,10 +99,10 @@ struct OrdersView: View {
             StateNoticeView(title: "Couldn't load orders", message: errorMessage, actionTitle: "Try again", action: viewModel.retry)
                 .plainListRow()
         } else if viewModel.page == nil {
-            CommeraLoadingView(title: "Loading orders", illustration: .onTheMove)
-                .padding(.top, 40)
+            LoadingSkeletonView(title: "Loading orders")
+                .padding(.top, CommeraTheme.Spacing.lg)
                 .plainListRow()
-        } else if viewModel.orders.isEmpty {
+        } else if viewModel.orders.isEmpty, viewModel.hasAllOrders {
             if viewModel.hasFilters {
                 StateNoticeView(
                     title: "No matching orders",
@@ -116,9 +122,29 @@ struct OrdersView: View {
                 }
                 ForEach(group.orders) { order in
                     OrderRowView(order: order, caption: viewModel.rowCaption(for: order), onOpen: onOpen)
+                        .onAppear {
+                            if viewModel.isNearEnd(order) { loadMore() }
+                        }
                 }
             }
+            if viewModel.hasLoadMoreFailed {
+                Button("Load more orders", action: loadMore)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(CommeraTheme.Colors.hot)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(.plain)
+                    .plainListRow()
+            } else if !viewModel.hasAllOrders {
+                LoadingSkeletonView(title: "Loading more orders", rows: 1)
+                    .padding(.vertical, CommeraTheme.Spacing.md)
+                    .plainListRow()
+                    .onAppear(perform: loadMore)
+            }
         }
+    }
+
+    private func loadMore() {
+        Task { await viewModel.loadMore(using: sessionStore.makeOrdersRepository()) }
     }
 
     private func dayHeader(_ label: String, count: Int?) -> some View {

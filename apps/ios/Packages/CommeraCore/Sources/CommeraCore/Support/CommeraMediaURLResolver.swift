@@ -33,6 +33,18 @@ public struct CommeraMediaURLResolver: Sendable, Equatable {
         return URL(string: encoded, relativeTo: root)?.absoluteURL
     }
 
+    /// The store's smaller copy of a public photo, or `nil` when it can't make one.
+    public func resizedURL(_ url: URL, width: Double) -> URL? {
+        let path = url.path(percentEncoded: false)
+        guard isSameOrigin(url), path.hasPrefix("/files/"), !path.hasPrefix("/files/commera-images/"),
+              ["jpg", "jpeg", "png", "webp"].contains(url.pathExtension.lowercased()),
+              let width = [160, 320, 480, 640, 960, 1280, 1920].first(where: { Double($0) >= width * 0.9 }) else {
+            return nil
+        }
+        return baseURL.appending(path: "api/v2/method/commera.api.storefront.images.get_resized_image")
+            .appending(queryItems: [URLQueryItem(name: "path", value: path), URLQueryItem(name: "width", value: "\(width)")])
+    }
+
     /// True only when `url` shares the store's exact scheme, host and port.
     public func isSameOrigin(_ url: URL) -> Bool {
         CommeraClientConfiguration(baseURL: baseURL).matchesOrigin(of: url)

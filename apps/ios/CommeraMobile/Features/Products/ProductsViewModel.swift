@@ -15,6 +15,7 @@ final class ProductsViewModel {
     var toastMessage: String?
 
     private(set) var hasLoaded = false
+    @ObservationIgnored private var isShowingSaved = false
     @ObservationIgnored private var repository: (any CatalogRepositoryProtocol)?
     @ObservationIgnored private var loadedStoreID: String?
 
@@ -29,7 +30,7 @@ final class ProductsViewModel {
 
     /// Loads the catalogue from `repository`. Shows the loading state only on the first load;
     /// later calls (returning from Edit) refresh quietly in place. A new `storeID` clears the old store's data first.
-    func load(using repository: any CatalogRepositoryProtocol, storeID: String? = nil) async {
+    func load(using repository: any CatalogRepositoryProtocol, storeID: String? = nil, saved: (any CatalogRepositoryProtocol)? = nil) async {
         if let storeID, storeID != loadedStoreID {
             if loadedStoreID != nil {
                 reset()
@@ -43,17 +44,25 @@ final class ProductsViewModel {
         defer { isLoading = false }
 
         do {
-            async let fetchedListings = repository.fetchListings()
-            async let fetchedLowStock = repository.fetchLowStockSKUs()
-            let (newListings, newLowStock) = try await (fetchedListings, fetchedLowStock)
-            listings = newListings
-            lowStockSKUs = newLowStock
-            errorMessage = nil
-            hasLoaded = true
+            if !hasLoaded, let copy = try? await saved?.fetchListings() {
+                show(copy, isSaved: true)
+            }
+            show(try await repository.fetchListings(), isSaved: false)
         } catch {
             guard !Task.isCancelled else { return }
             errorMessage = Self.message(for: error)
         }
+    }
+
+    private func show(_ newListings: [ProductListing], isSaved: Bool) {
+        listings = newListings
+        let skus: [FlatInventorySKU] = newListings.flatMap { listing in
+            listing.sizes.map { FlatInventorySKU(listing: listing, size: $0) }
+        }
+        lowStockSKUs = skus.filter(\.isLowStock).sorted { ($0.stock, $0.productTitle) < ($1.stock, $1.productTitle) }
+        isShowingSaved = isSaved
+        errorMessage = nil
+        hasLoaded = true
     }
 
     /// Pull-to-refresh.
@@ -66,6 +75,7 @@ final class ProductsViewModel {
     /// Throws so the stock sheet can show the error inline (e.g. `.stockDecreaseNotSupported`).
     func adjustStock(sku: FlatInventorySKU, mode: StockAdjustMode, quantity: Int) async throws {
         guard let repository else { return }
+        if isShowingSaved { throw CommeraAPIError.offline }
         let updated = try await repository.adjustStock(sku: sku, mode: mode, quantity: quantity)
         toastMessage = "\(updated.productTitle) · \(updated.variantSubtitle): \(updated.stock) in stock"
         await load(using: repository, storeID: loadedStoreID)

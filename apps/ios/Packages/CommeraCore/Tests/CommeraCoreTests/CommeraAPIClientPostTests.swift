@@ -79,4 +79,26 @@ struct CommeraAPIClientPostTests {
         #expect(CommeraEndpoint.order("SO-1").queryItems.first?.value == "SO-1")
         #expect(CommeraEndpoint.inventory().queryItems.contains { $0.name == "sort" && $0.value == "0" })
     }
+
+    @Test("Forgets saved replies when the store revokes access")
+    func revokedAccess() async throws {
+        StubURLProtocol.reset(responses: [
+            .init(statusCode: 403, body: Data()),
+            .init(statusCode: 401, body: Data())
+        ])
+        let configuration = CommeraClientConfiguration(baseURL: try #require(URL(string: "https://shop.example.com")))
+        let saved = SavedResponses(directory: .temporaryDirectory.appending(path: UUID().uuidString))
+        let client = CommeraAPIClient(configuration: configuration, session: StubURLProtocol.makeSession(), saved: saved)
+        let orders = try #require(CommeraEndpoint.orders(pageLength: 1).url(relativeTo: configuration.baseURL))
+        let home = try #require(CommeraEndpoint.getHome.url(relativeTo: configuration.baseURL))
+        saved.save(Data("orders".utf8), for: orders)
+        saved.save(Data("home".utf8), for: home)
+
+        _ = try? await client.request(.orders(pageLength: 1), as: OrderListPage.self)
+        #expect(saved.data(for: orders) == nil)
+        #expect(saved.data(for: home) != nil)
+
+        _ = try? await client.request(.orders(pageLength: 1), as: OrderListPage.self)
+        #expect(saved.data(for: home) == nil)
+    }
 }

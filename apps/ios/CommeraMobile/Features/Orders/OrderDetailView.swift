@@ -16,6 +16,7 @@ struct OrderDetailView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.dismiss) private var dismiss
     @State private var order: OrderDetail?
+    @State private var isSaved = false
     @State private var errorMessage: String?
     @State private var toastMessage: String?
     @State private var isShowingMarkPaidSheet = false
@@ -38,12 +39,12 @@ struct OrderDetailView: View {
         .refreshable {
             await loadOrder()
         }
-        .task(id: reloadToken) {
+        .task(id: [reloadToken, sessionStore.reconnects]) {
             await loadOrder()
         }
         .toastBanner(message: $toastMessage, bottomPadding: CommeraTheme.Spacing.md)
         .safeAreaInset(edge: .bottom) {
-            if let order {
+            if let order, !isSaved {
                 OrderBottomActionBar {
                     let action = OrderDetailAction(order: order)
                     let buttonTitle = action == .ship && !order.packages.isEmpty
@@ -111,7 +112,7 @@ struct OrderDetailView: View {
                             currency: order.currency,
                             fallbackToAllItems: order.packages.count == 1 && remainingItems.isEmpty,
                             isMarkingDelivered: deliveringPackageID == package.deliveryNote,
-                            onMarkDelivered: package.canMarkDelivered && OrderDetailAction(order: order) != .markDelivered(package) ? {
+                            onMarkDelivered: !isSaved && package.canMarkDelivered && OrderDetailAction(order: order) != .markDelivered(package) ? {
                                 triggerMarkDelivered(package, for: order)
                             } : nil
                         )
@@ -128,8 +129,7 @@ struct OrderDetailView: View {
                 reloadToken += 1
             }
         } else {
-            CommeraLoadingView(title: "Loading order", illustration: .onTheMove)
-                .padding(.top, 60)
+            LoadingSkeletonView(title: "Loading order")
         }
     }
 
@@ -159,14 +159,19 @@ struct OrderDetailView: View {
         do {
             let loaded = try await sessionStore.makeOrdersRepository().fetchOrder(id: orderID)
             guard !Task.isCancelled else { return }
-            let isFirstLoad = order == nil
+            let isFirstLoad = order == nil || isSaved
             order = loaded
+            isSaved = false
             errorMessage = nil
             if isFirstLoad, isRecordingPayment, loaded.canMarkPaid {
                 isShowingMarkPaidSheet = true
             }
         } catch {
             guard !Task.isCancelled else { return }
+            if order == nil, error as? CommeraAPIError == .offline {
+                order = try? await sessionStore.savedOrdersRepository()?.fetchOrder(id: orderID)
+                isSaved = order != nil
+            }
             if order == nil {
                 errorMessage = OrdersErrorMessage.message(for: error)
             } else {

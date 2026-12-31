@@ -1,3 +1,4 @@
+import CommeraCore
 import SwiftUI
 
 /// Centred empty or error message with an optional way forward.
@@ -8,8 +9,16 @@ struct StateNoticeView: View {
     var action: () -> Void = {}
 
     var body: some View {
+        let isOffline = message == CommeraAPIError.offline.userMessage
         VStack(spacing: 6) {
-            Text(title)
+            if isOffline {
+                Image(systemName: "wifi.slash")
+                    .font(.title)
+                    .foregroundStyle(CommeraTheme.Colors.sub)
+                    .padding(.bottom, CommeraTheme.Spacing.xs)
+                    .accessibilityHidden(true)
+            }
+            Text(isOffline ? String(localized: "No connection") : title)
                 .font(.headline)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .accessibilityAddTraits(.isHeader)

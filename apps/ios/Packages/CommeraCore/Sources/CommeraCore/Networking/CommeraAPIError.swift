@@ -1,7 +1,8 @@
 import Foundation
 
 /// Typed client errors raised by `CommeraAPIClient`.
-public enum CommeraAPIError: Error, Sendable, Equatable {
+public enum CommeraAPIError: LocalizedError, Sendable, Equatable {
+    case offline
     case invalidURL
     case unauthorized
     case serverErrors(statusCode: Int, errors: [CommeraErrorItem])
@@ -9,9 +10,13 @@ public enum CommeraAPIError: Error, Sendable, Equatable {
     case decodingFailed(String)
     case encodingFailed(String)
 
+    public var errorDescription: String? { userMessage }
+
     /// First human-readable message suitable for an alert or toast.
     public var userMessage: String {
         switch self {
+        case .offline:
+            "We couldn't reach your store. Check your internet connection."
         case .invalidURL:
             "The store address is not valid."
         case .unauthorized:

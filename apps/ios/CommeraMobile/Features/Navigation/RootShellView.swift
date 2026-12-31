@@ -5,6 +5,7 @@ import SwiftUI
 /// Store Switcher, and Search across the Original floating bottom bar.
 struct RootShellView: View {
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var selectedTab: AppTab = .home
@@ -151,8 +152,17 @@ struct RootShellView: View {
                         }
                 }
             }
-            .task(id: sessionStore.activeStore?.siteOrigin) {
+            .task(id: "\(sessionStore.activeStore?.siteOrigin ?? "") \(sessionStore.reconnects)") {
                 await sessionStore.loadMetrics()
+                guard ordersViewModel.page == nil, let origin = sessionStore.activeStore?.siteOrigin else { return }
+                await ordersViewModel.load(
+                    using: sessionStore.makeOrdersRepository(),
+                    storeOrigin: origin,
+                    saved: sessionStore.savedOrdersRepository()
+                )
+            }
+            .onChange(of: scenePhase) {
+                if scenePhase == .active { sessionStore.retryIfUnreachable() }
             }
             .onAppear { AppShortcut.setAvailable(true) }
             .onChange(of: AppShortcutInbox.shared.pending, initial: true) { _, shortcut in

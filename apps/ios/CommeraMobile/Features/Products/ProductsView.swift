@@ -39,6 +39,8 @@ struct ProductsView: View {
                     .padding(.bottom, CommeraTheme.Spacing.xl)
             }
             .id(viewModel.selectedTab)
+            .fadesInAfter(isLoading: !viewModel.hasLoaded && viewModel.errorMessage == nil)
+            .savedDataBanner(isShown: sessionStore.isStoreUnreachable && viewModel.hasLoaded)
             .refreshable {
                 await viewModel.refresh()
             }
@@ -46,10 +48,11 @@ struct ProductsView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(isPresented ? .visible : .hidden, for: .navigationBar)
-        .task(id: sessionStore.activeStore?.siteOrigin) {
+        .task(id: "\(sessionStore.activeStore?.siteOrigin ?? "") \(sessionStore.reconnects)") {
             await viewModel.load(
                 using: sessionStore.makeCatalogRepository(),
-                storeID: sessionStore.activeStore?.siteOrigin
+                storeID: sessionStore.activeStore?.siteOrigin,
+                saved: sessionStore.savedCatalogRepository()
             )
         }
         .sheet(item: $restockSKU) { sku in
@@ -109,7 +112,8 @@ struct ProductsView: View {
                 Task {
                     await viewModel.load(
                         using: sessionStore.makeCatalogRepository(),
-                        storeID: sessionStore.activeStore?.siteOrigin
+                        storeID: sessionStore.activeStore?.siteOrigin,
+                        saved: sessionStore.savedCatalogRepository()
                     )
                 }
             }

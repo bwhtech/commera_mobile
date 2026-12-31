@@ -7,4 +7,5 @@ struct OrdersReloadKey: Hashable {
     let storeOrigin: String
     let query: OrderListQuery
     let token: Int
+    let reconnects: Int
 }

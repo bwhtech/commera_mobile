@@ -23,6 +23,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
             return try await client.request(compactEndpoint, as: HomeMetricsPayload.self)
         } catch CommeraAPIError.unauthorized {
             throw CommeraAPIError.unauthorized
+        } catch CommeraAPIError.offline {
+            throw CommeraAPIError.offline
         } catch {
             // Fall back to existing Commera admin endpoints present on every Commera bench.
             async let homeTask = client.request(.getHome, as: AdminHomeResponse.self)

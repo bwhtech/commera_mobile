@@ -24,7 +24,7 @@ public struct LiveOrdersRepository: OrdersRepositoryProtocol {
         }
         // `orders.get_orders` has no payment filter, so the payment sheet narrows the fetched page.
         let filtered = page.orders.filter { query.payment.matches(isPaid: $0.isPaid) }
-        return OrderListPage(orders: filtered, total: filtered.count, tabCounts: page.tabCounts)
+        return OrderListPage(orders: filtered, total: page.total, tabCounts: page.tabCounts)
     }
 
     public func fetchOrder(id: String) async throws -> OrderDetail {

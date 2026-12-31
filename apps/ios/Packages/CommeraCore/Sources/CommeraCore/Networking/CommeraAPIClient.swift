@@ -11,6 +11,9 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
     private let credentialStore: (any SiteCredentialStoreProtocol)?
     private let oauthConfiguration: FrappeOAuthConfiguration?
     private let oauthClient: FrappeOAuthClient?
+    private let saved: SavedResponses?
+    private let savedOnly: Bool
+    private let onReachable: @Sendable (Bool) -> Void
     private let decoder: JSONDecoder
     private let encoder: JSONEncoder
 
@@ -20,7 +23,10 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
         tokenStore: (any TokenStoreProtocol)? = nil,
         credentialStore: (any SiteCredentialStoreProtocol)? = nil,
         oauthConfiguration: FrappeOAuthConfiguration? = nil,
-        oauthClient: FrappeOAuthClient? = nil
+        oauthClient: FrappeOAuthClient? = nil,
+        saved: SavedResponses? = nil,
+        savedOnly: Bool = false,
+        onReachable: @escaping @Sendable (Bool) -> Void = { _ in }
     ) {
         self.configuration = configuration
         self.session = session
@@ -28,6 +34,10 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
         self.credentialStore = credentialStore
         self.oauthConfiguration = oauthConfiguration
         self.oauthClient = oauthClient
+        self.saved = saved
+        self.savedOnly = savedOnly
+        self.onReachable = onReachable
+        if !savedOnly { saved?.open(for: configuration.siteOrigin) }
         self.decoder = JSONDecoder()
         self.encoder = JSONEncoder()
     }
@@ -64,6 +74,13 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
             throw CommeraAPIError.invalidURL
         }
 
+        if savedOnly {
+            guard method == "GET", let data = saved?.data(for: url) else {
+                throw CommeraAPIError.unexpectedStatusCode(504)
+            }
+            return try decode(type, from: data)
+        }
+
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -77,7 +94,15 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
             urlRequest.setValue(authHeader, forHTTPHeaderField: "Authorization")
         }
 
-        let (data, response) = try await session.data(for: urlRequest)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: urlRequest)
+            onReachable(true)
+        } catch let error as URLError where error.code != .cancelled {
+            onReachable(false)
+            throw CommeraAPIError.offline
+        }
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw CommeraAPIError.unexpectedStatusCode(-1)
@@ -90,8 +115,10 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
                (try? await oauthClient.refreshTokens(for: oauthConfiguration)) != nil {
                 return try await performRequest(endpoint, method: method, body: body, as: type, allowUnauthorizedRetry: false)
             }
+            saved?.removeAll(for: configuration.siteOrigin)
             throw CommeraAPIError.unauthorized
         }
+        if httpResponse.statusCode == 403 { saved?.remove(url) }
 
         guard (200 ..< 300).contains(httpResponse.statusCode) else {
             if let errorEnvelope = try? decoder.decode(CommeraErrorEnvelope.self, from: data) {
@@ -103,9 +130,14 @@ public actor CommeraAPIClient: CommeraAPIClientProtocol {
             throw CommeraAPIError.unexpectedStatusCode(httpResponse.statusCode)
         }
 
+        let payload = try decode(type, from: data)
+        if method == "GET" { saved?.save(data, for: url) }
+        return payload
+    }
+
+    private func decode<Payload: Decodable & Sendable>(_ type: Payload.Type, from data: Data) throws -> Payload {
         do {
-            let envelope = try decoder.decode(CommeraEnvelope<Payload>.self, from: data)
-            return envelope.data
+            return try decoder.decode(CommeraEnvelope<Payload>.self, from: data).data
         } catch {
             throw CommeraAPIError.decodingFailed(error.localizedDescription)
         }
