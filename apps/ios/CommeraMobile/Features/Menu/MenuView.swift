@@ -1,7 +1,7 @@
 import CommeraCore
 import SwiftUI
 
-/// Menu tab: store, stock tools, notification and appearance settings, and the store dashboard pages.
+/// Menu tab: store, stock tools, notifications switch, appearance, and the store dashboard pages.
 struct MenuView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.openURL) private var openURL
@@ -27,10 +27,7 @@ struct MenuView: View {
 
                 Divider().merchantHairline()
 
-                NavigationLink(value: MenuRoute.pushSettings) {
-                    MenuRowLabel(title: "Notification settings", icon: .commeraIconSettings2)
-                }
-                .buttonStyle(.plain)
+                NotificationsToggleRow()
                 AppearanceView()
 
                 Divider().merchantHairline()
@@ -148,4 +145,5 @@ struct MenuView: View {
         )
     }
     .environment(AppSessionStore())
+    .environment(PushNotificationManager())
 }

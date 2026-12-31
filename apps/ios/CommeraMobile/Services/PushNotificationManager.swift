@@ -71,12 +71,11 @@ final class PushNotificationManager {
         )
     }
 
-    var statusLabel: String {
-        switch authorizationStatus {
-        case .authorized, .provisional, .ephemeral: "Enabled"
-        case .denied: "Disabled in Settings"
-        case .notDetermined: "Not enabled"
-        @unknown default: "Unknown"
-        }
+    var isAuthorized: Bool {
+        [.authorized, .provisional, .ephemeral].contains(authorizationStatus)
+    }
+
+    var isOn: Bool {
+        isAuthorized && (preferences.newOrders || preferences.lowStock)
     }
 }

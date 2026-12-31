@@ -10,7 +10,6 @@ struct HomeView: View {
     @Environment(NotificationsViewModel.self) private var notifications
 
     let onOpenStoreSwitcher: () -> Void
-    let onOpenPushSettings: () -> Void
     var onOpenOrders: (OrderTabFilter) -> Void = { _ in }
     var onOpenProducts: (ProductTabFilter) -> Void = { _ in }
     let onOpenSearch: () -> Void
@@ -70,9 +69,6 @@ struct HomeView: View {
                 },
                 onSelectLowStock: { _ in
                     actionAfterNotifications = { onOpenProducts(.lowStock) }
-                },
-                onOpenSettings: {
-                    actionAfterNotifications = onOpenPushSettings
                 }
             )
         }
@@ -255,7 +251,6 @@ struct HomeView: View {
     NavigationStack {
         HomeView(
             onOpenStoreSwitcher: {},
-            onOpenPushSettings: {},
             onOpenSearch: {},
             onSelectTopProduct: { _ in }
         )

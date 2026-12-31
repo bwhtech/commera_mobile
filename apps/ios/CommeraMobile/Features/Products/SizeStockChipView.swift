@@ -14,7 +14,6 @@ struct SizeStockChipView: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .background(tone.background, in: .rect(cornerRadius: 7))
-            .fixedSize()
     }
 
     private var tone: StatusPillTone {

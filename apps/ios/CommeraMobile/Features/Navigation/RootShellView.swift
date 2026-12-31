@@ -15,7 +15,6 @@ struct RootShellView: View {
     @State private var homeProductsViewModel = ProductsViewModel()
     @State private var isShowingStoreSwitcher = false
     @State private var isShowingSignInSheet = false
-    @State private var isShowingPushSheet = false
     @State private var homePath = NavigationPath()
     @State private var menuPath = NavigationPath()
     @State private var ordersPath = NavigationPath()
@@ -53,7 +52,6 @@ struct RootShellView: View {
                     NavigationStack(path: $homePath) {
                         HomeView(
                             onOpenStoreSwitcher: { isShowingStoreSwitcher = true },
-                            onOpenPushSettings: { isShowingPushSheet = true },
                             onOpenOrders: { filter in
                                 homeOrdersViewModel.clearFilters()
                                 homeOrdersViewModel.selectedTab = filter
@@ -114,12 +112,6 @@ struct RootShellView: View {
                             }
                         )
                         .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
-                        .navigationDestination(for: MenuRoute.self) { route in
-                            switch route {
-                            case .pushSettings:
-                                PushSettingsView()
-                            }
-                        }
                         .modifier(destinations(on: $menuPath))
                     }
                 } label: {
@@ -138,18 +130,6 @@ struct RootShellView: View {
             .sheet(isPresented: $isShowingSignInSheet) {
                 NavigationStack {
                     StoreSignInView(isModal: true)
-                }
-            }
-            .sheet(isPresented: $isShowingPushSheet) {
-                NavigationStack {
-                    PushSettingsView()
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") {
-                                    isShowingPushSheet = false
-                                }
-                            }
-                        }
                 }
             }
             .task(id: "\(sessionStore.activeStore?.siteOrigin ?? "") \(sessionStore.reconnects)") {
@@ -207,7 +187,6 @@ struct RootShellView: View {
     private func open(_ shortcut: AppShortcut) {
         isShowingStoreSwitcher = false
         isShowingSignInSheet = false
-        isShowingPushSheet = false
         switch shortcut {
         case .toShip:
             ordersViewModel.selectedTab = .toShip

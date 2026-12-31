@@ -39,13 +39,27 @@ final class DashboardAPIHandler: NSObject, WKScriptMessageHandlerWithReply {
     })();
     """
 
+    /// The app already shows the page title and its own bottom bar.
+    static let hideWebsiteBarsScript = """
+    (() => {
+      const style = document.createElement('style');
+      const title = 'h1:is([title="Customers"], [title="Discounts"], [title="Analytics"], [title="Settings"])';
+      style.textContent = `
+        [data-slot="mobile-nav"] { display: none !important; }
+        [data-slot="mobile-shell"] header ${title} { visibility: hidden; }
+        [data-slot="mobile-shell"] header:has(${title}):not(:has(a, button, input)) { display: none !important; }
+      `;
+      document.documentElement.append(style);
+    })();
+    """
+
     // The HTML finishes before Vue imports and mounts the mobile dashboard.
     static let readinessScript = """
     (() => {
       const app = document.getElementById('app');
       const report = ready => window.webkit.messageHandlers.commeraBridge.postMessage({dashboardReady: ready});
       // Flow renders inside a shadow root and marks the host once mounted.
-      const ready = () => app.innerText.trim() || app.querySelector('[data-flow]');
+      const ready = () => app.textContent.trim() || app.querySelector('[data-flow]');
       if (!app || ready()) return report(true);
       const finish = ready => {
         observer.disconnect();

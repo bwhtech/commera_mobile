@@ -6,8 +6,6 @@ import SwiftUI
 struct ProductListRowView: View {
     let listing: ProductListing
 
-    private let maxVisibleChips = 4
-
     var body: some View {
         HStack(spacing: CommeraTheme.Spacing.md) {
             AuthenticatedImageView(path: listing.imagePath, swatchHex: listing.swatchHex)
@@ -30,15 +28,8 @@ struct ProductListRowView: View {
                 .foregroundStyle(CommeraTheme.Colors.sub)
 
                 if listing.hasMultipleSizes {
-                    HStack(spacing: 4) {
-                        ForEach(listing.sizes.prefix(maxVisibleChips)) { size in
-                            SizeStockChipView(size: size)
-                        }
-                        if listing.sizes.count > maxVisibleChips {
-                            Text("+\(listing.sizes.count - maxVisibleChips)")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(CommeraTheme.Colors.sub)
-                        }
+                    ViewThatFits(in: .horizontal) {
+                        ForEach([4, 3, 2, 1], id: \.self, content: sizeChips)
                     }
                 }
             }
@@ -59,6 +50,20 @@ struct ProductListRowView: View {
         .frame(minHeight: 44)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    private func sizeChips(_ count: Int) -> some View {
+        HStack(spacing: 4) {
+            ForEach(listing.sizes.prefix(count)) { size in
+                SizeStockChipView(size: size)
+            }
+            if listing.sizes.count > count {
+                Text("+\(listing.sizes.count - count)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(CommeraTheme.Colors.sub)
+                    .fixedSize()
+            }
+        }
     }
 
     /// `Tomato · $128`.
