@@ -145,7 +145,7 @@ fun EditProductScreen(
                     Column(
                         modifier = Modifier
                             .navigationBarsPadding()
-                            .padding(horizontal = CommeraSpacing.xl, vertical = 10.dp),
+                            .padding(horizontal = CommeraSpacing.lg, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
                     ) {
                         state.errorMessage?.let { err ->
@@ -185,7 +185,7 @@ fun EditProductScreen(
                     .fillMaxSize()
                     .fadesUnderHeader(scrollState, colors.paper)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = CommeraSpacing.xl)
+                    .padding(horizontal = CommeraSpacing.lg)
                     .padding(top = CommeraSpacing.xs, bottom = CommeraSpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
             ) {

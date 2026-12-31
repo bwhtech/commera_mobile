@@ -71,7 +71,7 @@ fun StoreSwitcherSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {

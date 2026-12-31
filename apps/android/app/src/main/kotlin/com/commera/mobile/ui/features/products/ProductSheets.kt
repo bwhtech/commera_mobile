@@ -72,7 +72,7 @@ fun StockAdjustSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
@@ -208,7 +208,7 @@ fun AddStockToAllSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {

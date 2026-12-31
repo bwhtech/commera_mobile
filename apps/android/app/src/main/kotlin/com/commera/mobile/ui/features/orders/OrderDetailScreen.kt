@@ -228,7 +228,7 @@ fun OrderDetailScreen(
                     Box(
                         modifier = Modifier
                             .navigationBarsPadding()
-                            .padding(horizontal = CommeraSpacing.xl, vertical = 10.dp),
+                            .padding(horizontal = CommeraSpacing.lg, vertical = 10.dp),
                     ) {
                         PrimaryCapsuleButton(
                             title = action.title(loadedOrder),
@@ -274,7 +274,7 @@ fun OrderDetailScreen(
                         .fillMaxSize()
                         .fadesUnderHeader(scrollState, colors.paper)
                         .verticalScroll(scrollState)
-                        .padding(horizontal = CommeraSpacing.xl)
+                        .padding(horizontal = CommeraSpacing.lg)
                         .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
                     verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
                 ) {
