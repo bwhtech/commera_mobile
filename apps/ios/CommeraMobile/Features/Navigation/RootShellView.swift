@@ -177,7 +177,7 @@ struct RootShellView: View {
             productsViewModel: productsViewModel,
             onOrderShipped: { order in
                 path.wrappedValue = NavigationPath()
-                ordersViewModel.toastMessage = "Order \(order.displayNumber) shipped"
+                ordersViewModel.toastMessage = ToastMessage(text: "Order \(order.displayNumber) shipped")
                 selectedTab = .orders
             },
             onOpenDestination: openDestination

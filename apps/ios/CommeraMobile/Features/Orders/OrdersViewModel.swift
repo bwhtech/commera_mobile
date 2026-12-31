@@ -13,7 +13,7 @@ final class OrdersViewModel {
     private(set) var page: OrderListPage?
     private(set) var isLoading = false
     var errorMessage: String?
-    var toastMessage: String?
+    var toastMessage: ToastMessage?
     /// Bumped to force a reload of an unchanged query (e.g. "Try again").
     private(set) var reloadToken = 0
 
@@ -137,7 +137,7 @@ final class OrdersViewModel {
                 page = nil
                 errorMessage = message
             } else if error as? CommeraAPIError != .offline {
-                toastMessage = message
+                toastMessage = ToastMessage(text: message, isSuccess: false)
             }
         }
 

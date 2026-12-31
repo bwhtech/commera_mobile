@@ -18,7 +18,7 @@ struct OrderDetailView: View {
     @State private var order: OrderDetail?
     @State private var isSaved = false
     @State private var errorMessage: String?
-    @State private var toastMessage: String?
+    @State private var toastMessage: ToastMessage?
     @State private var isShowingMarkPaidSheet = false
     @State private var packageToDeliver: OrderPackage?
     @State private var deliveringPackageID: String?
@@ -175,7 +175,7 @@ struct OrderDetailView: View {
             if order == nil {
                 errorMessage = OrdersErrorMessage.message(for: error)
             } else {
-                toastMessage = OrdersErrorMessage.message(for: error)
+                toastMessage = ToastMessage(text: OrdersErrorMessage.message(for: error), isSuccess: false)
             }
         }
     }
@@ -213,7 +213,7 @@ struct OrderDetailView: View {
             )
             didUpdate(updated, message: "Package \(package.packageNumber) marked as delivered")
         } catch {
-            toastMessage = OrdersErrorMessage.message(for: error)
+            toastMessage = ToastMessage(text: OrdersErrorMessage.message(for: error), isSuccess: false)
         }
     }
 
@@ -224,13 +224,13 @@ struct OrderDetailView: View {
             let updated = try await sessionStore.makeOrdersRepository().confirmOrder(id: order.name)
             didUpdate(updated, message: "Order confirmed")
         } catch {
-            toastMessage = OrdersErrorMessage.message(for: error)
+            toastMessage = ToastMessage(text: OrdersErrorMessage.message(for: error), isSuccess: false)
         }
     }
 
     private func didUpdate(_ updated: OrderDetail, message: String) {
         order = updated
-        toastMessage = message
+        toastMessage = ToastMessage(text: message)
         onOrderUpdated(updated)
     }
 }

@@ -17,7 +17,8 @@ struct ShipOrderView: View {
     @State private var errorMessage: String?
     @State private var loadErrorMessage: String?
     @State private var reloadToken = 0
-    @State private var didShip = false
+    @State private var shippedOrder: OrderDetail?
+    @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var selectionFeedbackCount = 0
 
     /// Pass `order` when it is already loaded (e.g. from order detail) to skip the first fetch.
@@ -38,6 +39,7 @@ struct ShipOrderView: View {
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.xl)
         }
+        .scrollPosition($scrollPosition)
         .scrollDismissesKeyboard(.interactively)
         .background(CommeraTheme.Colors.paper)
         .navigationTitle(order.map { "Ship \($0.displayNumber)" } ?? "Ship order")
@@ -55,11 +57,11 @@ struct ShipOrderView: View {
                     PrimaryCapsuleButton(title: primaryButtonTitle(for: order), isLoading: isSubmitting) {
                         Task { await ship(order) }
                     }
-                    .disabled(!canShip(order))
+                    .disabled(!canShip(order) || shippedOrder != nil)
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: didShip)
+        .sensoryFeedback(.success, trigger: shippedOrder?.id)
         .sensoryFeedback(.selection, trigger: selectionFeedbackCount)
     }
 
@@ -67,7 +69,7 @@ struct ShipOrderView: View {
     private var content: some View {
         if let order {
             VStack(alignment: .leading, spacing: 15) {
-                OrderSummaryView(order: order)
+                OrderSummaryView(order: shippedOrder ?? order)
                     .padding(.bottom, CommeraTheme.Spacing.xs)
 
                 packageSelectionCard(for: order)
@@ -255,6 +257,7 @@ struct ShipOrderView: View {
     }
 
     private func primaryButtonTitle(for order: OrderDetail) -> String {
+        if shippedOrder != nil { return String(localized: "Shipped") }
         let selected = selectedUnitCount(for: order)
         let total = totalRemainingUnits(for: order)
         if selected == 0 {
@@ -310,8 +313,13 @@ struct ShipOrderView: View {
                 trackingURL: nil,
                 items: picks
             )
-            self.order = shipped
-            didShip = true
+            if !shipped.canShip {
+                withAnimation { scrollPosition.scrollTo(edge: .top) }
+                try? await Task.sleep(for: .seconds(0.3))
+                shippedOrder = shipped
+                isSubmitting = false
+                try? await Task.sleep(for: .seconds(1))
+            }
             onShipped(shipped)
         } catch {
             errorMessage = OrdersErrorMessage.message(for: error)

@@ -11,7 +11,7 @@ final class ProductsViewModel {
     var selectedTab: ProductTabFilter = .all
     var isLoading = false
     var errorMessage: String?
-    var toastMessage: String?
+    var toastMessage: ToastMessage?
 
     private(set) var hasLoaded = false
     @ObservationIgnored private var isShowingSaved = false
@@ -76,7 +76,7 @@ final class ProductsViewModel {
         guard let repository else { return }
         if isShowingSaved { throw CommeraAPIError.offline }
         let updated = try await repository.adjustStock(sku: sku, mode: mode, quantity: quantity)
-        toastMessage = "\(updated.productTitle) · \(updated.variantSubtitle): \(updated.stock) in stock"
+        toastMessage = ToastMessage(text: "\(updated.productTitle) · \(updated.variantSubtitle): \(updated.stock) in stock")
         await load(using: repository, storeID: loadedStoreID)
     }
 

@@ -1,11 +1,23 @@
 import SwiftUI
 
+struct ToastMessage: Equatable {
+    let text: String
+    var isSuccess = true
+}
+
 /// Floating dark capsule toast from the prototype (`.toast`), e.g. "Payment recorded".
 struct ToastBannerView: View {
-    let message: String
+    let message: ToastMessage
 
     var body: some View {
-        Text(message)
+        HStack(spacing: CommeraTheme.Spacing.sm) {
+            if message.isSuccess {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(CommeraTheme.Colors.paper, CommeraTheme.Colors.good)
+                    .accessibilityHidden(true)
+            }
+            Text(message.text)
+        }
             .font(.subheadline)
             .foregroundStyle(CommeraTheme.Colors.paper)
             .lineLimit(2)
@@ -19,6 +31,6 @@ struct ToastBannerView: View {
 }
 
 #Preview {
-    ToastBannerView(message: "Order #1048 shipped")
+    ToastBannerView(message: ToastMessage(text: "Order #1048 shipped"))
         .padding()
 }

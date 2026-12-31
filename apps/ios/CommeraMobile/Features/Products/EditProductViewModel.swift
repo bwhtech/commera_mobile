@@ -18,7 +18,7 @@ final class EditProductViewModel {
     private(set) var hasLoaded = false
     var loadErrorMessage: String?
     var errorMessage: String?
-    var toastMessage: String?
+    var toastMessage: ToastMessage?
 
     private let initialListingID: String
     @ObservationIgnored private var repository: (any CatalogRepositoryProtocol)?
@@ -103,7 +103,7 @@ final class EditProductViewModel {
     func save() async {
         guard let repository, var current = listing else { return }
         guard hasChanges else {
-            toastMessage = "No changes to save"
+            toastMessage = ToastMessage(text: "No changes to save", isSuccess: false)
             return
         }
         guard draftPrice > 0 else {
@@ -151,7 +151,7 @@ final class EditProductViewModel {
             }
 
             resetDraft()
-            toastMessage = "Changes saved"
+            toastMessage = ToastMessage(text: "Changes saved")
         } catch {
             errorMessage = ProductsViewModel.message(for: error)
         }
@@ -166,7 +166,7 @@ final class EditProductViewModel {
         }
         replace(updated)
         errorMessage = nil
-        toastMessage = "Added \(quantity) to all \(updated.sizes.count) sizes"
+        toastMessage = ToastMessage(text: "Added \(quantity) to all \(updated.sizes.count) sizes")
     }
 
     private func resetDraft() {

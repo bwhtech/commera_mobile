@@ -3,7 +3,7 @@ import SwiftUI
 /// Shows `ToastBannerView` above the floating tab bar while `message` is non-nil, announces it to
 /// VoiceOver, and clears it after `duration`.
 struct ToastBannerModifier: ViewModifier {
-    @Binding var message: String?
+    @Binding var message: ToastMessage?
     var duration: Duration = .seconds(2.4)
     var bottomPadding: Double = 106
 
@@ -28,7 +28,7 @@ struct ToastBannerModifier: ViewModifier {
 
     private func present() async {
         guard let message else { return }
-        AccessibilityNotification.Announcement(message).post()
+        AccessibilityNotification.Announcement(message.text).post()
         do {
             try await Task.sleep(for: duration)
         } catch {
@@ -42,7 +42,7 @@ struct ToastBannerModifier: ViewModifier {
 
 extension View {
     /// Presents a prototype toast while `message` is set; it clears itself after a moment.
-    func toastBanner(message: Binding<String?>, bottomPadding: Double = 106) -> some View {
+    func toastBanner(message: Binding<ToastMessage?>, bottomPadding: Double = 106) -> some View {
         modifier(ToastBannerModifier(message: message, bottomPadding: bottomPadding))
     }
 }
