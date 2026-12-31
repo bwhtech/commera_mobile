@@ -24,7 +24,7 @@ struct OrderLineItemRowView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(item.amount, format: .currency(code: currency))
+                Text(item.amount, format: .storeCurrency(currency))
                     .fixedSize()
                     .font(.body)
                     .monospacedDigit()

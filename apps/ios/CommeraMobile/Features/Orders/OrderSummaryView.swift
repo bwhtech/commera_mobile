@@ -17,7 +17,7 @@ struct OrderSummaryView: View {
                     .kerning(-0.6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-                Text(order.grandTotal, format: .currency(code: order.currency))
+                Text(order.grandTotal, format: .storeCurrency(order.currency))
                     .font(.title2.bold())
                     .monospacedDigit()
             }

@@ -53,7 +53,7 @@ struct SalesWidgetView: View {
                 Text("Sales today")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                Text(snapshot.salesToday, format: .currency(code: snapshot.currency))
+                Text(snapshot.salesToday, format: .storeCurrency(snapshot.currency))
                     .font(.title2.bold())
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

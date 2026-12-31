@@ -50,7 +50,7 @@ struct ShipPackageItemRowView: View {
             if remainingQuantity > 1 && isSelected {
                 quantityStepper
             } else {
-                Text(displayAmount, format: .currency(code: currency))
+                Text(displayAmount, format: .storeCurrency(currency))
                     .fixedSize()
                     .font(.body)
                     .monospacedDigit()
@@ -131,7 +131,7 @@ struct ShipPackageItemRowView: View {
 
     private var subtitle: String {
         let qtyText = remainingQuantity > 1
-            ? (isSelected ? "\(displayAmount.formatted(.currency(code: currency))) · " : "")
+            ? (isSelected ? "\(displayAmount.formatted(.storeCurrency(currency))) · " : "")
                 + String(localized: "\(isSelected ? selectedQuantity : 0) of \(remainingQuantity)").replacing(" ", with: "\u{00A0}")
             : String(localized: "Qty \(remainingQuantity)")
         guard let variant = item.variantLabel else { return qtyText }

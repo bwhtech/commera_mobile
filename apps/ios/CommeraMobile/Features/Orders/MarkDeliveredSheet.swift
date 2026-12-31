@@ -17,7 +17,7 @@ struct MarkDeliveredSheet: View {
 
     var body: some View {
         OrderSheetScaffold(title: "Mark Package \(package.packageNumber) delivered?") {
-            Text("Did you collect \(order.amountDue, format: .currency(code: order.currency)) on delivery for order \(order.displayNumber)?")
+            Text("Did you collect \(order.amountDue, format: .storeCurrency(order.currency)) on delivery for order \(order.displayNumber)?")
                 .font(.body)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .fixedSize(horizontal: false, vertical: true)
