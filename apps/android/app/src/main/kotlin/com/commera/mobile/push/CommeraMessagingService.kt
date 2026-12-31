@@ -5,12 +5,16 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.core.app.NotificationCompat
 import com.commera.mobile.MainActivity
 import com.commera.mobile.R
 import com.commera.mobile.ui.state.AppSessionController
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import java.net.URL
 
 class CommeraMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -34,9 +38,27 @@ class CommeraMessagingService : FirebaseMessagingService() {
             .setContentText(content.body)
             .setContentIntent(openApp)
             .setAutoCancel(true)
+            .apply { content.imageUrl?.let(::downloadImage)?.let { showImage(it) } }
             .build()
         getSystemService(NotificationManager::class.java)
             .notify(content.tag, 0, notification)
+    }
+
+    private fun downloadImage(url: Uri): Bitmap? = runCatching {
+        val connection = URL(url.toString()).openConnection().apply {
+            connectTimeout = IMAGE_TIMEOUT_MS
+            readTimeout = IMAGE_TIMEOUT_MS
+        }
+        connection.getInputStream().use(BitmapFactory::decodeStream)
+    }.getOrNull()
+
+    private fun NotificationCompat.Builder.showImage(image: Bitmap) {
+        setLargeIcon(image)
+        setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))
+    }
+
+    private companion object {
+        const val IMAGE_TIMEOUT_MS = 5_000
     }
 }
 
