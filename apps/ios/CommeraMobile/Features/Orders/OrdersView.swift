@@ -88,7 +88,7 @@ struct OrdersView: View {
                 isShowingFilterSheet = true
             }
         }
-        .padding(.leading, CommeraTheme.Spacing.xl)
+        .padding(.leading, CommeraTheme.Spacing.lg)
         .padding(.trailing, CommeraTheme.Spacing.lg)
         .padding(.top, CommeraTheme.Spacing.sm)
     }

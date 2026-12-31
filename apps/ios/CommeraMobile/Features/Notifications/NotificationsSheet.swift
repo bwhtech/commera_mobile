@@ -45,7 +45,7 @@ struct NotificationsSheet: View {
                     }
                 }
             }
-            .padding(.horizontal, CommeraTheme.Spacing.xl)
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
             .padding(.top, CommeraTheme.Spacing.xl)
             .padding(.bottom, CommeraTheme.Spacing.lg)
         }

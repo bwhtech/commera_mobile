@@ -16,7 +16,7 @@ struct MetricTileButton: View {
                     .lineLimit(1)
 
                 Text(metric.formattedValue)
-                    .font(.title2.bold())
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

@@ -58,7 +58,7 @@ struct EditProductView: View {
             if viewModel.listing != nil {
                 PrimaryCapsuleButton(title: "Save changes", isLoading: viewModel.isSaving, action: save)
                     .disabled(!viewModel.hasChanges && !isPriceFocused)
-                .padding(.horizontal, CommeraTheme.Spacing.xl)
+                .padding(.horizontal, CommeraTheme.Spacing.lg)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.sm)
                 .background(CommeraTheme.Colors.paper)
@@ -130,7 +130,7 @@ struct EditProductView: View {
                     .accessibilityAddTraits(.isStaticText)
             }
         }
-        .padding(.horizontal, CommeraTheme.Spacing.xl)
+        .padding(.horizontal, CommeraTheme.Spacing.lg)
         .padding(.top, CommeraTheme.Spacing.xs)
         .padding(.bottom, CommeraTheme.Spacing.xl)
         .animation(.snappy, value: listing.id)
@@ -150,10 +150,10 @@ struct EditProductView: View {
                     }
                 }
             }
-            .padding(.horizontal, CommeraTheme.Spacing.xl)
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
         }
         .scrollIndicators(.hidden)
-        .padding(.horizontal, -CommeraTheme.Spacing.xl)
+        .padding(.horizontal, -CommeraTheme.Spacing.lg)
         .sensoryFeedback(.selection, trigger: selectedID)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Other colors of \(viewModel.listing?.title ?? "this product")")

@@ -3,7 +3,7 @@ import SwiftUI
 extension View {
     /// A `List` row that looks like the rest of the page: page margins, paper background, no separator.
     func plainListRow() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: CommeraTheme.Spacing.xl, bottom: 0, trailing: CommeraTheme.Spacing.xl))
+        listRowInsets(EdgeInsets(top: 0, leading: CommeraTheme.Spacing.lg, bottom: 0, trailing: CommeraTheme.Spacing.lg))
             .listRowSeparator(.hidden)
             .listRowBackground(CommeraTheme.Colors.paper)
     }

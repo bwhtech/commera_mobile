@@ -60,7 +60,7 @@ struct StockAdjustSheet: View {
                 .disabled(mode == .setExact && quantity <= sku.stock)
                 .padding(.top, CommeraTheme.Spacing.xs)
             }
-            .padding(.horizontal, CommeraTheme.Spacing.xl)
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
             .padding(.bottom, CommeraTheme.Spacing.xl)
         }
         .scrollBounceBehavior(.basedOnSize)

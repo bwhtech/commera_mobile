@@ -28,7 +28,7 @@ struct OrderDetailView: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, CommeraTheme.Spacing.xl)
+                .padding(.horizontal, CommeraTheme.Spacing.lg)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.xl)
         }

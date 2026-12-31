@@ -31,7 +31,7 @@ struct ScanInventoryView: View {
                     ScanViewfinderView(onCode: viewModel.scan)
                 }
             }
-            .padding(.horizontal, CommeraTheme.Spacing.xl)
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
             .padding(.top, CommeraTheme.Spacing.sm)
             .padding(.bottom, CommeraTheme.Spacing.xl)
             .disabled(viewModel.isSaving)
@@ -50,7 +50,7 @@ struct ScanInventoryView: View {
                     Task { await viewModel.submit(using: sessionStore.makeCatalogRepository()) }
                 }
                 .disabled(!viewModel.canSave)
-                .padding(.horizontal, CommeraTheme.Spacing.xl)
+                .padding(.horizontal, CommeraTheme.Spacing.lg)
                 .padding(.vertical, CommeraTheme.Spacing.sm)
                 .background(CommeraTheme.Colors.paper)
             }
