@@ -325,7 +325,7 @@ fun <T> FilterTabStrip(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .selectableGroup()
-            .padding(horizontal = CommeraSpacing.xl, vertical = 6.dp),
+            .padding(horizontal = CommeraSpacing.lg, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tabs.forEach { tab ->
@@ -674,7 +674,7 @@ fun StateNotice(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = CommeraSpacing.xl, vertical = 48.dp),
+            .padding(horizontal = CommeraSpacing.lg, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -727,7 +727,7 @@ fun SavedDataBanner(isVisible: Boolean) {
         exit = shrinkVertically(tween(150, easing = StrongEaseOut)) + fadeOut(tween(150)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.xs).announced(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs).announced(),
             horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {

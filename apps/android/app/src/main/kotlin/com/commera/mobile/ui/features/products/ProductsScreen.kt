@@ -160,7 +160,7 @@ fun ProductsScreen(
                                         CommeraLoadingView(
                                             title = "Loading catalog",
                                             layout = if (state.isListView || state.selectedTab.showsSkuRows) LoadingLayout.ROWS else LoadingLayout.GRID,
-                                            modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
+                                            modifier = Modifier.padding(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.md),
                                         )
                                     }
                                 }
@@ -182,7 +182,7 @@ fun ProductsScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = CommeraSpacing.xl)
+                                                    .padding(horizontal = CommeraSpacing.lg)
                                                     .padding(top = CommeraSpacing.md, bottom = CommeraSpacing.xs),
                                                 horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
                                             ) {
@@ -191,7 +191,7 @@ fun ProductsScreen(
                                             }
                                         }
                                         itemsIndexed(skus, key = { _, s -> s.id }) { idx, sku ->
-                                            Column(modifier = Modifier.animateItem().padding(horizontal = CommeraSpacing.xl)) {
+                                            Column(modifier = Modifier.animateItem().padding(horizontal = CommeraSpacing.lg)) {
                                                 if (idx > 0) MerchantHairlineDivider()
                                                 LowStockSkuRow(
                                                     sku = sku,
@@ -208,7 +208,7 @@ fun ProductsScreen(
                                         item(key = "empty_list") { EmptyProductListings(state) }
                                     } else {
                                         itemsIndexed(items, key = { _, l -> l.id }) { idx, listing ->
-                                            Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
+                                            Column(modifier = Modifier.padding(horizontal = CommeraSpacing.lg)) {
                                                 if (idx > 0) MerchantHairlineDivider()
                                                 ProductListRow(
                                                     listing = listing,
@@ -229,7 +229,7 @@ fun ProductsScreen(
                             columns = GridCells.Fixed(productGridColumns()),
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = CommeraSpacing.xl, end = CommeraSpacing.xl, bottom = 16.dp),
+                            contentPadding = PaddingValues(start = CommeraSpacing.lg, end = CommeraSpacing.lg, bottom = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "top") { Spacer(Modifier.height(1.dp)) }
@@ -293,7 +293,7 @@ private fun ProductsHeader(
     Column {
         Row(
             modifier = Modifier
-                .padding(start = CommeraSpacing.xl, end = 16.dp)
+                .padding(start = CommeraSpacing.lg, end = 16.dp)
                 .padding(top = 10.dp, bottom = CommeraSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),

@@ -259,7 +259,7 @@ fun ScanInventoryScreen(
                     Box(
                         modifier = Modifier
                             .navigationBarsPadding()
-                            .padding(horizontal = CommeraSpacing.xl, vertical = 10.dp),
+                            .padding(horizontal = CommeraSpacing.lg, vertical = 10.dp),
                     ) {
                         PrimaryCapsuleButton(
                             title = if (state.mode == StockAdjustMode.ADD) "Add stock" else "Update stock",

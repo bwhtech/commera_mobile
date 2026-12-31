@@ -82,8 +82,6 @@ import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
-import com.commera.mobile.ui.components.StatusPill
-import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
@@ -308,13 +306,10 @@ private fun SalesCard(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 AnimatedContent(
                     targetState = activeMetric.formattedValue,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
                     transitionSpec = {
                         fadeIn(tween(160, delayMillis = 70, easing = StrongEaseOut)) togetherWith fadeOut(tween(80)) using SizeTransform(clip = false)
                     },
@@ -322,13 +317,13 @@ private fun SalesCard(
                 ) { value ->
                     BasicText(
                         text = selectedDay?.formattedValue ?: value,
-                        style = MaterialTheme.typography.displaySmall.copy(color = colors.ink, fontFeatureSettings = "tnum"),
-                        autoSize = TextAutoSize.StepBased(18.sp, MaterialTheme.typography.displaySmall.fontSize),
+                        style = MaterialTheme.typography.displaySmall.copy(color = colors.ink, fontSize = 44.sp, letterSpacing = (-1).sp, fontFeatureSettings = "tnum"),
+                        autoSize = TextAutoSize.StepBased(18.sp, 44.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Box(Modifier.alpha(if (selectedDay == null) 1f else 0f)) { TrendBadge(activeMetric.deltaPercent) }
+                Box(Modifier.alignByBaseline().alpha(if (selectedDay == null) 1f else 0f)) { TrendBadge(activeMetric.deltaPercent) }
             }
 
             if (activeMetric.series.isNotEmpty()) {
@@ -372,8 +367,8 @@ private fun SalesCard(
                             text = if (metric.kind == MetricKind.TOTAL_SALES) {
                                 CurrencyFormatter.formatCompactPrice(metric.value, payload.currency)
                             } else metric.formattedValue,
-                            style = MaterialTheme.typography.headlineMedium.copy(color = colors.ink, fontFeatureSettings = "tnum"),
-                            autoSize = TextAutoSize.StepBased(14.sp, MaterialTheme.typography.headlineMedium.fontSize),
+                            style = MaterialTheme.typography.titleLarge.copy(color = colors.ink, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                            autoSize = TextAutoSize.StepBased(14.sp, MaterialTheme.typography.titleLarge.fontSize),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -388,11 +383,13 @@ private fun SalesCard(
 @Composable
 private fun TrendBadge(deltaPercent: Double) {
     val rounded = String.format(Locale.US, "%.1f", deltaPercent).removeSuffix(".0")
-    when {
-        abs(deltaPercent) < 0.05 -> StatusPill("0%", StatusPillTone.GRAY, showsDot = false)
-        deltaPercent > 0 -> StatusPill("+$rounded%", StatusPillTone.GREEN, showsDot = false)
-        else -> StatusPill("$rounded%", StatusPillTone.RED, showsDot = false)
+    val colors = CommeraThemeTokens.colors
+    val (text, color) = when {
+        abs(deltaPercent) < 0.05 -> "0%" to colors.sub
+        deltaPercent > 0 -> "+$rounded%" to colors.good
+        else -> "$rounded%" to colors.bad
     }
+    Text(text, color = color, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
 }
 
 private data class AttentionPreview(
@@ -477,7 +474,7 @@ private fun AttentionSection(
         Text(
             text = "Needs attention",
             color = colors.ink,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.asHeading(),
         )
         MerchantSection {
@@ -595,7 +592,7 @@ private fun TopProductsSection(
             Text(
                 text = "Top products",
                 color = colors.ink,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier
                     .asHeading()
                     .weight(1f),

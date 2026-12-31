@@ -212,7 +212,7 @@ fun SearchScreen(
             .imePadding(),
     ) {
         Row(
-            modifier = Modifier.padding(start = CommeraSpacing.lg, end = CommeraSpacing.xl, top = CommeraSpacing.sm, bottom = CommeraSpacing.sm),
+            modifier = Modifier.padding(start = CommeraSpacing.lg, end = CommeraSpacing.lg, top = CommeraSpacing.sm, bottom = CommeraSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
@@ -254,7 +254,7 @@ fun SearchScreen(
             LazyColumn(
                 state = state.listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = CommeraSpacing.xl, end = CommeraSpacing.xl, bottom = CommeraSpacing.xl),
+                contentPadding = PaddingValues(start = CommeraSpacing.lg, end = CommeraSpacing.lg, bottom = CommeraSpacing.xl),
             ) {
                 item(key = "top") { Spacer(Modifier.height(1.dp)) }
                 if (state.orders.isNotEmpty()) {

@@ -119,7 +119,7 @@ fun OrdersScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = CommeraSpacing.xl, end = 16.dp)
+                        .padding(start = CommeraSpacing.lg, end = 16.dp)
                         .padding(top = 10.dp, bottom = CommeraSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
@@ -174,7 +174,7 @@ fun OrdersScreen(
                                 item(key = "loading") {
                                     CommeraLoadingView(
                                         title = "Loading orders",
-                                        modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
+                                        modifier = Modifier.padding(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.md),
                                     )
                                 }
                             }
@@ -198,7 +198,7 @@ fun OrdersScreen(
                                         item(key = "group-hdr-${group.id}") {
                                             Row(
                                                 modifier = Modifier
-                                                    .padding(horizontal = CommeraSpacing.xl)
+                                                    .padding(horizontal = CommeraSpacing.lg)
                                                     .padding(top = 14.dp, bottom = 2.dp),
                                             ) {
                                                 Text(
@@ -222,7 +222,7 @@ fun OrdersScreen(
                                         items = group.orders,
                                         key = { o -> "${group.id}-${o.id}" },
                                     ) { order ->
-                                        Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
+                                        Column(modifier = Modifier.padding(horizontal = CommeraSpacing.lg)) {
                                             OrderRow(
                                                 order = order,
                                                 caption = state.rowCaption(order),
@@ -245,7 +245,7 @@ fun OrdersScreen(
                                     CommeraLoadingView(
                                         title = "Loading more orders",
                                         rows = 1,
-                                        modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
+                                        modifier = Modifier.padding(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.md),
                                     )
                                 }
                             }
@@ -321,7 +321,7 @@ fun OrderRow(
                 Text(
                     text = order.itemSummary ?: if (order.itemCount == 1) "1 item" else "${order.itemCount} items",
                     color = colors.sub,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -329,13 +329,13 @@ fun OrderRow(
                     Text(
                         text = listOf(order.displayNumber, caption.replace(' ', '\u00A0')).filter { it.isNotEmpty() }.joinToString(" · "),
                         color = colors.sub,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = if (owesPayment) "${order.paymentLabel} · $status" else status,
                         color = statusColor,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (statusColor == colors.sub) FontWeight.Normal else FontWeight.SemiBold),
                     )
                 }
             }

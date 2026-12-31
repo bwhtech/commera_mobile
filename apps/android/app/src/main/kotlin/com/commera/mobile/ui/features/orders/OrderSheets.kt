@@ -62,7 +62,7 @@ fun OrderFilterSheet(state: OrdersState, onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(bottom = CommeraSpacing.xxl),
         ) {
             MerchantSheetHeader(title = "Sort and filter", onDismiss = onDismiss)
@@ -116,7 +116,7 @@ fun MarkPaidSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
@@ -199,7 +199,7 @@ fun MarkDeliveredSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.xl)
+                .padding(horizontal = CommeraSpacing.lg)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {

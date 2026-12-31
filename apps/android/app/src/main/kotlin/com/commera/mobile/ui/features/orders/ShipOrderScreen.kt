@@ -141,7 +141,7 @@ fun ShipOrderScreen(
                     Column(
                         modifier = Modifier
                             .navigationBarsPadding()
-                            .padding(horizontal = CommeraSpacing.xl, vertical = 10.dp),
+                            .padding(horizontal = CommeraSpacing.lg, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         errorMessage?.let { err ->
@@ -206,7 +206,7 @@ fun ShipOrderScreen(
                     .fillMaxSize()
                     .fadesUnderHeader(scrollState, colors.paper)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = CommeraSpacing.xl)
+                    .padding(horizontal = CommeraSpacing.lg)
                     .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
             ) {
