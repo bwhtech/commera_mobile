@@ -75,7 +75,10 @@ import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ShipOrderScreen(
@@ -95,6 +98,7 @@ fun ShipOrderScreen(
     var trackingNumber by remember { mutableStateOf("") }
     var isCarrierMenuOpen by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var shippedOrder by remember { mutableStateOf<OrderDetail?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var loadErrorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -144,13 +148,14 @@ fun ShipOrderScreen(
                             Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
                         }
                         val ctaTitle = when {
+                            shippedOrder != null -> "Shipped"
                             selectedUnitCount == 0 -> "Select items to ship"
                             selectedUnitCount < totalUnitCount -> "Ship $selectedUnitCount of $totalUnitCount items"
                             else -> "Mark as shipped"
                         }
                         PrimaryCapsuleButton(
                             title = ctaTitle,
-                            enabled = canSubmit,
+                            enabled = canSubmit && shippedOrder == null,
                             isLoading = isSubmitting,
                             modifier = Modifier.testTag("markAsShippedButton"),
                             onClick = {
@@ -173,7 +178,15 @@ fun ShipOrderScreen(
                                             trackingUrl = null,
                                             items = picks,
                                         )
-                                        onShipped(shipped)
+                                        withContext(NonCancellable) {
+                                            if (!shipped.canShip) {
+                                                scrollState.animateScrollTo(0)
+                                                shippedOrder = shipped
+                                                isSubmitting = false
+                                                delay(1000)
+                                            }
+                                            onShipped(shipped)
+                                        }
                                     } catch (e: Exception) {
                                         errorMessage = formatOrderError(e)
                                     } finally {
@@ -199,7 +212,7 @@ fun ShipOrderScreen(
             ) {
                 when {
                     loadedOrder != null -> {
-                        OrderSummaryBlock(order = loadedOrder)
+                        OrderSummaryBlock(order = shippedOrder ?: loadedOrder)
 
                         val allSelected = selectedUnitCount == totalUnitCount && totalUnitCount > 0
                         MerchantSection {

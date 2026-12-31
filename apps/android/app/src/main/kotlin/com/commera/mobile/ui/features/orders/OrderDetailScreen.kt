@@ -7,6 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +50,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -75,6 +79,7 @@ import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
+import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.asHeading
@@ -449,6 +454,9 @@ private fun OrderProgress(order: OrderDetail) {
         horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
     ) {
         steps.forEachIndexed { index, (label, isDone) ->
+            val reached by animateFloatAsState(if (isDone || index == current) 1f else 0f, tween(400, delayMillis = 300, easing = StrongEaseOut))
+            val done by animateFloatAsState(if (isDone) 1f else 0f, tween(400, easing = StrongEaseOut))
+            val stepColor = if (label == order.paymentLabel) colors.bad else colors.brand
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -461,7 +469,12 @@ private fun OrderProgress(order: OrderDetail) {
                     Modifier
                         .fillMaxWidth()
                         .height(5.dp)
-                        .background(if (isDone) colors.good else if (index == current) { if (owesNow) colors.bad else colors.brand } else colors.line, CircleShape),
+                        .clip(CircleShape)
+                        .background(colors.line)
+                        .drawBehind {
+                            drawRect(stepColor, size = size.copy(width = size.width * reached))
+                            drawRect(colors.good, size = size.copy(width = size.width * done))
+                        },
                 )
                 Text(
                     text = label,
