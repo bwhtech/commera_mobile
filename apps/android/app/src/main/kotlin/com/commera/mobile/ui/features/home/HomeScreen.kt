@@ -39,10 +39,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -279,6 +283,8 @@ private fun SalesCard(
     onSelectMetric: (MetricKind) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
+    var selectedDayIndex by remember(activeMetric) { mutableStateOf<Int?>(null) }
+    val selectedDay = selectedDayIndex?.let(activeMetric.days::getOrNull)
     val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind && it.label != "Low stock" }
 
     MerchantSection {
@@ -295,7 +301,7 @@ private fun SalesCard(
                 )
                 if (activeMetric.series.isNotEmpty()) {
                     Text(
-                        text = payload.range.displayLabel,
+                        text = selectedDay?.label ?: payload.range.displayLabel,
                         color = colors.sub,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -315,18 +321,18 @@ private fun SalesCard(
                     label = "salesValue",
                 ) { value ->
                     BasicText(
-                        text = value,
+                        text = selectedDay?.formattedValue ?: value,
                         style = MaterialTheme.typography.displaySmall.copy(color = colors.ink, fontFeatureSettings = "tnum"),
                         autoSize = TextAutoSize.StepBased(18.sp, MaterialTheme.typography.displaySmall.fontSize),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                TrendBadge(activeMetric.deltaPercent)
+                Box(Modifier.alpha(if (selectedDay == null) 1f else 0f)) { TrendBadge(activeMetric.deltaPercent) }
             }
 
             if (activeMetric.series.isNotEmpty()) {
-                SalesMetricChart(metric = activeMetric, axisLabels = payload.axisLabels)
+                SalesMetricChart(activeMetric, payload.axisLabels, selectedDayIndex, onSelectIndex = { selectedDayIndex = it })
             }
 
             MerchantHairlineDivider(modifier = Modifier.padding(top = CommeraSpacing.xs))

@@ -1,6 +1,10 @@
 package com.commera.mobile.ui.features.home
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,12 +20,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.core.metrics.MetricSummary
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
+import kotlin.math.roundToInt
+
+private val DOT_INSET = 10.dp
+private const val HOLD_MILLIS = 120L
 
 /**
  * Smooth Catmull-Rom line/area chart in Commera orange,
@@ -31,6 +40,8 @@ import com.commera.mobile.ui.theme.CommeraThemeTokens
 fun SalesMetricChart(
     metric: MetricSummary,
     axisLabels: List<String>,
+    selectedIndex: Int?,
+    onSelectIndex: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = CommeraThemeTokens.colors
@@ -44,6 +55,32 @@ fun SalesMetricChart(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(112.dp)
+                .pointerInput(metric) {
+                    if (metric.days.isEmpty()) return@pointerInput
+                    fun select(x: Float) {
+                        val position = x / (size.width - DOT_INSET.toPx()) * (count - 1)
+                        onSelectIndex(position.roundToInt().coerceIn(0, count - 1))
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        var isResting = true
+                        var drag = withTimeoutOrNull(HOLD_MILLIS) {
+                            awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }.also { isResting = false }
+                        }
+                        if (isResting) {
+                            select(down.position.x)
+                            drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                        }
+                        drag?.let { start ->
+                            select(start.position.x)
+                            horizontalDrag(start.id) {
+                                select(it.position.x)
+                                it.consume()
+                            }
+                        }
+                        onSelectIndex(null)
+                    }
+                }
                 .semantics { contentDescription = "${metric.label} trend chart" },
         ) {
             val w = size.width
@@ -63,7 +100,7 @@ fun SalesMetricChart(
             if (count < 2) return@Canvas
 
             fun toPoint(index: Int, value: Double): Offset {
-                val x = (index.toFloat() / (count - 1).toFloat()) * (w - 10.dp.toPx())
+                val x = (index.toFloat() / (count - 1).toFloat()) * (w - DOT_INSET.toPx())
                 val clampedY = (value.coerceIn(0.0, 105.0) / 105.0).toFloat()
                 val y = h - clampedY * h
                 return Offset(x, y)
@@ -95,7 +132,7 @@ fun SalesMetricChart(
                 style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
             )
 
-            val dotCenter = currentPoints.last()
+            val dotCenter = currentPoints[selectedIndex ?: currentPoints.lastIndex]
             drawCircle(color = colors.brand.copy(alpha = 0.20f), radius = 10.dp.toPx(), center = dotCenter)
             drawCircle(color = colors.paper, radius = 6.dp.toPx(), center = dotCenter)
             drawCircle(color = colors.brand, radius = 3.75.dp.toPx(), center = dotCenter)

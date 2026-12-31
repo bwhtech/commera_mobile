@@ -34,6 +34,12 @@ enum class MetricKind(val wireValue: String) {
 }
 
 @Serializable
+data class MetricDay(
+    val label: String,
+    @SerialName("formatted_value") val formattedValue: String,
+)
+
+@Serializable
 data class MetricSummary(
     val kind: MetricKind,
     val label: String,
@@ -42,6 +48,7 @@ data class MetricSummary(
     @SerialName("delta_percent") val deltaPercent: Double,
     val series: List<Double>,
     @SerialName("prior_series") val priorSeries: List<Double>,
+    val days: List<MetricDay> = emptyList(),
 ) {
     val isPositiveDelta: Boolean get() = deltaPercent >= 0.0
 }
