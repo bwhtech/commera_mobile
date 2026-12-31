@@ -8,7 +8,7 @@ import com.commera.mobile.core.webbridge.WebBridgeParser
  */
 internal object DashboardWebScripts {
 
-    fun buildPreInjectScript(isFlowDestination: Boolean, isLive: Boolean): String {
+    fun buildPreInjectScript(isFlowDestination: Boolean, isLive: Boolean, pageKey: String): String {
         val liveBlock = if (!isLive) {
             ""
         } else {
@@ -111,9 +111,9 @@ internal object DashboardWebScripts {
               const callNative = (fn, arg) => new Promise((resolve, reject) => {
                 const id = 'c_' + (++window.__commeraSeq);
                 window.__commeraCallbacks[id] = { resolve, reject };
-                window.commeraBridge[fn](id, arg);
+                window.commeraBridge[fn]('$pageKey', id, arg);
               });
-              ${WebBridgeParser.injectedShimScript}
+              ${WebBridgeParser.shimScript(pageKey)}
               $liveBlock
             })();
         """.trimIndent()
@@ -149,10 +149,10 @@ internal object DashboardWebScripts {
         }
     }
 
-    val readinessScript: String = """
+    fun readinessScript(pageKey: String): String = """
         (() => {
           const app = document.getElementById('app');
-          const report = ready => window.commeraBridge && window.commeraBridge.postMessage(JSON.stringify({ dashboardReady: ready }));
+          const report = ready => window.commeraBridge && window.commeraBridge.postMessage('$pageKey', JSON.stringify({ dashboardReady: ready }));
           const ready = () => !app || Boolean(app.textContent.trim()) || Boolean(app.querySelector('[data-flow]')) || Boolean(app.shadowRoot && app.shadowRoot.childElementCount > 0);
           if (ready()) return report(true);
           let done = false;

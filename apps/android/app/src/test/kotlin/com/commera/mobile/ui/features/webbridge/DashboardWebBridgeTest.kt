@@ -1,5 +1,6 @@
 package com.commera.mobile.ui.features.webbridge
 
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -7,7 +8,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.commera.mobile.core.webbridge.DashboardApiProxyRequest
 import com.commera.mobile.core.webbridge.DashboardRequests
+import com.commera.mobile.core.webbridge.WebBridgeMessage
 import com.commera.mobile.ui.theme.CommeraTheme
+import kotlinx.coroutines.MainScope
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -20,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
 
@@ -47,22 +51,45 @@ class DashboardWebBridgeTest {
 
     @Test
     fun buildPreInjectScript_scopesFlowAndLiveShimsCorrectly() {
-        val liveFlow = DashboardWebScripts.buildPreInjectScript(isFlowDestination = true, isLive = true)
+        val liveFlow = DashboardWebScripts.buildPreInjectScript(isFlowDestination = true, isLive = true, pageKey = "page-key")
         assertTrue(liveFlow.contains("window.commeraMobile"))
         assertTrue(liveFlow.contains("throwIfAborted"))
         assertTrue(liveFlow.contains("callApi"))
         assertTrue(liveFlow.contains("flowHandshake"))
         assertTrue(liveFlow.contains("get response()"))
 
-        val liveDashboard = DashboardWebScripts.buildPreInjectScript(isFlowDestination = false, isLive = true)
+        val liveDashboard = DashboardWebScripts.buildPreInjectScript(isFlowDestination = false, isLive = true, pageKey = "page-key")
         assertTrue(liveDashboard.contains("callApi"))
         assertFalse(liveDashboard.contains("flowHandshake"))
         assertTrue(liveDashboard.contains("'can_use_flow', { value: false }"))
 
-        val demoScript = DashboardWebScripts.buildPreInjectScript(isFlowDestination = false, isLive = false)
+        val demoScript = DashboardWebScripts.buildPreInjectScript(isFlowDestination = false, isLive = false, pageKey = "page-key")
         assertTrue(demoScript.contains("window.commeraMobile"))
         assertFalse(demoScript.contains("callApi"))
         assertFalse(demoScript.contains("flowHandshake"))
+    }
+
+    @Test
+    fun bridgeIgnoresFramesThatWereNotHandedThePageKey() {
+        val messages = mutableListOf<WebBridgeMessage>()
+        val bridge = AndroidDashboardBridge(
+            requests = null,
+            apiClient = null,
+            webViewProvider = { null },
+            fallbackUrlProvider = { null },
+            scope = MainScope(),
+            onBridgeMessage = messages::add,
+            onDashboardReady = {},
+        )
+        val back = """{"type":"back","payload":{}}"""
+
+        bridge.postMessage("guess", back)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(messages.isEmpty())
+
+        bridge.postMessage(bridge.pageKey, back)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf<WebBridgeMessage>(WebBridgeMessage.NavigateBack), messages)
     }
 
     @Test
@@ -148,6 +175,7 @@ class DashboardWebBridgeTest {
                     requests = requests,
                     authorization = "token k:s",
                     isFlowDestination = false,
+                    pageKey = "page-key",
                     httpClient = httpClient,
                     onFailure = { error("Should not fail on ignored URL") },
                 ),
@@ -168,6 +196,7 @@ class DashboardWebBridgeTest {
                 requests = requests,
                 authorization = "token k:s",
                 isFlowDestination = true,
+                pageKey = "page-key",
                 httpClient = httpClient,
                 onFailure = { failureMessage = it },
             )
@@ -193,6 +222,7 @@ class DashboardWebBridgeTest {
                 requests = requests,
                 authorization = "token k:s",
                 isFlowDestination = true,
+                pageKey = "page-key",
                 httpClient = httpClient,
                 onFailure = { failureMessage = it },
             )
@@ -210,6 +240,7 @@ class DashboardWebBridgeTest {
                 requests = requests,
                 authorization = "token k:s",
                 isFlowDestination = true,
+                pageKey = "page-key",
                 httpClient = httpClient,
                 onFailure = { failureMessage = it },
             )
@@ -224,6 +255,7 @@ class DashboardWebBridgeTest {
                 requests = requests,
                 authorization = "token k:s",
                 isFlowDestination = false,
+                pageKey = "page-key",
                 httpClient = httpClient,
                 onFailure = { failureMessage = it },
             )
@@ -238,6 +270,7 @@ class DashboardWebBridgeTest {
                 requests = requests,
                 authorization = "token k:s",
                 isFlowDestination = true,
+                pageKey = "page-key",
                 httpClient = httpClient,
                 onFailure = { failureMessage = it },
             )
