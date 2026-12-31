@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		A10000010000000000000001 /* CommeraCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000020000000000000001 /* CommeraCore */; };
+		C10001000000000000000001 /* CommeraCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1000E000000000000000001 /* CommeraCore */; };
+		C10002000000000000000001 /* CommeraWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C10005000000000000000001 /* CommeraWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -18,11 +20,33 @@
 			remoteGlobalIDString = A10000080000000000000001;
 			remoteInfo = CommeraMobile;
 		};
+		C10004000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A100000C0000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C10008000000000000000001;
+			remoteInfo = CommeraWidget;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C1000F000000000000000001 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C10002000000000000000001 /* CommeraWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000030000000000000001 /* CommeraMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CommeraMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000020000000000000001 /* CommeraMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CommeraMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10005000000000000000001 /* CommeraWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CommeraWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -34,6 +58,11 @@
 		B10000030000000000000001 /* CommeraMobileUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = CommeraMobileUITests;
+			sourceTree = "<group>";
+		};
+		C10006000000000000000001 /* CommeraWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CommeraWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -54,6 +83,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C10007000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C10001000000000000000001 /* CommeraCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -62,6 +99,7 @@
 			children = (
 				A10000040000000000000001 /* CommeraMobile */,
 				B10000030000000000000001 /* CommeraMobileUITests */,
+				C10006000000000000000001 /* CommeraWidget */,
 				A10000070000000000000001 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -71,6 +109,7 @@
 			children = (
 				A10000030000000000000001 /* CommeraMobile.app */,
 				B10000020000000000000001 /* CommeraMobileUITests.xctest */,
+				C10005000000000000000001 /* CommeraWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,10 +124,12 @@
 				A100000A0000000000000001 /* Sources */,
 				A10000050000000000000001 /* Frameworks */,
 				A100000B0000000000000001 /* Resources */,
+				C1000F000000000000000001 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C10003000000000000000001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000040000000000000001 /* CommeraMobile */,
@@ -122,6 +163,29 @@
 			productReference = B10000020000000000000001 /* CommeraMobileUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		C10008000000000000000001 /* CommeraWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C10009000000000000000001 /* Build configuration list for PBXNativeTarget "CommeraWidget" */;
+			buildPhases = (
+				C1000A000000000000000001 /* Sources */,
+				C10007000000000000000001 /* Frameworks */,
+				C1000B000000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C10006000000000000000001 /* CommeraWidget */,
+			);
+			name = CommeraWidget;
+			packageProductDependencies = (
+				C1000E000000000000000001 /* CommeraCore */,
+			);
+			productName = CommeraWidget;
+			productReference = C10005000000000000000001 /* CommeraWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -138,6 +202,9 @@
 					B10000050000000000000001 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = A10000080000000000000001;
+					};
+					C10008000000000000000001 = {
+						CreatedOnToolsVersion = 27.3;
 					};
 				};
 			};
@@ -161,6 +228,7 @@
 			targets = (
 				A10000080000000000000001 /* CommeraMobile */,
 				B10000050000000000000001 /* CommeraMobileUITests */,
+				C10008000000000000000001 /* CommeraWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -174,6 +242,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B10000080000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1000B000000000000000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -197,6 +272,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C1000A000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -204,6 +286,11 @@
 			isa = PBXTargetDependency;
 			target = A10000080000000000000001 /* CommeraMobile */;
 			targetProxy = B10000010000000000000001 /* PBXContainerItemProxy */;
+		};
+		C10003000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C10008000000000000000001 /* CommeraWidget */;
+			targetProxy = C10004000000000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -334,6 +421,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5QJ5JX2U4P;
@@ -368,6 +456,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 5QJ5JX2U4P;
@@ -428,6 +517,56 @@
 			};
 			name = Release;
 		};
+		C1000C000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5QJ5JX2U4P;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Commera;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.commera.mobile.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C1000D000000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AppGroup.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5QJ5JX2U4P;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Commera;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.commera.mobile.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -458,6 +597,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C10009000000000000000001 /* Build configuration list for PBXNativeTarget "CommeraWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1000C000000000000000001 /* Debug */,
+				C1000D000000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -469,6 +617,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A10000020000000000000001 /* CommeraCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A100000E0000000000000001 /* XCLocalSwiftPackageReference "Packages/CommeraCore" */;
+			productName = CommeraCore;
+		};
+		C1000E000000000000000001 /* CommeraCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A100000E0000000000000001 /* XCLocalSwiftPackageReference "Packages/CommeraCore" */;
 			productName = CommeraCore;

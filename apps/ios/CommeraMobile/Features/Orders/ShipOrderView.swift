@@ -34,16 +34,15 @@ struct ShipOrderView: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.xl)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(CommeraTheme.Colors.surface)
-        .navigationTitle("Ship order")
+        .background(CommeraTheme.Colors.paper)
+        .navigationTitle(order.map { "Ship \($0.displayNumber)" } ?? "Ship order")
         .navigationBarTitleDisplayMode(.inline)
-        .commeraBackButton()
-        .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
+        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .task(id: reloadToken) {
             await loadOrderIfNeeded()
         }
@@ -53,7 +52,7 @@ struct ShipOrderView: View {
                     if let errorMessage {
                         OrderErrorBanner(message: errorMessage)
                     }
-                    OrderPrimaryButton(title: primaryButtonTitle(for: order), isLoading: isSubmitting) {
+                    PrimaryCapsuleButton(title: primaryButtonTitle(for: order), isLoading: isSubmitting) {
                         Task { await ship(order) }
                     }
                     .disabled(!canShip(order))
@@ -68,13 +67,16 @@ struct ShipOrderView: View {
     private var content: some View {
         if let order {
             VStack(alignment: .leading, spacing: 15) {
-                OrderHeaderView(order: order)
-                    .padding(.horizontal, CommeraTheme.Spacing.xs)
+                OrderSummaryView(order: order)
                     .padding(.bottom, CommeraTheme.Spacing.xs)
 
                 packageSelectionCard(for: order)
 
+                OrderHairlineDivider()
+
                 OrderShipToCard(addressLines: order.shippingAddressLines)
+
+                OrderHairlineDivider()
 
                 shippingDetailsCard
             }
@@ -96,20 +98,21 @@ struct ShipOrderView: View {
         let allSelected = selectedCount == totalCount && totalCount > 0
 
         return OrderPanel(spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
                 Text("Package \(order.packages.count + 1) (\(selectedCount))")
                     .font(.headline)
                     .foregroundStyle(CommeraTheme.Colors.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: CommeraTheme.Spacing.sm)
 
                 if items.count > 1 || totalCount > 1 {
                     Button(allSelected ? "Unselect all" : "Select all") {
                         toggleAllSelection(for: order, selectAll: !allSelected)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(CommeraTheme.Colors.brand)
+                    .foregroundStyle(CommeraTheme.Colors.hot)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                     .buttonStyle(.plain)
                 }
             }
@@ -137,7 +140,7 @@ struct ShipOrderView: View {
             if selectedCount > 0 && selectedCount < totalCount {
                 let leftOver = totalCount - selectedCount
                 OrderHairlineDivider()
-                Text("^[\(leftOver) item](inflect: true) will remain unfulfilled for a later shipment.")
+                Text("^[\(leftOver) item](inflect: true) will ship later.")
                     .font(.footnote)
                     .foregroundStyle(CommeraTheme.Colors.sub)
                     .padding(.top, 6)
@@ -147,7 +150,7 @@ struct ShipOrderView: View {
 
     private var shippingDetailsCard: some View {
         OrderPanel(spacing: 0) {
-            HStack(spacing: CommeraTheme.Spacing.md) {
+            AdaptiveRow(alignment: .center, spacing: CommeraTheme.Spacing.md) {
                 Text("Carrier")
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -173,23 +176,22 @@ struct ShipOrderView: View {
                 .accessibilityLabel("Carrier")
                 .accessibilityValue(carrier.title)
             }
-            .frame(minHeight: 57)
+            .frame(minHeight: 48)
 
-            OrderHairlineDivider()
-
-            HStack(spacing: CommeraTheme.Spacing.md) {
+            AdaptiveRow(alignment: .center, spacing: CommeraTheme.Spacing.xl) {
                 Text("Tracking")
 
                 TextField("Optional", text: $trackingNumber)
-                    .multilineTextAlignment(.trailing)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
                     .foregroundStyle(CommeraTheme.Colors.ink)
-                    .frame(minHeight: 44)
+                    .padding(.horizontal, CommeraTheme.Spacing.md)
+                    .frame(minHeight: 48)
+                    .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: CommeraTheme.Radii.control))
                     .accessibilityLabel("Tracking number")
             }
-            .frame(minHeight: 57)
+            .frame(minHeight: 48)
         }
         .font(.body)
         .foregroundStyle(CommeraTheme.Colors.ink)

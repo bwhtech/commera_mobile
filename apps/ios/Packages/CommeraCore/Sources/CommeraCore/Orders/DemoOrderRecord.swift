@@ -53,10 +53,8 @@ struct DemoOrderRecord: Sendable, Equatable {
     }
 
     var itemSummary: String {
-        lines.map { line in
-            line.quantity > 1 ? "\(line.title) ×\(line.quantity)" : line.title
-        }
-        .formatted()
+        let title = lines.first?.title ?? ""
+        return lines.count > 1 ? "\(title) + \(lines.count - 1) more" : title
     }
 
     var searchableText: String {

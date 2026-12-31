@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// Low stock tab row for one size (prototype `skuRow`): thumbnail and details open the editor focused on
-/// this size; the trailing `0 Sold out +` / `3 left +` pill opens the stock sheet.
+/// this size; the trailing `Sold out +` / `3 left +` pill opens the stock sheet.
 struct LowStockSKURowView: View {
     let sku: FlatInventorySKU
     let onRestock: () -> Void
@@ -47,11 +47,10 @@ struct LowStockSKURowView: View {
     private var restockButton: some View {
         Button(action: onRestock) {
             HStack(spacing: 6) {
-                Text(sku.stock, format: .number)
+                Text(sku.isOutOfStock ? "Sold out" : "\(sku.stock) left")
                     .font(.headline)
                     .monospacedDigit()
-                Text(sku.isOutOfStock ? "Sold out" : "left")
-                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Image(.commeraIconPlus)
                     .resizable()
                     .scaledToFit()
@@ -60,9 +59,9 @@ struct LowStockSKURowView: View {
             }
             .foregroundStyle(tone.foreground)
             .padding(.horizontal, 14)
-            .frame(minWidth: 96, minHeight: 38)
-            .background(tone.background, in: .rect(cornerRadius: 12))
+            .frame(width: 118)
             .frame(minHeight: 44)
+            .background(tone.background, in: .rect(cornerRadius: CommeraTheme.Radii.control))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

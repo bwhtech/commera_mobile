@@ -9,33 +9,34 @@ struct OrderLineItemRowView: View {
     var body: some View {
         HStack(spacing: 14) {
             AuthenticatedImageView(path: item.imagePath, swatchHex: item.swatchHex, cornerRadius: 12)
-                .frame(width: 52, height: 52)
+                .frame(width: 68, height: 68)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.headline)
+            AdaptiveRow(alignment: .center, spacing: CommeraTheme.Spacing.sm) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(CommeraTheme.Colors.ink)
+
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(CommeraTheme.Colors.sub)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Text(item.amount, format: .currency(code: currency))
+                    .fixedSize()
+                    .font(.body)
+                    .monospacedDigit()
                     .foregroundStyle(CommeraTheme.Colors.ink)
-
-                Text(subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(CommeraTheme.Colors.sub)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
             }
-
-            Spacer(minLength: CommeraTheme.Spacing.sm)
-
-            Text(item.amount, format: .currency(code: currency))
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(CommeraTheme.Colors.ink)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, CommeraTheme.Spacing.sm)
         .accessibilityElement(children: .combine)
     }
 
     private var subtitle: String {
-        let quantity = String(localized: "Qty \(item.quantity)")
+        let quantity = String(localized: "Qty \(item.quantity)").replacing(" ", with: "\u{00A0}")
         guard let variant = item.variantLabel else { return quantity }
         return "\(variant) · \(quantity)"
     }

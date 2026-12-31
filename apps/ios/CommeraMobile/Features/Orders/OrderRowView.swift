@@ -1,82 +1,93 @@
 import CommeraCore
 import SwiftUI
 
-/// One Orders list row (`.order-row`): number + time and total, customer · item count, then
-/// payment and fulfilment pills.
+/// One order in a `List`: photo, customer and total, what was bought, then number, time and status.
+/// Hold for quick actions, or swipe left to ship or record a payment.
 struct OrderRowView: View {
     let order: OrderListItem
     /// Time for date sorts, day for `Highest total`.
     let caption: String
+    let onOpen: (OrdersRoute) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(order.displayNumber)
-                    .font(.headline.weight(.bold))
-                    .tracking(-0.5)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-
-                if !caption.isEmpty {
-                    Text(caption)
-                        .font(.subheadline)
-                        .foregroundStyle(CommeraTheme.Colors.sub)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: CommeraTheme.Spacing.sm)
-
-                Text(order.grandTotal, format: .currency(code: order.currency))
-                    .font(.headline.weight(.bold))
-                    .tracking(-0.4)
-                    .monospacedDigit()
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-            }
-
-            HStack(spacing: 6) {
-                Text(order.customerName)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-                    .lineLimit(1)
-                Text(verbatim: "·")
-                    .foregroundStyle(CommeraTheme.Colors.sub)
-                    .accessibilityHidden(true)
-                Text("^[\(order.itemCount) item](inflect: true)")
-                    .foregroundStyle(CommeraTheme.Colors.sub)
-                    .fixedSize()
-            }
-            .font(.body)
-
-            OrderStatusPillsView(
-                isPaid: order.isPaid,
-                paymentLabel: order.paymentLabel,
-                tabStatus: order.tabStatus,
-                fulfilmentStateKey: order.fulfilmentStateKey,
-                fulfilmentLabel: order.fulfilmentLabel
-            )
+        Button {
+            onOpen(.detail(orderID: order.name))
+        } label: {
+            label
         }
-        .padding(.vertical, 17)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .contextMenu {
+            nextStepButton
+            Button("Copy order number", systemImage: "doc.on.doc") {
+                UIPasteboard.general.string = order.displayNumber
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            nextStepButton
+                .tint(CommeraTheme.Colors.swipeAction)
+        }
+        .plainListRow()
+    }
+
+    @ViewBuilder
+    private var nextStepButton: some View {
+        if order.isReadyToShip {
+            Button("Ship order", systemImage: "shippingbox") {
+                onOpen(.ship(orderID: order.name))
+            }
+        } else if order.tabStatus == .unpaid {
+            Button("Mark as paid", systemImage: "banknote") {
+                onOpen(.detail(orderID: order.name, isRecordingPayment: true))
+            }
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: CommeraTheme.Spacing.md) {
+            if order.itemSummary != nil {
+                AuthenticatedImageView(path: order.imagePath, swatchHex: order.swatchHex)
+                    .frame(width: 64, height: 64)
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
+                    Text(order.customerName)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(ProductPriceFormatter.string(order.grandTotal, currency: order.currency))
+                        .monospacedDigit()
+                }
+                .font(.headline)
+                .foregroundStyle(CommeraTheme.Colors.ink)
+
+                Text(order.itemSummary ?? String(localized: "^[\(order.itemCount) item](inflect: true)"))
+                    .font(.body)
+                    .foregroundStyle(CommeraTheme.Colors.sub)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+
+                AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
+                    Text([order.displayNumber, caption].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .foregroundStyle(CommeraTheme.Colors.sub)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(status.text)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(status.color)
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(.vertical, CommeraTheme.Spacing.md)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
-}
 
-#Preview {
-    OrderRowView(
-        order: OrderListItem(
-            name: "1048",
-            customerName: "Olivia Bennett",
-            placedDate: .now,
-            timeLabel: "9:38 AM",
-            grandTotal: 176,
-            currency: "USD",
-            itemCount: 3,
-            isPaid: true,
-            paymentLabel: "Paid",
-            fulfilmentStateKey: "to_fulfil",
-            fulfilmentLabel: "To ship",
-            tabStatus: .toShip
-        ),
-        caption: "9:38 AM"
-    )
-    .padding(.horizontal, 20)
+    private var status: (text: String, color: Color) {
+        if order.tabStatus == .unpaid { return (order.paymentLabel, CommeraTheme.Colors.bad) }
+        let color = order.tabStatus == .toShip ? CommeraTheme.Colors.hot : CommeraTheme.Colors.sub
+        let owesPayment = !order.isPaid && order.fulfilmentStateKey != "cancelled"
+        return (owesPayment ? "\(order.paymentLabel) · \(order.fulfilmentLabel)" : order.fulfilmentLabel, color)
+    }
 }

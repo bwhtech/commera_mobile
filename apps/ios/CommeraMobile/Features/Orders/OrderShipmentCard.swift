@@ -62,5 +62,5 @@ struct OrderShipmentCard: View {
         OrderPackage(deliveryNote: "DN-1", packageNumber: 1, status: "fulfilled", courier: "UPS", trackingNumber: "1Z8473091046")
     ])
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
 }

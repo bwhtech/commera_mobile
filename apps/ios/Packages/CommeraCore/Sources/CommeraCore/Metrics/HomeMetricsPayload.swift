@@ -9,6 +9,7 @@ public struct HomeMetricsPayload: Codable, Sendable, Equatable {
     public let metrics: [MetricSummary]
     public let attention: AttentionCounts
     public let topProducts: [TopProductMetric]
+    public let salesToday: Double?
 
     enum CodingKeys: String, CodingKey {
         case storeName = "store_name"
@@ -18,6 +19,7 @@ public struct HomeMetricsPayload: Codable, Sendable, Equatable {
         case metrics
         case attention
         case topProducts = "top_products"
+        case salesToday = "sales_today"
     }
 
     public init(
@@ -27,7 +29,8 @@ public struct HomeMetricsPayload: Codable, Sendable, Equatable {
         axisLabels: [String],
         metrics: [MetricSummary],
         attention: AttentionCounts,
-        topProducts: [TopProductMetric]
+        topProducts: [TopProductMetric],
+        salesToday: Double? = nil
     ) {
         self.storeName = storeName
         self.currency = currency
@@ -36,6 +39,7 @@ public struct HomeMetricsPayload: Codable, Sendable, Equatable {
         self.metrics = metrics
         self.attention = attention
         self.topProducts = topProducts
+        self.salesToday = salesToday
     }
 
     public func metric(for kind: MetricKind) -> MetricSummary? {

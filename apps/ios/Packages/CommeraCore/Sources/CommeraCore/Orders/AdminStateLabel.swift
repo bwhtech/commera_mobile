@@ -9,4 +9,8 @@ public struct AdminStateLabel: Codable, Sendable, Equatable, Hashable {
         self.key = key
         self.label = label
     }
+
+    public var fulfilmentLabel: String {
+        key == "to_fulfil" ? OrderTabFilter.toShip.title : label
+    }
 }

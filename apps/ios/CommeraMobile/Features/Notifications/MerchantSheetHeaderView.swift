@@ -17,7 +17,6 @@ struct MerchantSheetHeaderView: View {
             IconCircleButton(
                 title: "Close",
                 icon: .commeraIconX,
-                isOnGroupedBackground: true,
                 action: onClose
             )
         }

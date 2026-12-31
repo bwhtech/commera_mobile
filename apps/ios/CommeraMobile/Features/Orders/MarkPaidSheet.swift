@@ -48,7 +48,7 @@ struct MarkPaidSheet: View {
                     .padding(.top, CommeraTheme.Spacing.sm)
             }
 
-            OrderPrimaryButton(title: "Confirm payment", isLoading: isSubmitting) {
+            PrimaryCapsuleButton(title: "Confirm payment", isLoading: isSubmitting) {
                 Task { await confirmPayment() }
             }
             .padding(.top, CommeraTheme.Spacing.lg)

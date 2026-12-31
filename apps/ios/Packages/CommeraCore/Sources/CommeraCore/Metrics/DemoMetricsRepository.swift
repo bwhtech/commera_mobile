@@ -81,14 +81,14 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
 
         let topProducts = isSecondaryStore
             ? [
-                TopProductMetric(id: "SAV-GRATIN-SAFFRON", title: "Gratin Pan", optionLabel: "Saffron", unitsSold: units[0], revenue: Double(units[0]) * 56, swatchHex: "#e0a52a"),
-                TopProductMetric(id: "SAV-COLANDER-STD", title: "Colander", optionLabel: "22 cm", unitsSold: units[1], revenue: Double(units[1]) * 46, swatchHex: "#696a70"),
-                TopProductMetric(id: "SAV-BUTTER-DISH", title: "Butter Dish", optionLabel: nil, unitsSold: units[2], revenue: Double(units[2]) * 34, swatchHex: "#e8e0cc")
+                TopProductMetric(id: "SAV-EVERYDAY-MUG-WHITE", title: "Everyday Mug", optionLabel: "White", unitsSold: units[0], revenue: Double(units[0]) * 18, swatchHex: "#eceae4", imagePath: "mug"),
+                TopProductMetric(id: "SAV-WOOD-STOOL-GREY", title: "Wood Stool", optionLabel: "Grey", unitsSold: units[1], revenue: Double(units[1]) * 79, swatchHex: "#b9bcc0", imagePath: "stool"),
+                TopProductMetric(id: "SAV-AMBER-CANDLE", title: "Amber Candle", optionLabel: nil, unitsSold: units[2], revenue: Double(units[2]) * 28, swatchHex: "#e8e0cc", imagePath: "candle")
             ]
             : [
-                TopProductMetric(id: "SAV-DUTCH-OVEN-TOMATO", title: "Dutch Oven", optionLabel: "Tomato", unitsSold: units[0], revenue: Double(units[0]) * 128, swatchHex: "#c94a32"),
-                TopProductMetric(id: "SAV-COFFEE-POT-SAND", title: "Coffee Pot", optionLabel: "Sand", unitsSold: units[1], revenue: Double(units[1]) * 68, swatchHex: "#d4c1a3"),
-                TopProductMetric(id: "SAV-ENAMEL-CUP-JADE", title: "Enamel Cup", optionLabel: "Jade", unitsSold: units[2], revenue: Double(units[2]) * 24, swatchHex: "#4f8a74")
+                TopProductMetric(id: "SAV-STUDIO-CHAIR-BLACK", title: "Studio Chair", optionLabel: "Black", unitsSold: units[0], revenue: Double(units[0]) * 189, swatchHex: "#2b2d30", imagePath: "chair"),
+                TopProductMetric(id: "SAV-DOME-PENDANT-BRASS", title: "Dome Pendant", optionLabel: "Brass", unitsSold: units[1], revenue: Double(units[1]) * 145, swatchHex: "#b0894f", imagePath: "pendant"),
+                TopProductMetric(id: "SAV-ROUND-VASE-IVORY", title: "Round Vase", optionLabel: "Ivory", unitsSold: units[2], revenue: Double(units[2]) * 68, swatchHex: "#e8e0d2", imagePath: "vase")
             ]
 
         return HomeMetricsPayload(
@@ -98,7 +98,8 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
             axisLabels: axisLabels,
             metrics: metrics,
             attention: attention,
-            topProducts: topProducts
+            topProducts: topProducts,
+            salesToday: 4286.50 * scale
         )
     }
 

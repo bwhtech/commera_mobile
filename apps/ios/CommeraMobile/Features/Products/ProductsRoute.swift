@@ -1,7 +1,6 @@
 import Foundation
 
-/// Navigation routes owned by the Products tab's `NavigationStack`.
-/// `ProductsView` registers the destination for this type, so any screen in the stack can push it.
+/// Product screens that can be pushed onto any tab's `NavigationStack`.
 enum ProductsRoute: Hashable {
     /// 1-tap edit of one listing, optionally scrolled to and highlighting one size.
     case edit(listingID: String, focusSKU: String?)

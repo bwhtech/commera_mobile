@@ -38,6 +38,13 @@ struct NotificationRowView: View {
 
                 Spacer(minLength: CommeraTheme.Spacing.sm)
 
+                if isUnread {
+                    Circle()
+                        .fill(CommeraTheme.Colors.brand)
+                        .frame(width: 8, height: 8)
+                        .accessibilityHidden(true)
+                }
+
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.sub)

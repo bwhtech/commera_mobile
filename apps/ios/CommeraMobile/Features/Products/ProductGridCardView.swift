@@ -1,87 +1,64 @@
 import CommeraCore
 import SwiftUI
 
-/// Grid card for one listing (prototype `.product`): rounded photo with an attention flag,
-/// bold title, colour swatch + option, and price with a toned stock note.
+/// Grid item for one listing: tall photo, title and price, option and stock, then a stock warning.
 struct ProductGridCardView: View {
     let listing: ProductListing
+    let photoNamespace: Namespace.ID
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 2) {
             AuthenticatedImageView(
                 path: listing.imagePath,
                 swatchHex: listing.swatchHex,
-                cornerRadius: 16
+                cornerRadius: CommeraTheme.Radii.card
             )
-            .aspectRatio(1.16, contentMode: .fit)
-            .frame(maxWidth: .infinity)
-            .overlay(alignment: .topLeading) {
-                if let flag = listing.flagLabel {
-                    StatusPillView(text: flag, tone: listing.stockTone.pillTone, showsDot: false)
-                        .padding(CommeraTheme.Spacing.sm)
-                }
+            .aspectRatio(0.82, contentMode: .fit)
+            .matchedTransitionSource(id: listing.id, in: photoNamespace)
+            .padding(.bottom, CommeraTheme.Spacing.sm)
+
+            AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
+                Text(listing.title)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(ProductPriceFormatter.string(listing.price, currency: listing.currency))
+                    .monospacedDigit()
             }
-            .padding(.bottom, 10)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(CommeraTheme.Colors.ink)
 
-            Text(listing.title)
-                .font(.headline)
-                .foregroundStyle(CommeraTheme.Colors.ink)
-                .lineLimit(1)
-
-            HStack(spacing: 6) {
-                if let swatchHex = listing.swatchHex {
-                    SwatchDotView(hex: swatchHex)
+            AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
+                Text(listing.totalStock > 0 ? "\(listing.subtitle) · \(listing.totalStockLabel.replacing(" ", with: "\u{00A0}"))" : listing.subtitle)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if listing.isOnSale, let defaultRate = listing.defaultRate {
+                    let fullPrice = ProductPriceFormatter.string(defaultRate, currency: listing.currency)
+                    Text(fullPrice)
+                        .strikethrough()
+                        .monospacedDigit()
+                        .accessibilityLabel("was \(fullPrice)")
                 }
-                Text(listing.subtitle)
-                    .lineLimit(1)
             }
             .font(.subheadline)
             .foregroundStyle(CommeraTheme.Colors.sub)
-            .padding(.top, 4)
 
-            priceLine
-                .padding(.top, 4)
+            if let flag = listing.flagLabel {
+                Text(flag)
+                    .font(.subheadline)
+                    .foregroundStyle(listing.stockTone.textColor)
+            }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
-
-    @ViewBuilder
-    private var priceLine: some View {
-        if listing.isOnSale, let defaultRate = listing.defaultRate {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(ProductPriceFormatter.string(listing.price, currency: listing.currency))
-                        .foregroundStyle(CommeraTheme.Colors.ink)
-                    Text(ProductPriceFormatter.string(defaultRate, currency: listing.currency))
-                        .strikethrough()
-                        .foregroundStyle(CommeraTheme.Colors.sub)
-                        .accessibilityLabel("was \(ProductPriceFormatter.string(defaultRate, currency: listing.currency))")
-                }
-                Text(listing.lowStockSummary)
-                    .foregroundStyle(listing.stockTone.textColor)
-                    .lineLimit(1)
-            }
-            .font(.subheadline)
-            .monospacedDigit()
-        } else {
-            HStack(spacing: 4) {
-                Text(ProductPriceFormatter.string(listing.price, currency: listing.currency))
-                Text("· \(listing.lowStockSummary)")
-                    .lineLimit(1)
-            }
-            .font(.subheadline)
-            .foregroundStyle(listing.stockTone.textColor)
-            .monospacedDigit()
-        }
-    }
 }
 
 #Preview {
+    @Previewable @Namespace var photoNamespace
     let listings = DemoCatalogSeed.makeListings()
     LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 24) {
         ForEach(listings.prefix(4)) { listing in
-            ProductGridCardView(listing: listing)
+            ProductGridCardView(listing: listing, photoNamespace: photoNamespace)
         }
     }
     .padding(20)

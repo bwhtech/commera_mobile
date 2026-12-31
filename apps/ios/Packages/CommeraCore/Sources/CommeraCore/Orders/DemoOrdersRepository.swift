@@ -219,6 +219,8 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
             carrier: record.packages.last?.courier,
             trackingNumber: record.packages.last?.trackingNumber,
             itemSummary: record.itemSummary,
+            imagePath: record.lines.first?.imagePath,
+            swatchHex: record.lines.first?.swatchHex,
             deliveryNotes: record.packages.map(\.deliveryNote)
         )
     }
@@ -264,18 +266,18 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
     /// Prototype `orderSeed`: customer, time, status and SKU indices into `DemoCatalogSeed.makeSKUs()`.
     private static func makeSeed(referenceDate: Date, calendar: Calendar) -> [DemoOrderRecord] {
         let seed: [(String, Int, Int, OrderTabFilter, [Int])] = [
-            ("Olivia Bennett", 9, 38, .toShip, [0, 10, 10]),
-            ("Noah Williams", 9, 21, .toShip, [6]),
-            ("Amelia Chen", 8, 57, .shipped, [13, 11]),
-            ("James Wilson", 8, 34, .unpaid, [19, 2]),
-            ("Sofia Patel", 7, 56, .toShip, [10, 11]),
-            ("Lucas Martin", 7, 12, .shipped, [4]),
-            ("Maya Davis", 18, 45, .unpaid, [6, 19]),
-            ("Ethan Brooks", 17, 10, .toShip, [10, 15]),
-            ("Ava Johnson", 16, 35, .toShip, [0, 27]),
-            ("Isaac Garcia", 13, 15, .closed, [20]),
-            ("Hana Kim", 11, 32, .toShip, [17, 14]),
-            ("Leah Scott", 10, 9, .closed, [8, 8])
+            ("Olivia Bennett", 9, 38, .toShip, [0, 5, 9, 9]),
+            ("Noah Williams", 9, 21, .toShip, [5]),
+            ("Amelia Chen", 8, 57, .shipped, [13, 7]),
+            ("James Wilson", 8, 34, .unpaid, [15, 17]),
+            ("Sofia Patel", 7, 56, .toShip, [1, 1]),
+            ("Lucas Martin", 7, 12, .shipped, [11]),
+            ("Maya Davis", 18, 45, .unpaid, [16, 16]),
+            ("Ethan Brooks", 17, 10, .toShip, [12, 12]),
+            ("Ava Johnson", 16, 35, .toShip, [3, 9]),
+            ("Isaac Garcia", 13, 15, .closed, [7]),
+            ("Hana Kim", 11, 32, .toShip, [0]),
+            ("Leah Scott", 10, 9, .closed, [14])
         ]
         let skus = DemoCatalogSeed.makeSKUs()
         let today = calendar.startOfDay(for: referenceDate)
@@ -286,10 +288,10 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
             let number = 1048 - index
             let day = index < 6 ? today : yesterday
             let placedDate = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
-            let lines = makeLines(number: number, skuIndices: skuIndices, skus: skus)
+            let shipped = status == .shipped || status == .closed
+            let lines = makeLines(number: number, skuIndices: skuIndices, skus: skus, isDelivered: shipped)
             let total = lines.reduce(0) { $0 + $1.amount }
             let nameParts = customer.lowercased().split(separator: " ")
-            let shipped = status == .shipped || status == .closed
 
             return DemoOrderRecord(
                 number: number,
@@ -319,7 +321,7 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
         }
     }
 
-    private static func makeLines(number: Int, skuIndices: [Int], skus: [FlatInventorySKU]) -> [OrderLineItem] {
+    private static func makeLines(number: Int, skuIndices: [Int], skus: [FlatInventorySKU], isDelivered: Bool) -> [OrderLineItem] {
         var order: [Int] = []
         for index in skuIndices where !order.contains(index) {
             order.append(index)
@@ -338,6 +340,7 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
                 imagePath: sku.imagePath,
                 swatchHex: sku.swatchHex,
                 quantity: quantity,
+                deliveredQuantity: isDelivered ? quantity : 0,
                 rate: rate,
                 amount: rate * Double(quantity)
             )

@@ -48,7 +48,11 @@ struct OrderPackageCard: View {
                     if let link = trackingLink {
                         Link("Track", destination: link)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(CommeraTheme.Colors.brand)
+                            .foregroundStyle(CommeraTheme.Colors.hot)
+                            .frame(minHeight: 44)
+                    }
+                    if let tracking = package.trackingNumber, !tracking.isEmpty {
+                        CopyButton(title: "Copy tracking number", text: tracking)
                     }
                 }
                 .padding(.top, 2)
@@ -56,12 +60,7 @@ struct OrderPackageCard: View {
             }
 
             if !resolvedItems.isEmpty {
-                OrderHairlineDivider()
-
                 ForEach(resolvedItems) { item in
-                    if item.id != resolvedItems.first?.id {
-                        OrderHairlineDivider()
-                    }
                     OrderLineItemRowView(item: item, currency: currency)
                 }
             }
@@ -85,8 +84,8 @@ struct OrderPackageCard: View {
                         Text("Mark as delivered")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .foregroundStyle(CommeraTheme.Colors.brand)
-                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .foregroundStyle(CommeraTheme.Colors.hot)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -184,6 +183,6 @@ struct OrderPackageCard: View {
         currency: "USD"
     )
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
     .environment(AppSessionStore())
 }

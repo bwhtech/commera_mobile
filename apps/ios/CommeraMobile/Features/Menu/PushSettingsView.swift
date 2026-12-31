@@ -2,11 +2,13 @@ import CommeraCore
 import SwiftUI
 import UserNotifications
 
-/// Notification settings (prototype `sheet:settings`): per-type merchant toggles in a white grouped card,
-/// then APNs permission, device token status and the target store.
+/// Notification settings (prototype `sheet:settings`): per-type merchant toggles,
+/// then APNs permission and the target store.
 struct PushSettingsView: View {
     @Environment(PushNotificationManager.self) private var pushManager
     @Environment(AppSessionStore.self) private var sessionStore
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     private var isAuthorized: Bool {
         switch pushManager.authorizationStatus {
@@ -20,38 +22,18 @@ struct PushSettingsView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: CommeraTheme.Spacing.lg) {
-                VStack(spacing: 0) {
-                    toggleRow("New orders", isOn: $push.preferences.newOrders)
-                    rowDivider
-                    toggleRow("Low stock", isOn: $push.preferences.lowStock)
-                }
-                .groupedCardPadding()
-
-                sectionTitle("Push delivery")
+                sectionTitle("On this phone")
 
                 VStack(spacing: 0) {
                     valueRow("Permission", value: pushManager.statusLabel)
-
-                    if let tokenHex = pushManager.deviceTokenHex {
-                        rowDivider
-                        HStack {
-                            Text("APNs token")
-                                .foregroundStyle(CommeraTheme.Colors.ink)
-                            Spacer()
-                            Text("\(tokenHex.prefix(12))…")
-                                .font(.footnote.monospaced())
-                                .foregroundStyle(CommeraTheme.Colors.sub)
-                        }
-                        .rowFrame()
-                    }
 
                     if !isAuthorized {
                         rowDivider
                         Button(action: requestPushPermission) {
                             HStack {
-                                Text("Enable push notifications")
+                                Text(pushManager.authorizationStatus == .denied ? "Turn on in phone settings" : "Turn on notifications")
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(CommeraTheme.Colors.brand)
+                                    .foregroundStyle(CommeraTheme.Colors.hot)
                                 Spacer()
                             }
                             .rowFrame()
@@ -60,36 +42,42 @@ struct PushSettingsView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .groupedCardPadding()
+                .merchantSection()
 
                 if let syncMessage = pushManager.lastSyncMessage {
                     Text(syncMessage)
                         .font(.footnote)
                         .foregroundStyle(CommeraTheme.Colors.good)
-                        .padding(.horizontal, CommeraTheme.Spacing.xs)
                 }
 
+                VStack(spacing: 0) {
+                    toggleRow("Orders", isOn: $push.preferences.newOrders)
+                    rowDivider
+                    toggleRow("Low stock", isOn: $push.preferences.lowStock)
+                }
+                .merchantSection()
+
                 if let store = sessionStore.activeStore {
-                    sectionTitle("Target store")
+                    sectionTitle("Store")
 
                     VStack(spacing: 0) {
-                        valueRow("Store", value: store.storeName)
+                        valueRow("Name", value: store.storeName)
                         rowDivider
-                        valueRow("Origin", value: store.hostDisplay)
+                        valueRow("Web address", value: store.hostDisplay)
                     }
-                    .groupedCardPadding()
+                    .merchantSection()
                 }
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)
             .padding(.vertical, CommeraTheme.Spacing.lg)
         }
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle("Notification settings")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: pushManager.preferences) {
             pushManager.persistPreferences()
         }
-        .task {
+        .task(id: scenePhase) {
             await pushManager.refreshAuthorizationStatus()
         }
     }
@@ -102,7 +90,7 @@ struct PushSettingsView: View {
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)
             .foregroundStyle(CommeraTheme.Colors.ink)
-            .tint(CommeraTheme.Colors.brand)
+            .tint(CommeraTheme.Colors.good)
             .rowFrame()
     }
 
@@ -124,12 +112,15 @@ struct PushSettingsView: View {
         Text(title)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(CommeraTheme.Colors.sub)
-            .padding(.horizontal, CommeraTheme.Spacing.xs)
             .padding(.top, CommeraTheme.Spacing.sm)
             .accessibilityAddTraits(.isHeader)
     }
 
     private func requestPushPermission() {
+        if pushManager.authorizationStatus == .denied {
+            openURL(URL(string: UIApplication.openNotificationSettingsURLString)!)
+            return
+        }
         Task {
             await pushManager.requestAuthorization()
         }

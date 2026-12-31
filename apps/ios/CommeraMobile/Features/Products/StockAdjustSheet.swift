@@ -9,7 +9,7 @@ struct StockAdjustSheet: View {
     let onSubmit: (StockAdjustMode, Int) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var mode: StockAdjustMode = .setExact
+    @State private var mode: StockAdjustMode = .add
     @State private var quantity: Int
     @State private var errorMessage: String?
     @State private var isSaving = false
@@ -17,7 +17,7 @@ struct StockAdjustSheet: View {
     init(sku: FlatInventorySKU, onSubmit: @escaping (StockAdjustMode, Int) async throws -> Void) {
         self.sku = sku
         self.onSubmit = onSubmit
-        _quantity = State(initialValue: sku.stock)
+        _quantity = State(initialValue: 5)
     }
 
     var body: some View {
@@ -40,6 +40,7 @@ struct StockAdjustSheet: View {
                     StockStepperView(
                         value: $quantity,
                         range: mode.minimumQuantity ... 99_999,
+                        decreaseFloor: mode == .add ? 1 : sku.stock,
                         label: mode == .add ? "Quantity to add" : "Stock on hand"
                     )
                 }
@@ -56,6 +57,7 @@ struct StockAdjustSheet: View {
                 PrimaryCapsuleButton(title: mode == .add ? "Add stock" : "Update stock", isLoading: isSaving) {
                     Task { await submit() }
                 }
+                .disabled(mode == .setExact && quantity <= sku.stock)
                 .padding(.top, CommeraTheme.Spacing.xs)
             }
             .padding(.horizontal, CommeraTheme.Spacing.xl)

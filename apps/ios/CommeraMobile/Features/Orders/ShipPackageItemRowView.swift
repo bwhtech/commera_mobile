@@ -12,12 +12,14 @@ struct ShipPackageItemRowView: View {
     let onToggle: () -> Void
     let onChangeQuantity: (Int) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var isSelected: Bool {
         selectedQuantity > 0
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        AdaptiveRow(alignment: .center, spacing: 12) {
             Button(action: onToggle) {
                 HStack(spacing: 12) {
                     checkbox
@@ -29,13 +31,12 @@ struct ShipPackageItemRowView: View {
                         Text(item.title)
                             .font(.headline)
                             .foregroundStyle(isSelected ? CommeraTheme.Colors.ink : CommeraTheme.Colors.sub)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
 
                         Text(subtitle)
                             .font(.footnote)
                             .foregroundStyle(CommeraTheme.Colors.sub)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.9)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -50,6 +51,7 @@ struct ShipPackageItemRowView: View {
                 quantityStepper
             } else {
                 Text(displayAmount, format: .currency(code: currency))
+                    .fixedSize()
                     .font(.body)
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? CommeraTheme.Colors.ink : CommeraTheme.Colors.sub.opacity(0.7))
@@ -89,7 +91,7 @@ struct ShipPackageItemRowView: View {
                     .scaledToFit()
                     .frame(width: 14, height: 14)
                     .foregroundStyle(CommeraTheme.Colors.ink)
-                    .frame(width: 32, height: 34)
+                    .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -109,14 +111,14 @@ struct ShipPackageItemRowView: View {
                     .scaledToFit()
                     .frame(width: 14, height: 14)
                     .foregroundStyle(selectedQuantity < remainingQuantity ? CommeraTheme.Colors.ink : CommeraTheme.Colors.sub.opacity(0.4))
-                    .frame(width: 32, height: 34)
+                    .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .disabled(selectedQuantity >= remainingQuantity)
             .accessibilityLabel("Increase \(item.title) shipment quantity")
         }
-        .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: 10))
+        .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: CommeraTheme.Radii.control))
     }
 
     private var displayAmount: Double {
@@ -129,7 +131,8 @@ struct ShipPackageItemRowView: View {
 
     private var subtitle: String {
         let qtyText = remainingQuantity > 1
-            ? String(localized: "\(isSelected ? selectedQuantity : 0) of \(remainingQuantity)")
+            ? (isSelected ? "\(displayAmount.formatted(.currency(code: currency))) · " : "")
+                + String(localized: "\(isSelected ? selectedQuantity : 0) of \(remainingQuantity)").replacing(" ", with: "\u{00A0}")
             : String(localized: "Qty \(remainingQuantity)")
         guard let variant = item.variantLabel else { return qtyText }
         return "\(variant) · \(qtyText)"

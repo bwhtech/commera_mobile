@@ -1,35 +1,26 @@
 import CommeraCore
 import SwiftUI
 
-/// `Customer` card: name, then email and phone in muted text.
+/// Shipping address, then tappable email and phone.
 struct OrderCustomerCard: View {
     let order: OrderDetail
 
     var body: some View {
-        OrderPanel {
-            Text("Customer")
-                .font(.headline)
-                .foregroundStyle(CommeraTheme.Colors.ink)
-                .accessibilityAddTraits(.isHeader)
+        OrderPanel(spacing: 6) {
+            OrderAddressView(addressLines: order.shippingAddressLines)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(order.customerName)
-                    .font(.body)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
+            if let email = order.email { contactLink(email, scheme: "mailto") }
+            if let phone = order.phone { contactLink(phone, scheme: "tel") }
+        }
+    }
 
-                if let email = order.email {
-                    Text(email)
-                        .font(.subheadline)
-                        .foregroundStyle(CommeraTheme.Colors.sub)
-                }
-
-                if let phone = order.phone {
-                    Text(phone)
-                        .font(.subheadline)
-                        .foregroundStyle(CommeraTheme.Colors.sub)
-                }
-            }
-            .textSelection(.enabled)
+    @ViewBuilder
+    private func contactLink(_ value: String, scheme: String) -> some View {
+        if let url = URL(string: "\(scheme):\(value.filter { !$0.isWhitespace })") {
+            Link(value, destination: url)
+                .foregroundStyle(CommeraTheme.Colors.hot)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
         }
     }
 }
@@ -37,5 +28,5 @@ struct OrderCustomerCard: View {
 #Preview {
     OrderCustomerCard(order: OrderPreviewData.detail)
         .padding()
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
 }

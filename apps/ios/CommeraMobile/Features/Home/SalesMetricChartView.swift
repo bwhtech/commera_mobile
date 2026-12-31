@@ -84,6 +84,8 @@ struct SalesMetricChartView: View {
                 ForEach(axisLabels, id: \.self) { label in
                     Text(label)
                         .font(.footnote)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .foregroundStyle(CommeraTheme.Colors.sub)
                     if label != axisLabels.last {
                         Spacer()

@@ -67,10 +67,9 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
         let productsLiveDelta = overview.stat(forKey: "products_live")?.delta ?? 0
 
         let currency = overview.currency.isEmpty ? store.currencyCode : overview.currency
-        let flatSeries = Array(repeating: revenue > 0 ? 55.0 : 8.0, count: 12)
         let revenueCurve = revenueReport.flatMap(Self.makeRevenueCurve)
-        let salesSeries = revenueCurve?.sales ?? flatSeries
-        let ordersSeries = revenueCurve?.orders ?? flatSeries
+        let salesSeries = revenueCurve?.sales ?? []
+        let ordersSeries = revenueCurve?.orders ?? []
 
         let metrics = [
             MetricSummary(
@@ -141,7 +140,8 @@ public struct LiveMetricsRepository: MetricsRepositoryProtocol {
                 unpaidOrders: orderCounts?.count(for: .unpaid) ?? overview.needsAttentionTotal,
                 lowStock: overview.runningLowTotal
             ),
-            topProducts: mappedTopProducts
+            topProducts: mappedTopProducts,
+            salesToday: revenueReport?.months.last?.revenue
         )
     }
 

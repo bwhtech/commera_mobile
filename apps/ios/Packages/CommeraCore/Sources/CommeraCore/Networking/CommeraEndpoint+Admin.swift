@@ -21,7 +21,7 @@ extension CommeraEndpoint {
         if let apiValue = status.apiValue {
             items.append(URLQueryItem(name: "status", value: apiValue))
         }
-        if let search = search?.trimmingCharacters(in: .whitespacesAndNewlines), !search.isEmpty {
+        if let search = search?.trimmingCharacters(in: CharacterSet(charactersIn: "#").union(.whitespacesAndNewlines)), !search.isEmpty {
             items.append(URLQueryItem(name: "search", value: search))
         }
         return CommeraEndpoint(methodPath: "orders.get_orders", queryItems: items)

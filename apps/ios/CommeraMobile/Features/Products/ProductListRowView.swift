@@ -23,9 +23,8 @@ struct ProductListRowView: View {
                     if let swatchHex = listing.swatchHex {
                         SwatchDotView(hex: swatchHex)
                     }
-                    Text(subtitle)
+                    (listing.hasMultipleSizes ? Text(subtitle) : Text("\(subtitle) · \(Text(listing.lowStockSummary).foregroundStyle(listing.stockTone.textColor))"))
                         .lineLimit(1)
-                        .foregroundStyle(listing.hasMultipleSizes ? CommeraTheme.Colors.sub : listing.stockTone.textColor)
                 }
                 .font(.subheadline)
                 .foregroundStyle(CommeraTheme.Colors.sub)
@@ -62,16 +61,13 @@ struct ProductListRowView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// `Tomato · $128`, plus the stock note for single-size listings (prototype list `subParts`).
+    /// `Tomato · $128`.
     private var subtitle: String {
         var parts: [String] = []
         if let optionLabel = listing.optionLabel {
             parts.append(optionLabel)
         }
         parts.append(ProductPriceFormatter.string(listing.price, currency: listing.currency))
-        if !listing.hasMultipleSizes {
-            parts.append(listing.lowStockSummary)
-        }
         return parts.joined(separator: " · ")
     }
 }

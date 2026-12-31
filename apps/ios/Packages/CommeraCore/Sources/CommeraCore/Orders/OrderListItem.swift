@@ -24,6 +24,8 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
     public let carrier: String?
     public let trackingNumber: String?
     public let itemSummary: String?
+    public let imagePath: String?
+    public let swatchHex: String?
     public let deliveryNotes: [String]
 
     public init(
@@ -46,6 +48,8 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         carrier: String? = nil,
         trackingNumber: String? = nil,
         itemSummary: String? = nil,
+        imagePath: String? = nil,
+        swatchHex: String? = nil,
         deliveryNotes: [String] = []
     ) {
         self.id = name
@@ -68,6 +72,8 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         self.carrier = carrier
         self.trackingNumber = trackingNumber
         self.itemSummary = itemSummary
+        self.imagePath = imagePath
+        self.swatchHex = swatchHex
         self.deliveryNotes = deliveryNotes
     }
 
@@ -83,6 +89,8 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         case itemCount = "item_count"
         case paymentMethod = "payment_method"
         case deliveries
+        case itemSummary = "item_summary"
+        case image
     }
 
     public init(from decoder: Decoder) throws {
@@ -106,11 +114,17 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
             paymentStateKey: payment.key,
             paymentLabel: OrderPaymentKey.pillLabel(key: payment.key, fallback: payment.label),
             fulfilmentStateKey: state.key,
-            fulfilmentLabel: state.label,
+            fulfilmentLabel: state.fulfilmentLabel,
             tabStatus: OrderTabFilter.resolve(stateKey: state.key, paymentKey: payment.key),
             paymentMethod: container.lossyNonEmptyString(forKey: .paymentMethod),
+            itemSummary: container.lossyNonEmptyString(forKey: .itemSummary),
+            imagePath: container.lossyNonEmptyString(forKey: .image),
             deliveryNotes: container.lossyStringArray(forKey: .deliveries)
         )
+    }
+
+    public var isReadyToShip: Bool {
+        fulfilmentStateKey == "to_fulfil" || fulfilmentStateKey == "partly_fulfilled"
     }
 
     /// True once the order left the store (prototype blue fulfilment pill).

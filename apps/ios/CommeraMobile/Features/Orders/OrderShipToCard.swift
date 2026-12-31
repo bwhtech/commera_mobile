@@ -1,49 +1,64 @@
 import SwiftUI
 
-/// `Ship to` card with map-pin header: recipient in ink, remaining address lines muted.
+/// `Ship to` card for the shipping screen.
 struct OrderShipToCard: View {
     let addressLines: [String]
 
     var body: some View {
         OrderPanel {
-            HStack(spacing: 10) {
-                Image(.commeraIconMapPin)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 20, height: 20)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-                    .accessibilityHidden(true)
+            OrderAddressView(addressLines: addressLines)
+        }
+    }
+}
 
+struct OrderAddressView: View {
+    let addressLines: [String]
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text("Ship to")
                     .font(.headline)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
+                    .accessibilityAddTraits(.isHeader)
+
+                Text(addressLines.isEmpty ? "No shipping address" : addressLines.joined(separator: "\n"))
+                    .foregroundStyle(addressLines.isEmpty ? CommeraTheme.Colors.sub : CommeraTheme.Colors.ink)
+                    .textSelection(.enabled)
             }
-            .accessibilityAddTraits(.isHeader)
+            .foregroundStyle(CommeraTheme.Colors.ink)
+            .padding(.top, 8)
 
-            if let recipient = addressLines.first {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(recipient)
-                        .foregroundStyle(CommeraTheme.Colors.ink)
+            Spacer(minLength: CommeraTheme.Spacing.sm)
 
-                    ForEach(Array(addressLines.dropFirst()), id: \.self) { line in
-                        Text(line)
-                            .foregroundStyle(CommeraTheme.Colors.sub)
-                    }
-                }
-                .font(.body)
-                .textSelection(.enabled)
-                .accessibilityElement(children: .combine)
-            } else {
-                Text("No shipping address")
-                    .font(.body)
-                    .foregroundStyle(CommeraTheme.Colors.sub)
+            if !addressLines.isEmpty {
+                CopyButton(title: "Copy shipping address", text: addressLines.joined(separator: "\n"))
             }
         }
+    }
+}
+
+struct CopyButton: View {
+    let title: LocalizedStringKey
+    let text: String
+
+    @State private var copies = 0
+
+    var body: some View {
+        Button(title, systemImage: "doc.on.doc") {
+            UIPasteboard.general.string = text
+            copies += 1
+        }
+        .labelStyle(.iconOnly)
+        .symbolEffect(.bounce, value: copies)
+        .sensoryFeedback(.success, trigger: copies)
+        .foregroundStyle(CommeraTheme.Colors.sub)
+        .frame(width: 44, height: 44, alignment: .trailing)
+        .contentShape(.rect)
     }
 }
 
 #Preview {
     OrderShipToCard(addressLines: OrderPreviewData.detail.shippingAddressLines)
         .padding()
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
 }

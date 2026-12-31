@@ -1,8 +1,7 @@
 import CommeraCore
 import SwiftUI
 
-/// Original Menu tab (prototype `menu`): store card, notifications and operations,
-/// plus long-tail store dashboard WebView pages, as white grouped cards on the surface canvas.
+/// Menu tab: store, stock tools, notification and appearance settings, and the store dashboard pages.
 struct MenuView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @Environment(\.openURL) private var openURL
@@ -11,220 +10,132 @@ struct MenuView: View {
     let onOpenSignIn: () -> Void
     let onOpenDestination: (DashboardDestination) -> Void
     var onOpenScanner: () -> Void = {}
-    var onOpenLowStock: () -> Void = {}
-    /// Notifications row. When `nil`, Menu presents `NotificationsSheet` itself.
-    var onOpenNotifications: (() -> Void)? = nil
-    /// Order tapped in the Menu-presented `NotificationsSheet`.
-    var onOpenOrder: (String) -> Void = { _ in }
 
-    @State private var isShowingNotifications = false
-    @State private var isShowingPushSettings = false
-    @State private var actionAfterNotifications: (() -> Void)?
-
-    private var lowStockValue: String {
-        sessionStore.homeMetrics.map { "\($0.attention.lowStock)" } ?? ""
-    }
+    @State private var isConfirmingSignOut = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: CommeraTheme.Spacing.lg) {
-                storeCard
-                notificationsCard
-                operationsCard
-                AppearanceCardView()
-                dashboardSection
+            VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
+                VStack(spacing: 0) {
+                    storeRow
+                    row("Connect another store", icon: .commeraIconPlus, action: onOpenSignIn)
+                }
+
+                Divider().merchantHairline()
+
+                row("Scan inventory", icon: .commeraIconScanBarcode, action: onOpenScanner)
+
+                Divider().merchantHairline()
+
+                NavigationLink(value: MenuRoute.pushSettings) {
+                    MenuRowLabel(title: "Notification settings", icon: .commeraIconSettings2)
+                }
+                .buttonStyle(.plain)
+                AppearanceView()
+
+                Divider().merchantHairline()
+
+                heading("Store dashboard")
+                VStack(spacing: 0) {
+                    row("Customers", icon: .commeraIconCustomers) { onOpenDestination(.customers) }
+                    row("Discounts", icon: .commeraIconDiscounts) { onOpenDestination(.discounts) }
+                    row("Full analytics", icon: .commeraIconAnalytics) { onOpenDestination(.analytics) }
+                    row("Store settings", icon: .commeraIconStorefront) { onOpenDestination(.storeSettings) }
+                }
+
+                Divider().merchantHairline()
+
+                heading("Help and legal")
+                VStack(spacing: 0) {
+                    row("Privacy policy", icon: .commeraIconReceiptText, opensBrowser: true) {
+                        openURL(URL(string: "https://commera.app/privacy")!)
+                    }
+                    row("Report content or user", icon: .commeraIconTriangleAlert, opensBrowser: true) {
+                        openURL(URL(string: "https://commera.app/report/")!)
+                    }
+                }
+
+                Divider().merchantHairline()
+
+                signOutRow
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)
             .padding(.top, CommeraTheme.Spacing.sm)
             .padding(.bottom, CommeraTheme.Spacing.xl)
         }
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.large)
-        .sheet(isPresented: $isShowingNotifications, onDismiss: runActionAfterNotifications) {
-            NotificationsSheet(
-                onSelectOrder: { orderID in
-                    actionAfterNotifications = { onOpenOrder(orderID) }
-                },
-                onSelectLowStock: { _ in
-                    actionAfterNotifications = onOpenLowStock
-                },
-                onOpenSettings: {
-                    actionAfterNotifications = { isShowingPushSettings = true }
-                }
-            )
-        }
-        .sheet(isPresented: $isShowingPushSettings) {
-            NavigationStack {
-                PushSettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") {
-                                isShowingPushSettings = false
-                            }
-                        }
-                    }
+    }
+
+    private var signOutRow: some View {
+        Button {
+            isConfirmingSignOut = true
+        } label: {
+            HStack(spacing: CommeraTheme.Spacing.md) {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .font(.title3)
+                    .frame(width: 34)
+                    .accessibilityHidden(true)
+                Text("Sign out")
+                    .font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .foregroundStyle(CommeraTheme.Colors.bad)
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog("Sign out?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+            Button("Sign out", role: .destructive) {
+                guard let store = sessionStore.activeStore else { return }
+                Task { await sessionStore.removeStore(store) }
+            }
+        } message: {
+            Text("You'll need to sign in again to manage this store.")
         }
     }
 
-    // MARK: Cards
-
-    private var storeCard: some View {
+    private var storeRow: some View {
         Button(action: onOpenStoreSwitcher) {
             HStack(spacing: CommeraTheme.Spacing.md) {
-                CommeraMarkView(size: 38)
+                CommeraMarkView(size: 34)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(sessionStore.activeStore?.storeName ?? "Commera")
-                        .font(.headline.bold())
+                        .font(.headline)
                         .foregroundStyle(CommeraTheme.Colors.ink)
-                        .lineLimit(1)
-
                     Text("Store details")
                         .font(.subheadline)
                         .foregroundStyle(CommeraTheme.Colors.sub)
                 }
-
-                Spacer(minLength: CommeraTheme.Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.sub)
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, CommeraTheme.Spacing.lg)
-            .padding(.vertical, CommeraTheme.Spacing.lg)
+            .padding(.vertical, CommeraTheme.Spacing.md)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .merchantCard()
         .accessibilityHint("Switch store")
     }
 
-    private var notificationsCard: some View {
-        VStack(spacing: 0) {
-            AttentionRowView(
-                title: "Notifications",
-                iconResource: .commeraIconBell,
-                iconColor: CommeraTheme.Colors.brand,
-                badgeFill: CommeraTheme.Colors.tint,
-                trailingValue: "",
-                action: openNotifications
-            )
-            rowDivider
-            NavigationLink(value: MenuRoute.pushSettings) {
-                AttentionRowLabel(
-                    title: "Notification settings",
-                    iconResource: .commeraIconSettings2,
-                    iconColor: CommeraTheme.Colors.ink,
-                    badgeFill: CommeraTheme.Colors.light
-                )
-            }
-            .buttonStyle(.plain)
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(CommeraTheme.Colors.sub)
+            .padding(.top, CommeraTheme.Spacing.sm)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func row(_ title: String, icon: ImageResource, opensBrowser: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            MenuRowLabel(title: title, icon: icon, opensBrowser: opensBrowser)
         }
-        .groupedCardPadding()
-    }
-
-    private var operationsCard: some View {
-        VStack(spacing: 0) {
-            AttentionRowView(
-                title: "Scan inventory",
-                iconResource: .commeraIconScanBarcode,
-                iconColor: CommeraTheme.Colors.cool,
-                badgeFill: CommeraTheme.Colors.ice,
-                trailingValue: "",
-                action: onOpenScanner
-            )
-            rowDivider
-            AttentionRowView(
-                title: "Low stock",
-                iconResource: .commeraIconPackage,
-                iconColor: CommeraTheme.Colors.warn,
-                badgeFill: CommeraTheme.Colors.yellow,
-                trailingValue: lowStockValue,
-                action: onOpenLowStock
-            )
-        }
-        .groupedCardPadding()
-    }
-
-    private var dashboardSection: some View {
-        VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
-            Text("Store dashboard")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(CommeraTheme.Colors.sub)
-                .padding(.horizontal, CommeraTheme.Spacing.xs)
-                .padding(.top, CommeraTheme.Spacing.sm)
-                .accessibilityAddTraits(.isHeader)
-
-            VStack(spacing: 0) {
-                dashboardRow("Flow", icon: .commeraIconFlow, destination: .flow)
-                rowDivider
-                dashboardRow("Customers", icon: .commeraIconCustomers, destination: .customers)
-                rowDivider
-                dashboardRow("Discounts", icon: .commeraIconDiscounts, destination: .discounts)
-                rowDivider
-                dashboardRow("Full analytics", icon: .commeraIconAnalytics, destination: .analytics)
-                rowDivider
-                dashboardRow("Store settings", icon: .commeraIconStorefront, destination: .storeSettings)
-                rowDivider
-                AttentionRowView(
-                    title: "Connect Frappe store",
-                    iconResource: .commeraIconPlus,
-                    iconColor: CommeraTheme.Colors.brand,
-                    badgeFill: CommeraTheme.Colors.tint,
-                    trailingValue: "",
-                    action: onOpenSignIn
-                )
-                rowDivider
-                AttentionRowView(
-                    title: "Privacy policy",
-                    iconResource: .commeraIconReceiptText,
-                    iconColor: CommeraTheme.Colors.ink,
-                    badgeFill: CommeraTheme.Colors.light,
-                    trailingValue: ""
-                ) {
-                    openURL(URL(string: "https://commera.app/privacy")!)
-                }
-            }
-            .groupedCardPadding()
-        }
-    }
-
-    // MARK: Building blocks
-
-    private var rowDivider: some View {
-        Divider()
-            .merchantHairline()
-    }
-
-    private func dashboardRow(_ title: String, icon: ImageResource, destination: DashboardDestination) -> some View {
-        AttentionRowView(
-            title: title,
-            iconResource: icon,
-            iconColor: CommeraTheme.Colors.ink,
-            badgeFill: CommeraTheme.Colors.light,
-            trailingValue: ""
-        ) {
-            onOpenDestination(destination)
-        }
-    }
-
-    // MARK: Actions
-
-    private func openNotifications() {
-        if let onOpenNotifications {
-            onOpenNotifications()
-        } else {
-            isShowingNotifications = true
-        }
-    }
-
-    private func runActionAfterNotifications() {
-        let action = actionAfterNotifications
-        actionAfterNotifications = nil
-        action?()
+        .buttonStyle(.plain)
     }
 }
 
@@ -237,5 +148,4 @@ struct MenuView: View {
         )
     }
     .environment(AppSessionStore())
-    .environment(PushNotificationManager())
 }

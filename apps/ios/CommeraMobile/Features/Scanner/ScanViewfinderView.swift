@@ -37,7 +37,7 @@ struct ScanViewfinderView: View {
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(CommeraTheme.Colors.tint, in: .capsule)
                 }
-                .tint(CommeraTheme.Colors.brand)
+                .tint(CommeraTheme.Colors.hot)
 
                 if let photoError {
                     Text(photoError)
@@ -100,7 +100,7 @@ struct ScanViewfinderView: View {
         VStack(spacing: CommeraTheme.Spacing.sm) {
             Image(systemName: "barcode.viewfinder")
                 .font(.system(size: 48))
-                .foregroundStyle(CommeraTheme.Colors.brand)
+                .foregroundStyle(CommeraTheme.Colors.hot)
                 .accessibilityHidden(true)
             Text(permissionDenied ? "Camera access is off" : "Camera scanning unavailable")
                 .font(.headline)
@@ -118,7 +118,6 @@ struct ScanViewfinderView: View {
         .multilineTextAlignment(.center)
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 22))
     }
 
     private var manualEntry: some View {
@@ -142,12 +141,9 @@ struct ScanViewfinderView: View {
             }
             .padding(.horizontal, 14)
             .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: 14))
-            PrimaryCapsuleButton(title: "Find variant", action: find)
+            PrimaryCapsuleButton(title: "Find item", action: find)
                 .disabled(trimmedCode.isEmpty)
-                .opacity(trimmedCode.isEmpty ? 0.45 : 1)
         }
-        .padding(CommeraTheme.Spacing.lg)
-        .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 22))
     }
 
     private var trimmedCode: String {

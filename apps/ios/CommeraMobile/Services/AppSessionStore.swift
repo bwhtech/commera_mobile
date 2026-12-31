@@ -2,6 +2,7 @@ import AuthenticationServices
 import CommeraCore
 import Foundation
 import WebKit
+import WidgetKit
 
 /// Root application session coordinating saved Commera stores, Frappe site discovery,
 /// OAuth 2 + PKCE sign-in, live Home metrics, and store switching.
@@ -20,7 +21,12 @@ final class AppSessionStore {
     @ObservationIgnored private(set) lazy var dashboardDataStore = WKWebsiteDataStore.nonPersistent()
 
     var selectedMetricKind: MetricKind = .totalSales
-    var homeMetrics: HomeMetricsPayload?
+    var homeMetrics: HomeMetricsPayload? {
+        didSet {
+            SalesSnapshot.save(homeMetrics.flatMap(SalesSnapshot.init))
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
     var isLoadingMetrics = false
     var isDiscoveringSite = false
     var isSigningIn = false
@@ -47,6 +53,19 @@ final class AppSessionStore {
         let restored = accountStore.restoreLiveAccounts()
         stores = restored.stores
         activeStore = restored.activeStore
+
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-demoStore") {
+            stores = [demoStore.account]
+            activeStore = demoStore.account
+        }
+        #endif
+    }
+
+    @ObservationIgnored private lazy var demoStore = DemoStore()
+
+    private var activeDemoStore: DemoStore? {
+        activeStore?.isDemo == true ? demoStore : nil
     }
 
     // MARK: Shared repository factories
@@ -57,11 +76,18 @@ final class AppSessionStore {
     }
 
     func makeOrdersRepository() -> any OrdersRepositoryProtocol {
-        LiveOrdersRepository(client: activeClient)
+        if let activeDemoStore { return activeDemoStore.orders }
+        return LiveOrdersRepository(client: activeClient)
     }
 
     func makeCatalogRepository() -> any CatalogRepositoryProtocol {
-        LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
+        if let activeDemoStore { return activeDemoStore.catalog }
+        return LiveCatalogRepository(client: activeClient, currency: activeStore?.currencyCode ?? "USD")
+    }
+
+    private func makeMetricsRepository() -> any MetricsRepositoryProtocol {
+        if let activeDemoStore { return activeDemoStore.metrics }
+        return LiveMetricsRepository(clientFactory: makeClientFactory())
     }
 
     /// Authenticated Commera API client scoped to one store's exact origin.
@@ -73,6 +99,9 @@ final class AppSessionStore {
     /// Same-origin requests carry the active store's Authorization header; other origins never do.
     /// Returns `nil` for an empty path, or a relative path without a connected store.
     func makeAuthorizedImageURLRequest(for path: String) async -> URLRequest? {
+        if activeDemoStore != nil {
+            return Bundle.main.url(forResource: path, withExtension: "webp").map { URLRequest(url: $0) }
+        }
         guard let store = activeStore, let baseURL = store.siteURL else {
             guard let url = URL(string: path), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
                 return nil
@@ -156,8 +185,8 @@ final class AppSessionStore {
         defer { isLoadingMetrics = false }
 
         do {
-            let repository = LiveMetricsRepository(clientFactory: makeClientFactory())
-            let payload = try await repository.fetchMetrics(for: store, range: .last30Days)
+            let payload = try await makeMetricsRepository().fetchMetrics(for: store, range: .last30Days)
+            guard activeStore?.siteOrigin == store.siteOrigin else { return }
             homeMetrics = payload
             syncStoreMetadataIfNeeded(store: store, payload: payload)
         } catch CommeraAPIError.unauthorized {
@@ -167,6 +196,13 @@ final class AppSessionStore {
         } catch {
             metricsErrorMessage = "Could not reach \(store.hostDisplay): \(error.localizedDescription)"
         }
+    }
+
+    func signInDemoStore() async {
+        errorMessage = nil
+        demoStore = DemoStore()
+        stores = [demoStore.account] + stores.filter { !$0.isDemo }
+        await selectStore(demoStore.account)
     }
 
     func selectStore(_ store: StoreAccount) async {
@@ -345,6 +381,7 @@ final class AppSessionStore {
             clientID: store.clientID,
             currencyCode: payload.currency,
             locationName: store.locationName,
+            isDemo: store.isDemo,
             authMode: store.authMode,
             lastSignedInAt: store.lastSignedInAt
         )

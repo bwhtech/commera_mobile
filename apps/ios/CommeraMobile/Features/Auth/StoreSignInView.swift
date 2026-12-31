@@ -33,7 +33,7 @@ struct StoreSignInView: View {
 
                 VStack(alignment: .leading, spacing: CommeraTheme.Spacing.md) {
                     VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xs) {
-                        Text("Store URL")
+                        Text("Web address")
                             .font(.footnote.bold())
                             .foregroundStyle(CommeraTheme.Colors.sub)
 
@@ -45,7 +45,7 @@ struct StoreSignInView: View {
                             .submitLabel(.continue)
                             .onSubmit(probeSite)
                             .padding(CommeraTheme.Spacing.md)
-                            .background(CommeraTheme.Colors.surface, in: .rect(cornerRadius: CommeraTheme.Radii.control))
+                            .background(CommeraTheme.Colors.light, in: .rect(cornerRadius: CommeraTheme.Radii.control))
                     }
 
                     if let errorMessage = sessionStore.errorMessage {
@@ -69,13 +69,24 @@ struct StoreSignInView: View {
                     .accessibilityIdentifier("continueStoreURLButton")
                     .buttonStyle(.borderedProminent)
                     .disabled(isBusy)
+
+                    if !sessionStore.stores.contains(where: \.isDemo) {
+                        Button(action: openDemoStore) {
+                            Text("Try demo store")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(CommeraTheme.Colors.ink)
+                                .frame(maxWidth: .infinity, minHeight: 54)
+                                .overlay { Capsule().stroke(CommeraTheme.Colors.line) }
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isBusy)
+                    }
                 }
-                .padding(CommeraTheme.Spacing.lg)
-                .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: CommeraTheme.Radii.card))
             }
             .padding(CommeraTheme.Spacing.lg)
         }
-        .background(CommeraTheme.Colors.surface)
+        .background(CommeraTheme.Colors.paper)
         .navigationTitle("Sign in")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -104,11 +115,22 @@ struct StoreSignInView: View {
                 )
             }
             if signedIn {
-                onSignedIn?()
-                if isModal {
-                    dismiss()
-                }
+                finish()
             }
+        }
+    }
+
+    private func openDemoStore() {
+        Task {
+            await sessionStore.signInDemoStore()
+            finish()
+        }
+    }
+
+    private func finish() {
+        onSignedIn?()
+        if isModal {
+            dismiss()
         }
     }
 

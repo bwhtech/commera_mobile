@@ -1,6 +1,6 @@
 # Demo store photos
 
-The photos in `apps/android/app/src/main/assets/demo` come from Unsplash and are free for commercial use under the [Unsplash License](https://unsplash.com/license).
+The photos in `apps/android/app/src/main/assets/demo` and `apps/ios/CommeraMobile/DemoPhotos` come from Unsplash and are free for commercial use under the [Unsplash License](https://unsplash.com/license).
 
 - `chair.webp`: https://images.unsplash.com/photo-1592078615290-033ee584e267
 - `pendant.webp`: https://images.unsplash.com/photo-1540932239986-30128078f3c5

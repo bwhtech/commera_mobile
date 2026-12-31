@@ -55,8 +55,8 @@ public struct MerchantNotification: Codable, Sendable, Equatable, Hashable, Iden
         MerchantNotification(
             id: "stock-\(sku.itemCode)",
             kind: .lowStock,
-            title: "\(sku.productTitle) low stock",
-            subtitle: "\(sku.variantSubtitle) · \(sku.stock) in stock",
+            title: "\(sku.productTitle) \(sku.isOutOfStock ? "sold out" : "low on stock")",
+            subtitle: sku.isOutOfStock ? sku.variantSubtitle : "\(sku.variantSubtitle) · \(sku.stock) left",
             targetSKUCode: sku.itemCode,
             isUnread: isUnread
         )

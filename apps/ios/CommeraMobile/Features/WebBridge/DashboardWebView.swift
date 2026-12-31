@@ -20,7 +20,13 @@ struct DashboardWebView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if let failure {
+            if sessionStore.activeStore?.isDemo == true {
+                ContentUnavailableView(
+                    "Not in the demo store",
+                    systemImage: "storefront",
+                    description: Text("Connect your own store to open \(destination.title).")
+                )
+            } else if let failure {
                 ContentUnavailableView {
                     Label("Couldn’t open \(destination.title)", systemImage: "exclamationmark.triangle")
                 } description: {
@@ -47,7 +53,7 @@ struct DashboardWebView: View {
                     if isLoading {
                         CommeraLoadingView(title: destination == .flow ? "Loading Flow" : "Loading \(destination.title.lowercased())")
                             .frame(maxHeight: .infinity)
-                            .background(CommeraTheme.Colors.surface)
+                            .background(CommeraTheme.Colors.paper)
                     }
                 }
                 .ignoresSafeArea(edges: destination == .flow ? [] : .bottom)

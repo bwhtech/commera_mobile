@@ -41,5 +41,5 @@ struct SiblingVariantPill: View {
         SiblingVariantPill(listing: listings[1], isSelected: false) {}
     }
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
 }

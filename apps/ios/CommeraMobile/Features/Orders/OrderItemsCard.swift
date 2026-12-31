@@ -1,49 +1,21 @@
 import CommeraCore
 import SwiftUI
 
-/// `Items (N)` / `To ship (N)` card listing order lines, with an optional status badge and bold `Total` row.
+/// `Items (N)` / `To ship (N)` card listing order lines.
 struct OrderItemsCard: View {
     let title: String
     let items: [OrderLineItem]
     let currency: String
-    var total: Double?
-    var statusText: String? = nil
-    var statusTone: StatusPillTone = .gold
 
     var body: some View {
         OrderPanel(spacing: 6) {
-            HStack(alignment: .center, spacing: CommeraTheme.Spacing.sm) {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(CommeraTheme.Colors.ink)
-                    .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: CommeraTheme.Spacing.sm)
-
-                if let statusText {
-                    StatusPillView(text: statusText, tone: statusTone)
-                }
-            }
-
-            ForEach(items) { item in
-                if item.id != items.first?.id {
-                    OrderHairlineDivider()
-                }
-                OrderLineItemRowView(item: item, currency: currency)
-            }
-
-            if let total {
-                OrderHairlineDivider()
-                HStack {
-                    Text("Total")
-                    Spacer()
-                    Text(total, format: .currency(code: currency))
-                        .monospacedDigit()
-                }
+            Text(title)
                 .font(.headline)
                 .foregroundStyle(CommeraTheme.Colors.ink)
-                .padding(.top, 8)
-                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+
+            ForEach(items) { item in
+                OrderLineItemRowView(item: item, currency: currency)
             }
         }
     }
@@ -53,10 +25,9 @@ struct OrderItemsCard: View {
     OrderItemsCard(
         title: "Items (3)",
         items: OrderPreviewData.detail.items,
-        currency: "USD",
-        total: 176
+        currency: "USD"
     )
     .padding()
-    .background(CommeraTheme.Colors.surface)
+    .background(CommeraTheme.Colors.paper)
     .environment(AppSessionStore())
 }

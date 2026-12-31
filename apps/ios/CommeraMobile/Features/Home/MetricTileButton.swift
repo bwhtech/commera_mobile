@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// Secondary KPI column below the Home sales chart (prototype `.metrics .col`);
-/// tapping swaps the active chart metric. Sits directly on the white sales card.
+/// tapping swaps the active chart metric. Sits directly on the page.
 struct MetricTileButton: View {
     let metric: MetricSummary
     let onSelect: () -> Void
@@ -28,6 +28,7 @@ struct MetricTileButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .disabled(metric.series.isEmpty)
         .accessibilityHint("Shows \(metric.label) on the chart")
     }
 }

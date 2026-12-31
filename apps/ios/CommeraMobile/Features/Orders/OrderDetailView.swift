@@ -2,13 +2,14 @@ import CommeraCore
 import SwiftUI
 
 /// Order detail (prototype `03-order-detail`): header with pills, Items / Customer / Ship to /
-/// Shipment cards on the grouped canvas, and one pinned primary action.
+/// Shipment sections, and one pinned primary action.
 ///
 /// `Mark as paid` opens `MarkPaidSheet`; `Ship order` calls `onShipOrder` so the caller can push
 /// `OrdersRoute.ship`. `onOrderUpdated` reports every change made here (payment, confirmation).
 /// The order reloads each time the screen reappears, e.g. after returning from Ship order.
 struct OrderDetailView: View {
     let orderID: String
+    var isRecordingPayment = false
     let onShipOrder: (OrderDetail) -> Void
     var onOrderUpdated: (OrderDetail) -> Void = { _ in }
 
@@ -26,15 +27,14 @@ struct OrderDetailView: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
+                .padding(.horizontal, CommeraTheme.Spacing.xl)
                 .padding(.top, CommeraTheme.Spacing.sm)
                 .padding(.bottom, CommeraTheme.Spacing.xl)
         }
-        .background(CommeraTheme.Colors.surface)
-        .navigationTitle("Order details")
+        .background(CommeraTheme.Colors.paper)
+        .navigationTitle(order?.displayNumber ?? "Order details")
         .navigationBarTitleDisplayMode(.inline)
-        .commeraBackButton()
-        .toolbarBackground(CommeraTheme.Colors.surface, for: .navigationBar)
+        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .refreshable {
             await loadOrder()
         }
@@ -50,7 +50,7 @@ struct OrderDetailView: View {
                         ? String(localized: "Ship remaining")
                         : action.title
                     let buttonBusy = isConfirming || deliveringPackageID != nil
-                    OrderPrimaryButton(title: buttonTitle, isLoading: buttonBusy) {
+                    PrimaryCapsuleButton(title: buttonTitle, isLoading: buttonBusy) {
                         perform(action, for: order)
                     }
                 }
@@ -80,18 +80,14 @@ struct OrderDetailView: View {
     private var content: some View {
         if let order {
             VStack(alignment: .leading, spacing: 15) {
-                OrderHeaderView(order: order)
-                    .padding(.horizontal, CommeraTheme.Spacing.xs)
+                OrderSummaryView(order: order)
                     .padding(.bottom, CommeraTheme.Spacing.xs)
 
                 if order.packages.isEmpty {
                     OrderItemsCard(
                         title: String(localized: "Items (\(order.itemCount))"),
                         items: order.items,
-                        currency: order.currency,
-                        total: order.grandTotal,
-                        statusText: order.fulfilmentStateKey == "cancelled" ? "Cancelled" : "To ship",
-                        statusTone: order.fulfilmentStateKey == "cancelled" ? .red : .gold
+                        currency: order.currency
                     )
                 } else {
                     let remainingItems = unfulfilledItems(of: order)
@@ -101,40 +97,30 @@ struct OrderDetailView: View {
                         OrderItemsCard(
                             title: String(localized: "To ship (\(remainingUnits))"),
                             items: remainingItems,
-                            currency: order.currency,
-                            statusText: "To ship",
-                            statusTone: .gold
+                            currency: order.currency
                         )
                     }
 
                     ForEach(order.packages) { package in
+                        if !remainingItems.isEmpty || package.id != order.packages.first?.id {
+                            OrderHairlineDivider()
+                        }
                         OrderPackageCard(
                             package: package,
                             orderItems: order.items,
                             currency: order.currency,
                             fallbackToAllItems: order.packages.count == 1 && remainingItems.isEmpty,
                             isMarkingDelivered: deliveringPackageID == package.deliveryNote,
-                            onMarkDelivered: package.canMarkDelivered ? {
+                            onMarkDelivered: package.canMarkDelivered && OrderDetailAction(order: order) != .markDelivered(package) ? {
                                 triggerMarkDelivered(package, for: order)
                             } : nil
                         )
                     }
-
-                    OrderPanel(spacing: 8) {
-                        HStack {
-                            Text("Order total")
-                            Spacer()
-                            Text(order.grandTotal, format: .currency(code: order.currency))
-                                .monospacedDigit()
-                        }
-                        .font(.headline)
-                        .foregroundStyle(CommeraTheme.Colors.ink)
-                    }
                 }
 
-                OrderCustomerCard(order: order)
+                OrderHairlineDivider()
 
-                OrderShipToCard(addressLines: order.shippingAddressLines)
+                OrderCustomerCard(order: order)
             }
         } else if let errorMessage {
             OrdersLoadErrorView(message: errorMessage) {
@@ -173,8 +159,12 @@ struct OrderDetailView: View {
         do {
             let loaded = try await sessionStore.makeOrdersRepository().fetchOrder(id: orderID)
             guard !Task.isCancelled else { return }
+            let isFirstLoad = order == nil
             order = loaded
             errorMessage = nil
+            if isFirstLoad, isRecordingPayment, loaded.canMarkPaid {
+                isShowingMarkPaidSheet = true
+            }
         } catch {
             guard !Task.isCancelled else { return }
             if order == nil {
