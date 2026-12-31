@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -388,9 +390,12 @@ fun EditProductScreen(
                                     listing.sizes.forEachIndexed { idx, size ->
                                         if (idx > 0) MerchantHairlineDivider()
                                         val highlighted = state.isShowingInitialListing && size.itemCode == focusSku
+                                        val requester = remember { BringIntoViewRequester() }
+                                        if (highlighted) LaunchedEffect(Unit) { requester.bringIntoView() }
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .bringIntoViewRequester(requester)
                                                 .clip(RoundedCornerShape(CommeraRadii.control))
                                                 .background(if (highlighted) colors.tint.copy(alpha = 0.7f) else Color.Transparent)
                                                 .padding(horizontal = if (highlighted) CommeraSpacing.sm else 0.dp, vertical = CommeraSpacing.sm),
