@@ -1,7 +1,7 @@
 import CommeraCore
 import SwiftUI
 
-/// Grid item for one listing: tall photo, title and price, option and stock, then a stock warning.
+/// Grid item for one listing: tall photo with a stock badge, title and price, then option and stock.
 struct ProductGridCardView: View {
     let listing: ProductListing
     let photoNamespace: Namespace.ID
@@ -15,6 +15,7 @@ struct ProductGridCardView: View {
             )
             .aspectRatio(0.82, contentMode: .fit)
             .matchedTransitionSource(id: listing.id, in: photoNamespace)
+            .overlay(alignment: .topLeading) { stockBadge }
             .padding(.bottom, CommeraTheme.Spacing.sm)
 
             AdaptiveRow(spacing: CommeraTheme.Spacing.sm) {
@@ -41,15 +42,27 @@ struct ProductGridCardView: View {
             }
             .font(.subheadline)
             .foregroundStyle(CommeraTheme.Colors.sub)
-
-            if let flag = listing.flagLabel {
-                Text(flag)
-                    .font(.subheadline)
-                    .foregroundStyle(listing.stockTone.textColor)
-            }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var stockBadge: some View {
+        if let flag = listing.flagLabel {
+            Text(flag)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .foregroundStyle(listing.stockTone.textColor)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(CommeraTheme.Colors.paper, in: .rect(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(listing.stockTone.textColor.opacity(0.7), lineWidth: 1)
+                }
+                .padding(CommeraTheme.Spacing.sm)
+        }
     }
 }
 
