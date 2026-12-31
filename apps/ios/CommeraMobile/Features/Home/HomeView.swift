@@ -61,7 +61,10 @@ struct HomeView: View {
                 await sessionStore.loadMetrics()
             }
             .fadesInAfter(isLoading: sessionStore.homeMetrics == nil && sessionStore.metricsErrorMessage == nil)
-            .savedDataBanner(isShown: sessionStore.isStoreUnreachable && sessionStore.homeMetrics != nil)
+            .savedDataBanner(
+                isShown: sessionStore.homeMetrics != nil && (sessionStore.isStoreUnreachable || sessionStore.metricsErrorMessage != nil),
+                error: sessionStore.metricsErrorMessage
+            )
             .overlay(alignment: .top) {
                 LinearGradient(colors: [CommeraTheme.Colors.paper, CommeraTheme.Colors.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: CommeraTheme.Spacing.sm)
@@ -160,7 +163,7 @@ struct HomeView: View {
                     .transition(.metricSwap)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                if !activeMetric.series.isEmpty {
+                if !activeMetric.series.isEmpty || activeMetric.days != nil {
                     rangeMenu(payload: payload)
                 }
             }
@@ -174,8 +177,8 @@ struct HomeView: View {
                     .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
 
-                TrendBadgeView(deltaPercent: activeMetric.deltaPercent)
-                    .opacity(selectedDay == nil && payload.range != .today ? 1 : 0)
+                TrendBadgeView(deltaPercent: activeMetric.deltaPercent ?? 0)
+                    .opacity(selectedDay == nil && activeMetric.deltaPercent != nil && payload.range != .today ? 1 : 0)
                     .id(activeMetric.kind)
                     .transition(.metricSwap)
             }

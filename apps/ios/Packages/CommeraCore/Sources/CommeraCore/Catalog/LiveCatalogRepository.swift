@@ -14,11 +14,10 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
     }
 
     public func fetchListings() async throws -> [ProductListing] {
-        async let inventoryTask = client.request(.inventory(), as: AdminInventoryResponse.self)
-        async let pricingTask = client.request(.pricingRows(), as: AdminPricingRowsResponse.self)
+        async let inventoryTask = allInventory()
+        async let pricingTask = allPricing()
 
-        let inventory = try await inventoryTask
-        let pricing = try? await pricingTask
+        let (inventory, pricing) = try await (inventoryTask, pricingTask)
         return Self.composeListings(
             inventory: inventory.rows,
             pricing: pricing?.rows ?? [],
@@ -175,6 +174,22 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
     }
 
     // MARK: Helpers
+
+    private func allInventory() async throws -> AdminInventoryResponse {
+        let page = try await client.request(.inventory(), as: AdminInventoryResponse.self)
+        guard page.rows.count < page.total else { return page }
+        return try await client.request(.inventory(pageLength: page.total), as: AdminInventoryResponse.self)
+    }
+
+    private func allPricing() async throws -> AdminPricingRowsResponse? {
+        do {
+            let page = try await client.request(.pricingRows(), as: AdminPricingRowsResponse.self)
+            guard page.rows.count < page.total else { return page }
+            return try await client.request(.pricingRows(pageLength: page.total), as: AdminPricingRowsResponse.self)
+        } catch CommeraAPIError.serverErrors(403, _) {
+            return nil
+        }
+    }
 
     private func refreshedListing(_ listing: ProductListing) async throws -> ProductListing {
         let listings = try await fetchProductListings(productTemplate: listing.productTemplate)

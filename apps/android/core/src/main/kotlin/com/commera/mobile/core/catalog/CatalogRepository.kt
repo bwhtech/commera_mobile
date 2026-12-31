@@ -35,9 +35,17 @@ class LiveCatalogRepository(
 ) : CatalogRepository {
 
     override suspend fun fetchListings(): List<ProductListing> = coroutineScope {
-        val inventoryTask = async { client.request<AdminInventoryResponse>(CommeraAdminEndpoints.inventory()) }
+        val inventoryTask = async {
+            val page = client.request<AdminInventoryResponse>(CommeraAdminEndpoints.inventory())
+            if (page.rows.size >= page.total) page else client.request(CommeraAdminEndpoints.inventory(pageLength = page.total))
+        }
         val pricingTask = async {
-            runCatching { client.request<AdminPricingRowsResponse>(CommeraAdminEndpoints.pricingRows()) }.getOrNull()
+            try {
+                val page = client.request<AdminPricingRowsResponse>(CommeraAdminEndpoints.pricingRows())
+                if (page.rows.size >= page.total) page else client.request(CommeraAdminEndpoints.pricingRows(pageLength = page.total))
+            } catch (denied: CommeraApiException.ServerErrors) {
+                if (denied.statusCode == 403) null else throw denied
+            }
         }
         val inventory = inventoryTask.await()
         val pricing = pricingTask.await()

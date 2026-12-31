@@ -313,7 +313,7 @@ private fun SalesCard(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
-                if (activeMetric.series.isNotEmpty()) {
+                if (activeMetric.series.isNotEmpty() || activeMetric.days.isNotEmpty()) {
                     RangeMenu(payload.range, selectedDay?.label, enabled = activeMetric.days.isNotEmpty(), onSelectRange)
                 }
             }
@@ -439,10 +439,12 @@ private fun RangeMenu(range: MetricsRange, dayLabel: String?, enabled: Boolean, 
 }
 
 @Composable
-private fun TrendBadge(deltaPercent: Double) {
+private fun TrendBadge(change: Double?) {
+    val deltaPercent = change ?: 0.0
     val rounded = String.format(Locale.US, "%.1f", deltaPercent).removeSuffix(".0")
     val colors = CommeraThemeTokens.colors
     val (text, color) = when {
+        change == null -> "" to colors.sub
         abs(deltaPercent) < 0.05 -> "0%" to colors.sub
         deltaPercent > 0 -> "+$rounded%" to colors.good
         else -> "$rounded%" to colors.bad

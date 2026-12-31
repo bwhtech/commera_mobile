@@ -106,7 +106,7 @@ final class EditProductViewModel {
             toastMessage = ToastMessage(text: "No changes to save", isSuccess: false)
             return
         }
-        guard draftPrice > 0 else {
+        guard draftPrice > 0 || !hasPriceChange else {
             errorMessage = CatalogRepositoryError.invalidPrice.userMessage
             return
         }

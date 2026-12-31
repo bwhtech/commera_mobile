@@ -180,6 +180,33 @@ struct LiveRepositoriesTests {
         #expect(await client.posts.count == 1)
     }
 
+    @Test("Home shows no change and no unpaid count when the store cannot tell")
+    func showsNoInventedFigures() throws {
+        let overview = try JSONDecoder().decode(AdminOverviewResponse.self, from: Data(#"""
+        {"currency":"INR","window_days":30,"needs_attention_total":7,"running_low_total":0,"stats":[{"key":"revenue","label":"Revenue","value":500,"format":"currency","delta":null},{"key":"orders","label":"Orders","value":2,"format":"number","delta":null}]}
+        """#.utf8))
+        let store = StoreAccount(siteOrigin: "https://a.test", storeName: "A", hostDisplay: "a.test", clientID: "c", currencyCode: "INR", locationName: "")
+        let payload = LiveMetricsRepository.composePayload(store: store, range: .last30Days, overview: overview, topProducts: nil)
+
+        #expect(payload.attention.unpaidOrders == 0)
+        #expect(payload.metrics.allSatisfy { $0.deltaPercent == nil })
+        #expect(payload.metric(for: .conversion)?.value == 250)
+    }
+
+    @Test("A catalogue longer than one page is asked for again in full")
+    func loadsEveryProduct() async throws {
+        let inventory = try #require(String(bytes: LiveAdminJSON.getInventory, encoding: .utf8)).replacing("\"total\": 4", with: "\"total\": 1500")
+        let client = RecordingAPIClient(responses: [
+            "inventory.get_inventory": Data(inventory.utf8),
+            "catalog.get_pricing_rows": LiveAdminJSON.getPricingRows
+        ])
+        _ = try await LiveCatalogRepository(client: client, currency: "INR").fetchListings()
+
+        let sizes = await client.requests.filter { $0.methodPath == "inventory.get_inventory" }
+            .map { $0.queryItems.first { $0.name == "page_length" }?.value }
+        #expect(sizes == ["1000", "1500"])
+    }
+
     @Test("Publish toggles post set_variant_published")
     func publishes() async throws {
         let client = RecordingAPIClient(responses: [

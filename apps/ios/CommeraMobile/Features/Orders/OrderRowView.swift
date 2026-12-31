@@ -37,7 +37,8 @@ struct OrderRowView: View {
             Button("Ship order", systemImage: "shippingbox") {
                 onOpen(.ship(orderID: order.name))
             }
-        } else if order.tabStatus == .unpaid {
+        }
+        if order.tabStatus == .unpaid {
             Button("Mark as paid", systemImage: "banknote") {
                 onOpen(.detail(orderID: order.name, isRecordingPayment: true))
             }

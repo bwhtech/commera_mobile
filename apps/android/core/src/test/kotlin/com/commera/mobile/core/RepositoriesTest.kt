@@ -9,6 +9,7 @@ import com.commera.mobile.core.metrics.DemoMetricsRepository
 import com.commera.mobile.core.metrics.LiveMetricsRepository
 import com.commera.mobile.core.metrics.MetricKind
 import com.commera.mobile.core.metrics.MetricsRange
+import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.networking.CommeraApiClient
 import com.commera.mobile.core.networking.CommeraClientConfiguration
 import com.commera.mobile.core.orders.DeliveryCollectionOption
@@ -45,7 +46,7 @@ class RepositoriesTest {
         val week = month.showing(MetricsRange.LAST_7_DAYS)
         val lastWeek = days.dropLast(7).takeLast(7).sum()
         assertEquals(days.takeLast(7).sum(), week.metrics[0].value, 0.001)
-        assertEquals((week.metrics[0].value - lastWeek) / lastWeek * 100, week.metrics[0].deltaPercent, 0.001)
+        assertEquals((week.metrics[0].value - lastWeek) / lastWeek * 100, week.metrics[0].deltaPercent!!, 0.001)
         assertEquals(7, week.metrics[0].series.size)
         assertEquals(4, week.axisLabels.size)
         assertEquals(listOf("Revenue", "Orders", "Average order", "Visits"), week.metrics.map { it.label })
@@ -280,6 +281,49 @@ class RepositoriesTest {
         server.start()
         try {
             check(CommeraApiClient(CommeraClientConfiguration(server.url("").toString().trimEnd('/'))), posts)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `home shows no change and no unpaid count when the store cannot tell`() {
+        val overview = CommeraJson.codec.decodeFromString<AdminOverviewResponse>(
+            """{"currency":"INR","needs_attention_total":7,"stats":[{"key":"revenue","label":"Revenue","value":500,"delta":null},{"key":"orders","label":"Orders","value":2,"delta":null}]}""",
+        )
+        val payload = LiveMetricsRepository.composePayload(
+            store = StoreAccount.formaHomeDemo,
+            range = MetricsRange.LAST_30_DAYS,
+            overview = overview,
+            topProducts = null,
+        )
+
+        assertEquals(0, payload.attention.unpaidOrders)
+        assertTrue(payload.metrics.all { it.deltaPercent == null })
+        assertEquals(250.0, payload.metric(MetricKind.CONVERSION)!!.value, 0.001)
+    }
+
+    @Test
+    fun `a big catalog loads every size and a missing price is never shown as zero`() = runTest {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                val row = { n: Int -> """{"item_code":"S$n","product":"P$n","product_name":"T$n","option":"Red","variant":"V$n","size":"S","stock":1,"committed":0,"is_published":true}""" }
+                return MockResponse().setBody(
+                    when {
+                        path.contains("get_pricing_rows") -> """{"data":{"rows":[{"name":"V1","sku":"S1","default_rate":null},{"name":"V2","sku":"S2","default_rate":90}],"total":2,"currency":"INR"}}"""
+                        path.contains("page_length=2&") -> """{"data":{"rows":[${row(1)},${row(2)}],"total":2}}"""
+                        else -> """{"data":{"rows":[${row(1)}],"total":2}}"""
+                    },
+                )
+            }
+        }
+        server.start()
+        try {
+            val client = CommeraApiClient(CommeraClientConfiguration(server.url("").toString().trimEnd('/')))
+            val listings = LiveCatalogRepository(client, "INR").fetchListings()
+            assertEquals(listOf("No price", "₹90"), listings.map { it.priceText })
         } finally {
             server.shutdown()
         }

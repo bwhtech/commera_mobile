@@ -1,6 +1,7 @@
 package com.commera.mobile.core.catalog
 
 import com.commera.mobile.core.models.InventoryAvailability
+import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.core.support.lossyBool
 import com.commera.mobile.core.support.lossyDouble
 import com.commera.mobile.core.support.lossyInt
@@ -449,6 +450,8 @@ data class ProductListing(
         get() = if (optionLabel != null) "$title · $optionLabel" else title
 
     val price: Double get() = saleRate ?: defaultRate ?: 0.0
+
+    val priceText: String get() = if (price > 0) CurrencyFormatter.formatCompactPrice(price, currency) else "No price"
 
     val isOnSale: Boolean
         get() = saleRate != null && defaultRate != null && saleRate < defaultRate
