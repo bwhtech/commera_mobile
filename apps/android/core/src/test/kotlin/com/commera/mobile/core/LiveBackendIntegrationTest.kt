@@ -104,7 +104,7 @@ class LiveBackendIntegrationTest {
 
         // Verify storefront report endpoint parses cleanly
         val storefront = client.request<kotlinx.serialization.json.JsonElement>(
-            CommeraAdminEndpoints.storefrontReport(months = 1),
+            CommeraAdminEndpoints.storefrontReport(),
         )
         assertNotNull(storefront)
     }

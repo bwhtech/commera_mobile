@@ -155,3 +155,18 @@ data class AdminTopProductsResponse(
     val products: List<AdminTopProductItem> = emptyList(),
     val currency: String = "USD",
 )
+
+@Serializable
+data class AdminStorefrontReport(
+    @SerialName("sessions_by_month") val days: List<Day>,
+    val stats: Stats,
+) {
+    @Serializable
+    data class Day(val label: String, val sessions: Int)
+
+    @Serializable
+    data class Stats(val sessions: Change)
+
+    @Serializable
+    data class Change(val value: Double, val previous: Double)
+}

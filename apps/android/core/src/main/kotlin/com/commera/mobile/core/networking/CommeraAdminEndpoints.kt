@@ -92,9 +92,9 @@ object CommeraAdminEndpoints {
         queryItems = listOf("days" to days.toString()),
     )
 
-    fun storefrontReport(months: Int = 12) = CommeraEndpoint(
+    fun storefrontReport(days: Int = 30) = CommeraEndpoint(
         methodPath = "analytics.get_storefront_report",
-        queryItems = listOf("months" to months.toString()),
+        queryItems = listOf("days" to days.toString()),
     )
 
     val getStoreSettings = CommeraEndpoint("settings.get_store_settings")

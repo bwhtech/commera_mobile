@@ -34,6 +34,27 @@ import org.junit.Test
 
 class RepositoriesTest {
     @Test
+    fun `home figures for today and the last 7 days come from the daily values`() = runTest {
+        val month = DemoMetricsRepository().fetchMetrics(StoreAccount.formaHomeDemo, MetricsRange.LAST_30_DAYS)
+        val days = month.metrics[0].days.map { it.value!! }
+
+        val week = month.showing(MetricsRange.LAST_7_DAYS)
+        val lastWeek = days.dropLast(7).takeLast(7).sum()
+        assertEquals(days.takeLast(7).sum(), week.metrics[0].value, 0.001)
+        assertEquals((week.metrics[0].value - lastWeek) / lastWeek * 100, week.metrics[0].deltaPercent, 0.001)
+        assertEquals(7, week.metrics[0].series.size)
+        assertEquals(4, week.axisLabels.size)
+        assertEquals(listOf("Revenue", "Orders", "Average order", "Visits"), week.metrics.map { it.label })
+        assertEquals(week.metrics[0].value / week.metrics[1].value, week.metrics[2].value, 0.001)
+        assertTrue(week.metrics.all { it.series.size == 7 && it.days.size == 7 })
+
+        assertEquals(days.last(), month.showing(MetricsRange.TODAY).metrics[0].value, 0.001)
+        assertEquals(month, month.showing(MetricsRange.LAST_30_DAYS))
+        val withoutDays = month.copy(metrics = month.metrics.map { it.copy(days = emptyList()) })
+        assertEquals(withoutDays, withoutDays.showing(MetricsRange.TODAY))
+    }
+
+    @Test
     fun `demo metrics, orders, and catalog support full merchant mutations`() = runTest {
         val metricsRepo = DemoMetricsRepository()
         val payload = metricsRepo.fetchMetrics(StoreAccount.formaHomeDemo, MetricsRange.LAST_30_DAYS)

@@ -1,11 +1,13 @@
 package com.commera.mobile.ui.features.home
 
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,11 +55,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,6 +75,7 @@ import com.commera.mobile.core.catalog.FlatInventorySku
 import com.commera.mobile.core.metrics.HomeMetricsPayload
 import com.commera.mobile.core.metrics.MetricKind
 import com.commera.mobile.core.metrics.MetricSummary
+import com.commera.mobile.core.metrics.MetricsRange
 import com.commera.mobile.core.orders.OrderListItem
 import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.orders.OrderTabFilter
@@ -120,8 +128,11 @@ fun HomeScreen(
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
 
-    val payload = session.homeMetrics
-    val attentionPreview by produceState(AttentionPreview(), session.activeStore, payload, session.isLoadingMetrics) {
+    val prefs = LocalContext.current.getSharedPreferences("commera_ui_prefs", Context.MODE_PRIVATE)
+    var range by remember { mutableStateOf(MetricsRange.homeChoices.find { it.wireValue == prefs.getString("home_range", null) } ?: MetricsRange.LAST_30_DAYS) }
+    val storeMetrics = session.homeMetrics
+    val payload = remember(storeMetrics, range) { storeMetrics?.showing(range) }
+    val attentionPreview by produceState(AttentionPreview(), session.activeStore, storeMetrics, session.isLoadingMetrics) {
         if (payload == null) return@produceState
         val savedOrders = session.savedOrdersRepository()
         val savedCatalog = session.savedCatalogRepository()
@@ -174,6 +185,10 @@ fun HomeScreen(
                                 payload = payload,
                                 activeMetric = activeMetric,
                                 onSelectMetric = { kind -> session.selectedMetricKind = kind },
+                                onSelectRange = {
+                                    range = it
+                                    prefs.edit().putString("home_range", it.wireValue).apply()
+                                },
                             )
                             AttentionSection(
                                 payload = payload,
@@ -279,11 +294,12 @@ private fun SalesCard(
     payload: HomeMetricsPayload,
     activeMetric: MetricSummary,
     onSelectMetric: (MetricKind) -> Unit,
+    onSelectRange: (MetricsRange) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
     var selectedDayIndex by remember(activeMetric) { mutableStateOf<Int?>(null) }
     val selectedDay = selectedDayIndex?.let(activeMetric.days::getOrNull)
-    val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind && it.label != "Low stock" }
+    val secondaryMetrics = payload.metrics.filter { it.kind != activeMetric.kind }
 
     MerchantSection {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -298,11 +314,7 @@ private fun SalesCard(
                     modifier = Modifier.weight(1f),
                 )
                 if (activeMetric.series.isNotEmpty()) {
-                    Text(
-                        text = selectedDay?.label ?: payload.range.displayLabel,
-                        color = colors.sub,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    RangeMenu(payload.range, selectedDay?.label, enabled = activeMetric.days.isNotEmpty(), onSelectRange)
                 }
             }
 
@@ -323,7 +335,7 @@ private fun SalesCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Box(Modifier.alignByBaseline().alpha(if (selectedDay == null) 1f else 0f)) { TrendBadge(activeMetric.deltaPercent) }
+                Box(Modifier.alignByBaseline().alpha(if (selectedDay == null && payload.range != MetricsRange.TODAY) 1f else 0f)) { TrendBadge(activeMetric.deltaPercent) }
             }
 
             if (activeMetric.series.isNotEmpty()) {
@@ -372,9 +384,55 @@ private fun SalesCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        TrendBadge(deltaPercent = metric.deltaPercent)
+                        val showsTrend = payload.range == MetricsRange.LAST_30_DAYS || payload.range == MetricsRange.LAST_7_DAYS && metric.days.isNotEmpty()
+                        Box(Modifier.alpha(if (showsTrend) 1f else 0f)) { TrendBadge(metric.deltaPercent) }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RangeMenu(range: MetricsRange, dayLabel: String?, enabled: Boolean, onSelect: (MetricsRange) -> Unit) {
+    val colors = CommeraThemeTokens.colors
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(CommeraRadii.control))
+                .clickable(enabled = enabled, role = Role.DropdownList) { isOpen = true }
+                .testTag("homeRangeButton"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
+        ) {
+            Text(dayLabel ?: range.displayLabel, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+            Icon(
+                painter = painterResource(R.drawable.ic_commera_chevron_down),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp).alpha(if (enabled && dayLabel == null) 1f else 0f),
+                tint = colors.sub,
+            )
+        }
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            shape = RoundedCornerShape(CommeraRadii.card),
+            containerColor = colors.paper,
+            border = BorderStroke(1.dp, colors.line),
+        ) {
+            MetricsRange.homeChoices.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(choice.displayLabel, style = MaterialTheme.typography.bodyLarge) },
+                    trailingIcon = {
+                        if (choice == range) Icon(painterResource(R.drawable.ic_commera_check), null, Modifier.size(18.dp), tint = colors.ink)
+                    },
+                    onClick = {
+                        isOpen = false
+                        onSelect(choice)
+                    },
+                    modifier = Modifier.semantics { selected = choice == range },
+                )
             }
         }
     }
