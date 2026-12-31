@@ -13,7 +13,7 @@ internal object DashboardWebScripts {
             ""
         } else {
             val flowBlock = if (!isFlowDestination) {
-                "Object.defineProperty(window, 'can_use_flow', { value: false });"
+                "Object.defineProperty(window, 'can_use_flow', { value: false });\n$HIDE_WEBSITE_BARS"
             } else {
                 """
                 if ((location.pathname === '/flow' || location.pathname.startsWith('/flow/')) && !window.__commeraFlowPatched) {
@@ -119,6 +119,19 @@ internal object DashboardWebScripts {
         """.trimIndent()
     }
 
+    /** The app already shows the page title and its own bottom bar. */
+    private val HIDE_WEBSITE_BARS = """
+        if (document.documentElement && !document.getElementById('commera-hide-bars')) {
+          const style = document.createElement('style');
+          style.id = 'commera-hide-bars';
+          const title = 'h1:is([title="Customers"], [title="Discounts"], [title="Analytics"], [title="Settings"])';
+          style.textContent = '[data-slot="mobile-nav"] { display: none !important; } ' +
+            '[data-slot="mobile-shell"] header ' + title + ' { visibility: hidden; } ' +
+            '[data-slot="mobile-shell"] header:has(' + title + '):not(:has(a, button, input)) { display: none !important; }';
+          document.documentElement.append(style);
+        }
+    """.trimIndent()
+
     fun injectHeadScript(html: String, script: String): String {
         val scriptTag = "<script>$script</script>"
         val headMatch = HEAD_OPEN_REGEX.find(html)
@@ -140,7 +153,7 @@ internal object DashboardWebScripts {
         (() => {
           const app = document.getElementById('app');
           const report = ready => window.commeraBridge && window.commeraBridge.postMessage(JSON.stringify({ dashboardReady: ready }));
-          const ready = () => !app || Boolean(app.innerText.trim()) || Boolean(app.querySelector('[data-flow]')) || Boolean(app.shadowRoot && app.shadowRoot.childElementCount > 0);
+          const ready = () => !app || Boolean(app.textContent.trim()) || Boolean(app.querySelector('[data-flow]')) || Boolean(app.shadowRoot && app.shadowRoot.childElementCount > 0);
           if (ready()) return report(true);
           let done = false;
           const finish = ok => {

@@ -3,6 +3,7 @@ package com.commera.mobile.ui.features.webbridge
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
@@ -278,6 +279,7 @@ private fun DashboardWebContainer(
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
     val surfaceArgb = colors.surface.toArgb()
+    val webTheme = if (colors.isDark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar
 
     val isFlowDestination = destination == DashboardDestination.flow
     val isLiveDashboard = store != null && !store.isDemo
@@ -340,7 +342,7 @@ private fun DashboardWebContainer(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             clearWebViewSessionIfNeeded(sessionVersion)
-            WebView(context).apply {
+            WebView(ContextThemeWrapper(context, webTheme)).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(surfaceArgb)
                 settings.javaScriptEnabled = true

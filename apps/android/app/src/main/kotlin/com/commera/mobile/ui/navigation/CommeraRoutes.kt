@@ -57,6 +57,5 @@ sealed interface NavOverlayRoute {
     data class EditProduct(val listingId: String, val focusSku: String? = null) : NavOverlayRoute
     data class Scanner(val initialBarcode: String? = null) : NavOverlayRoute
     data class Search(val state: SearchState) : NavOverlayRoute
-    data object PushSettings : NavOverlayRoute
     data class WebDashboard(val destination: DashboardDestination) : NavOverlayRoute
 }

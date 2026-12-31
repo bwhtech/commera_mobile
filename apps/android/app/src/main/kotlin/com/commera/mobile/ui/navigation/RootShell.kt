@@ -58,7 +58,6 @@ import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.features.auth.StoreSignInScreen
 import com.commera.mobile.ui.features.home.HomeScreen
 import com.commera.mobile.ui.features.menu.MenuScreen
-import com.commera.mobile.ui.features.menu.PushSettingsScreen
 import com.commera.mobile.ui.features.notifications.NotificationsSheet
 import com.commera.mobile.ui.features.orders.OrderDetailScreen
 import com.commera.mobile.ui.features.orders.OrdersScreen
@@ -253,9 +252,6 @@ fun CommeraRootShell(
                             onOpenDestination = { push(NavOverlayRoute.WebDashboard(it)) },
                         )
                     }
-                    NavOverlayRoute.PushSettings -> {
-                        PushSettingsScreen(onBack = { overlayStack.remove(overlay) })
-                    }
                     is NavOverlayRoute.WebDashboard -> {
                         DashboardWebScreen(
                             destination = overlay.destination,
@@ -325,7 +321,6 @@ fun CommeraRootShell(
                                         scrollToTop = scrollToTop,
                                         onOpenStoreSwitcher = { isShowingStoreSwitcher = true },
                                         onOpenSignIn = { isShowingSignInSheet = true },
-                                        onOpenPushSettings = { push(NavOverlayRoute.PushSettings) },
                                         onOpenScanner = {
                                             push(NavOverlayRoute.Scanner(null))
                                         },
@@ -389,9 +384,6 @@ fun CommeraRootShell(
                 push(NavOverlayRoute.OrderDetail(orderId))
             },
             onSelectLowStock = { openProducts(ProductTabFilter.LOW_STOCK) },
-            onOpenPushSettings = {
-                push(NavOverlayRoute.PushSettings)
-            },
         )
     }
 }
