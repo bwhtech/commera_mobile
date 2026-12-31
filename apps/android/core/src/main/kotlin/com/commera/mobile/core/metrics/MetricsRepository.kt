@@ -5,6 +5,7 @@ import com.commera.mobile.core.catalog.DemoCatalogSeed
 import com.commera.mobile.core.models.AdminHomeResponse
 import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.models.AdminRevenueReport
+import com.commera.mobile.core.models.AdminStorefrontReport
 import com.commera.mobile.core.models.AdminTopProductsResponse
 import com.commera.mobile.core.networking.CommeraAdminEndpoints
 import com.commera.mobile.core.networking.CommeraApiClientProtocol
@@ -67,6 +68,9 @@ class LiveMetricsRepository(
         val revenueTask = async {
             runCatching { client.request<AdminRevenueReport>(CommeraAdminEndpoints.revenueReport(days = 30)) }.getOrNull()
         }
+        val visitsTask = async {
+            runCatching { client.request<AdminStorefrontReport>(CommeraAdminEndpoints.storefrontReport(days = 30)) }.getOrNull()
+        }
         val lowInventoryTask = async {
             runCatching {
                 client.request<AdminInventoryResponse>(
@@ -90,6 +94,7 @@ class LiveMetricsRepository(
             topProducts = topProducts,
             orderCounts = orderCounts,
             revenueReport = revenueReport,
+            visitsReport = visitsTask.await(),
             fallbackLowStock = lowInventory?.total,
         )
     }
@@ -109,6 +114,7 @@ class LiveMetricsRepository(
             topProducts: AdminTopProductsResponse?,
             orderCounts: OrderListPage? = null,
             revenueReport: AdminRevenueReport? = null,
+            visitsReport: AdminStorefrontReport? = null,
             fallbackLowStock: Int? = null,
         ): HomeMetricsPayload {
             val revenue = overview.stat("revenue")?.value ?: 0.0
@@ -134,7 +140,7 @@ class LiveMetricsRepository(
                     deltaPercent = revenueDelta,
                     series = salesSeries,
                     priorSeries = emptyList(),
-                    days = revenueReport?.months.orEmpty().map { MetricDay(it.label, CurrencyFormatter.format(it.revenue, currency)) },
+                    days = revenueReport?.months.orEmpty().map { MetricDay(it.label, CurrencyFormatter.format(it.revenue, currency), it.revenue) },
                 ),
                 MetricSummary(
                     kind = MetricKind.ORDERS,
@@ -144,9 +150,9 @@ class LiveMetricsRepository(
                     deltaPercent = ordersDelta,
                     series = ordersSeries,
                     priorSeries = emptyList(),
-                    days = revenueReport?.months.orEmpty().map { MetricDay(it.label, CurrencyFormatter.formatInteger(it.orders)) },
+                    days = revenueReport?.months.orEmpty().map { MetricDay(it.label, CurrencyFormatter.formatInteger(it.orders), it.orders.toDouble()) },
                 ),
-                MetricSummary(
+                makeVisits(visitsReport, revenueReport) ?: MetricSummary(
                     kind = MetricKind.SESSIONS,
                     label = "Products live",
                     value = productsLive,
@@ -155,16 +161,7 @@ class LiveMetricsRepository(
                     series = emptyList(),
                     priorSeries = emptyList(),
                 ),
-                MetricSummary(
-                    kind = MetricKind.CONVERSION,
-                    label = "Low stock",
-                    value = lowStockCount.toDouble(),
-                    formattedValue = CurrencyFormatter.formatInteger(lowStockCount),
-                    deltaPercent = 0.0,
-                    series = emptyList(),
-                    priorSeries = emptyList(),
-                ),
-            )
+            ).withAverageOrder(currency)
 
             val mappedTopProducts = (topProducts?.products ?: emptyList()).take(5).map { item ->
                 TopProductMetric(
@@ -209,7 +206,23 @@ class LiveMetricsRepository(
             return RevenueCurve(sales, orders, axisLabels)
         }
 
-        private fun scaled(values: List<Double>): List<Double> {
+        /** Null when the store has no visits recorded or its server can't send them per day. */
+        private fun makeVisits(report: AdminStorefrontReport?, revenue: AdminRevenueReport?): MetricSummary? {
+            if (report == null || report.stats.sessions.value <= 0 || report.days.map { it.label } != revenue?.months?.map { it.label }) return null
+            val (value, previous) = report.stats.sessions
+            return MetricSummary(
+                kind = MetricKind.SESSIONS,
+                label = "Visits",
+                value = value,
+                formattedValue = CurrencyFormatter.formatInteger(value.roundToInt()),
+                deltaPercent = if (previous > 0) (value - previous) / previous * 100 else 0.0,
+                series = scaled(report.days.map { it.sessions.toDouble() }),
+                priorSeries = emptyList(),
+                days = report.days.map { MetricDay(it.label, CurrencyFormatter.formatInteger(it.sessions), it.sessions.toDouble()) },
+            )
+        }
+
+        internal fun scaled(values: List<Double>): List<Double> {
             val peak = values.maxOrNull() ?: 0.0
             if (peak <= 0.0) return values.map { 8.0 }
             return values.map { v -> min(98.0, max(4.0, (v / peak) * 94.0 + 4.0)) }
@@ -224,14 +237,14 @@ class DemoMetricsRepository : MetricsRepository {
         val sales = 48260.0 * scale
         val orders = (312 * scale).roundToInt()
         val listings = DemoCatalogSeed.makeListings()
-        val liveCount = listings.count { it.isPublished }
+        val visits = 9860 * scale
         val lowStockCount = listings.sumOf { it.lowStockSizes.size }
 
         val firstDay = LocalDate.now().minusDays(29)
         val dayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.US)
 
         fun makeDays(series: List<Double>, total: Double, format: (Double) -> String) = series.mapIndexed { index, value ->
-            MetricDay(firstDay.plusDays(index.toLong()).format(dayFormat), format(total * value / series.sum()))
+            MetricDay(firstDay.plusDays(index.toLong()).format(dayFormat), format(total * value / series.sum()), total * value / series.sum())
         }
 
         val metrics = listOf(
@@ -257,23 +270,15 @@ class DemoMetricsRepository : MetricsRepository {
             ),
             MetricSummary(
                 kind = MetricKind.SESSIONS,
-                label = "Products live",
-                value = liveCount.toDouble(),
-                formattedValue = CurrencyFormatter.formatInteger(liveCount),
+                label = "Visits",
+                value = visits,
+                formattedValue = CurrencyFormatter.formatInteger(visits.roundToInt()),
                 deltaPercent = 9.1,
-                series = emptyList(),
+                series = visitsSeries,
                 priorSeries = emptyList(),
+                days = makeDays(visitsSeries, visits) { CurrencyFormatter.formatInteger(it.roundToInt()) },
             ),
-            MetricSummary(
-                kind = MetricKind.CONVERSION,
-                label = "Low stock",
-                value = lowStockCount.toDouble(),
-                formattedValue = CurrencyFormatter.formatInteger(lowStockCount),
-                deltaPercent = 0.0,
-                series = emptyList(),
-                priorSeries = emptyList(),
-            ),
-        )
+        ).withAverageOrder(store.currencyCode)
 
         val topIds = if (isSecondaryStore) {
             listOf("SAV-TASK-LAMP-GRAPHITE" to 52, "SAV-WOOD-STOOL-GREY" to 41, "SAV-STONEWARE-CUPS-SAND" to 67)
@@ -308,6 +313,11 @@ class DemoMetricsRepository : MetricsRepository {
     private val salesSeries = listOf(
         22.0, 30.0, 27.0, 38.0, 46.0, 35.0, 29.0, 34.0, 42.0, 40.0, 51.0, 58.0, 45.0, 38.0, 44.0,
         52.0, 49.0, 61.0, 70.0, 57.0, 48.0, 55.0, 66.0, 63.0, 74.0, 86.0, 72.0, 65.0, 78.0, 94.0,
+    )
+
+    private val visitsSeries = listOf(
+        41.0, 38.0, 44.0, 52.0, 49.0, 42.0, 45.0, 50.0, 58.0, 54.0, 47.0, 55.0, 61.0, 57.0, 50.0,
+        53.0, 64.0, 68.0, 60.0, 56.0, 63.0, 71.0, 75.0, 66.0, 62.0, 73.0, 81.0, 77.0, 72.0, 88.0,
     )
 
     private val ordersSeries = listOf(
