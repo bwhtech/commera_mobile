@@ -19,11 +19,17 @@ struct HomeView: View {
     var onOpenOrder: (String) -> Void = { _ in }
 
     @State private var isShowingNotifications = false
+    @State private var selectedDayIndex: Int?
     @State private var actionAfterNotifications: (() -> Void)?
 
     private var activeMetric: MetricSummary? {
         sessionStore.homeMetrics?.metric(for: sessionStore.selectedMetricKind)
             ?? sessionStore.homeMetrics?.metrics.first
+    }
+
+    private var selectedDay: MetricDay? {
+        guard let selectedDayIndex, let days = activeMetric?.days, days.indices.contains(selectedDayIndex) else { return nil }
+        return days[selectedDayIndex]
     }
 
     private var secondaryMetrics: [MetricSummary] {
@@ -147,14 +153,14 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !activeMetric.series.isEmpty {
-                    Text(payload.range.displayLabel)
+                    Text(selectedDay?.label ?? payload.range.displayLabel)
                         .font(.subheadline)
                         .foregroundStyle(CommeraTheme.Colors.sub)
                 }
             }
 
             AdaptiveRow(spacing: CommeraTheme.Spacing.md) {
-                Text(activeMetric.formattedValue)
+                Text(selectedDay?.formattedValue ?? activeMetric.formattedValue)
                     .font(.largeTitle.bold())
                     .foregroundStyle(CommeraTheme.Colors.ink)
                     .lineLimit(1)
@@ -162,12 +168,14 @@ struct HomeView: View {
                     .contentTransition(.numericText())
 
                 TrendBadgeView(deltaPercent: activeMetric.deltaPercent)
+                    .opacity(selectedDay == nil ? 1 : 0)
             }
 
             if !activeMetric.series.isEmpty {
                 SalesMetricChartView(
                     metric: activeMetric,
-                    axisLabels: payload.axisLabels
+                    axisLabels: payload.axisLabels,
+                    selectedIndex: $selectedDayIndex
                 )
             }
 

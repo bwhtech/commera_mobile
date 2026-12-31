@@ -6,8 +6,7 @@ import SwiftUI
 struct SalesMetricChartView: View {
     let metric: MetricSummary
     let axisLabels: [String]
-
-    @State private var selectedIndex: Int?
+    @Binding var selectedIndex: Int?
 
     private var points: [SalesChartPoint] {
         metric.series.indices.map { index in
@@ -47,7 +46,7 @@ struct SalesMetricChartView: View {
                 .foregroundStyle(CommeraTheme.Colors.brand)
                 .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
 
-                if let activeIndex = selectedIndex ?? points.last?.index,
+                if let activeIndex = selectedIndex ?? points.indices.last,
                    point.index == activeIndex {
                     PointMark(
                         x: .value("Time", point.index),
@@ -68,7 +67,10 @@ struct SalesMetricChartView: View {
                     }
                 }
             }
-            .chartXSelection(value: $selectedIndex)
+            .chartXSelection(value: Binding(
+                get: { selectedIndex },
+                set: { selectedIndex = metric.days == nil ? nil : $0.map { min(max($0, 0), points.count - 1) } }
+            ))
             .chartXAxis(.hidden)
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
@@ -107,7 +109,8 @@ struct SalesMetricChartView: View {
             series: [7, 10, 9, 24, 30, 26, 22, 32, 48, 49, 44, 55, 72, 70, 62, 69, 83, 81, 75, 92, 98],
             priorSeries: [9, 15, 12, 17, 14, 31, 34, 32, 28, 34, 52, 48, 54, 46, 47, 63, 59, 61, 72, 64, 69]
         ),
-        axisLabels: ["12 AM", "3 AM", "6 AM", "9 AM"]
+        axisLabels: ["12 AM", "3 AM", "6 AM", "9 AM"],
+        selectedIndex: .constant(nil)
     )
     .padding()
 }
