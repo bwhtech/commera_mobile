@@ -90,7 +90,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -811,6 +813,12 @@ fun ToastBanner(toast: ToastMessage?, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+fun productGridColumns(): Int {
+    val columnsPerPhoneWidth = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
+    return columnsPerPhoneWidth * maxOf(1, LocalConfiguration.current.screenWidthDp / 360)
+}
+
 enum class LoadingLayout { ROWS, GRID, CARDS, HOME }
 
 @Composable
@@ -826,6 +834,7 @@ fun CommeraLoadingView(
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "loading_pulse",
     )
+    val gridColumns = productGridColumns()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -835,9 +844,9 @@ fun CommeraLoadingView(
     ) {
         when (layout) {
             LoadingLayout.ROWS -> repeat(rows) { LoadingRow(photoSize = 64.dp) }
-            LoadingLayout.GRID -> repeat(2) {
+            LoadingLayout.GRID -> repeat(maxOf(2, gridColumns)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
-                    repeat(2) {
+                    repeat(gridColumns) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                             LoadingBlock(Modifier.fillMaxWidth().aspectRatio(0.82f), CommeraRadii.card)
                             LoadingLines()

@@ -23,7 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -65,6 +65,7 @@ import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoadingLayout
+import com.commera.mobile.ui.components.productGridColumns
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.QuickAction
 import com.commera.mobile.ui.components.QuickActionsBox
@@ -224,30 +225,23 @@ fun ProductsScreen(
                         }
                     } else {
                         val listings = state.filteredListings
-                        val columns = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(columns),
+                            columns = GridCells.Fixed(productGridColumns()),
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 16.dp),
+                            contentPadding = PaddingValues(start = CommeraSpacing.xl, end = CommeraSpacing.xl, bottom = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "top") { Spacer(Modifier.height(1.dp)) }
                             if (listings.isEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty_grid") { EmptyProductListings(state) }
                             }
-                            itemsIndexed(listings, key = { _, listing -> listing.id }) { index, listing ->
-                                val colIndex = index % columns
+                            items(listings, key = { it.id }) { listing ->
                                 ProductGridCard(
                                     listing = listing,
                                     onClick = { onOpenProduct(listing.id, null) },
                                     onRestock = { restockSku = it },
-                                    modifier = Modifier.padding(
-                                        start = if (colIndex == 0) CommeraSpacing.xl else 0.dp,
-                                        end = if (colIndex == columns - 1) CommeraSpacing.xl else 0.dp,
-                                        top = CommeraSpacing.md,
-                                        bottom = 10.dp,
-                                    ),
+                                    modifier = Modifier.padding(top = CommeraSpacing.md, bottom = 10.dp),
                                 )
                             }
                         }
@@ -319,7 +313,7 @@ private fun ProductsHeader(
                 IconCircleButton(
                     contentDescription = if (state.isListView) "Show as grid" else "Show as list",
                     iconRes = if (state.isListView) R.drawable.ic_commera_layout_grid else R.drawable.ic_commera_list,
-                    onClick = { state.isListView = !state.isListView },
+                    onClick = state::toggleLayout,
                     modifier = Modifier.testTag("toggleProductLayoutButton"),
                 )
             }

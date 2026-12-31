@@ -1,6 +1,7 @@
 package com.commera.mobile.ui.navigation
 
 import android.Manifest
+import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -45,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntOffset
@@ -91,6 +93,7 @@ fun CommeraRootShell(
     initialOrdersFilter: OrderTabFilter = OrderTabFilter.ALL,
 ) {
     val session = LocalAppSession.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val tabState = rememberSaveableStateHolder()
@@ -102,7 +105,7 @@ fun CommeraRootShell(
         }
     }
     val ordersState = remember { OrdersState().also { it.selectedTab = initialOrdersFilter } }
-    val productsState = remember { ProductsState(initialProductsFilter) }
+    val productsState = remember { ProductsState(context.getSharedPreferences("commera_ui_prefs", Context.MODE_PRIVATE), initialProductsFilter) }
 
     val isStoreUnreachable by session.isStoreUnreachable.collectAsState()
     var isShowingStoreSwitcher by remember { mutableStateOf(false) }

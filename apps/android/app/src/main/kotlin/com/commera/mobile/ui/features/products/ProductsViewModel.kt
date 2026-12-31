@@ -1,5 +1,6 @@
 package com.commera.mobile.ui.features.products
 
+import android.content.SharedPreferences
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,12 +15,16 @@ import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.ui.components.ToastMessage
 import kotlinx.coroutines.CancellationException
 
+private const val LIST_VIEW_KEY = "commera.productsListView"
+
 @Stable
 class ProductsState(
+    private val prefs: SharedPreferences,
     initialTab: ProductTabFilter = ProductTabFilter.ALL,
 ) {
     var selectedTab by mutableStateOf(initialTab)
-    var isListView by mutableStateOf(false)
+    var isListView by mutableStateOf(prefs.getBoolean(LIST_VIEW_KEY, false))
+        private set
     var listings by mutableStateOf<List<ProductListing>>(emptyList())
         private set
     var isLoading by mutableStateOf(false)
@@ -32,6 +37,11 @@ class ProductsState(
     private var isShowingSaved = false
     private var repository: CatalogRepository? = null
     private var loadedStoreOrigin: String? = null
+
+    fun toggleLayout() {
+        isListView = !isListView
+        prefs.edit().putBoolean(LIST_VIEW_KEY, isListView).apply()
+    }
 
     val showsRows: Boolean get() = !hasLoaded || errorMessage != null || selectedTab.showsSkuRows || isListView
 
