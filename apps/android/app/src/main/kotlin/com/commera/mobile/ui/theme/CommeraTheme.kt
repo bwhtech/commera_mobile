@@ -51,7 +51,7 @@ val OriginalLightColors = CommeraColors(
     sub = Color(0xFF696A70),
     line = Color(0xFFE9E9EB),
     brand = Color(0xFFEF6C13),
-    hot = Color(0xFFC45108),
+    hot = Color(0xFFB94C07),
     tint = Color(0xFFFFF0E4),
     good = Color(0xFF11744A),
     mint = Color(0xFFE1F6EB),
@@ -95,7 +95,7 @@ object CommeraSpacing {
 }
 
 object CommeraRadii {
-    val badge = 10.dp
+    val chip = 8.dp
     val control = 12.dp
     val card = 18.dp
     val sheet = 28.dp
@@ -135,15 +135,16 @@ object CommeraThemeTokens {
 }
 
 private val CommeraTypography = Typography(
-    displaySmall = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-    headlineLarge = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
+    displaySmall = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
     headlineMedium = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
     titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
     titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-    titleSmall = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal),
     bodyMedium = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal),
-    labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+    bodySmall = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal),
+    labelLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
     labelMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
     labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium),
 )
@@ -170,6 +171,8 @@ fun CommeraTheme(
             background = tokens.surface,
             onBackground = tokens.ink,
             surface = tokens.paper,
+            surfaceContainer = tokens.paper,
+            surfaceContainerHigh = tokens.paper,
             onSurface = tokens.ink,
             surfaceVariant = tokens.light,
             onSurfaceVariant = tokens.sub,
@@ -188,6 +191,8 @@ fun CommeraTheme(
             background = tokens.surface,
             onBackground = tokens.ink,
             surface = tokens.paper,
+            surfaceContainer = tokens.paper,
+            surfaceContainerHigh = tokens.paper,
             onSurface = tokens.ink,
             surfaceVariant = tokens.light,
             onSurfaceVariant = tokens.sub,

@@ -1,27 +1,27 @@
 package com.commera.mobile.ui.features.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +37,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -47,11 +48,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.ui.components.CommeraMark
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantSheetHeader
+import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -84,23 +89,31 @@ fun StoreSignInScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.surface)
+            .background(colors.paper)
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(CommeraSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
     ) {
         if (isModal && onDismiss != null) {
-            MerchantSheetHeader(title = "Sign in", onDismiss = onDismiss)
+            MerchantSheetHeader(title = "Connect a store", onDismiss = onDismiss)
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
-            CommeraMark(size = 44.dp)
-            Text(
-                text = "Connect a Commera store",
-                color = colors.ink,
-                style = MaterialTheme.typography.headlineMedium,
-            )
+        Column(
+            modifier = Modifier.padding(top = if (isModal) 0.dp else CommeraSpacing.xxl),
+            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
+        ) {
+            if (!isModal) {
+                CommeraMark(size = 44.dp, modifier = Modifier.padding(bottom = CommeraSpacing.sm))
+                Text(
+                    text = "Connect a Commera store",
+                    color = colors.ink,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.asHeading(),
+                )
+            }
             Text(
                 text = "Enter your store's web address to sign in.",
                 color = colors.sub,
@@ -108,7 +121,7 @@ fun StoreSignInScreen(
             )
         }
 
-        MerchantCard(cornerRadius = CommeraRadii.card) {
+        MerchantSection {
             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 Text(
                     text = "Store URL",
@@ -124,11 +137,12 @@ fun StoreSignInScreen(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Go,
                     ),
-                    keyboardActions = KeyboardActions(onGo = { probeSite() }),
+                    keyboardActions = KeyboardActions(onGo = { if (!busy && siteUrlText.isNotBlank()) probeSite() }),
                     colors = fieldColors(),
                     shape = RoundedCornerShape(CommeraRadii.control),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics { contentDescription = "Store URL" }
                         .testTag("storeUrlField"),
                 )
 
@@ -136,34 +150,22 @@ fun StoreSignInScreen(
                     SignInErrorRow(err)
                 }
 
-                Button(
+                PrimaryCapsuleButton(
+                    title = when {
+                        session.isDiscoveringSite -> "Checking site..."
+                        session.isSigningIn -> "Signing in..."
+                        else -> "Continue"
+                    },
                     onClick = { probeSite() },
-                    enabled = !busy,
-                    shape = RoundedCornerShape(CommeraRadii.control),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.brand, contentColor = Color.White),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("continueStoreUrlButton"),
-                ) {
-                    if (busy) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        Spacer(Modifier.size(8.dp))
-                    }
-                    Text(
-                        text = when {
-                            session.isDiscoveringSite -> "Checking site..."
-                            session.isSigningIn -> "Signing in..."
-                            else -> "Continue"
-                        },
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    )
-                }
+                    enabled = siteUrlText.isNotBlank(),
+                    isLoading = busy,
+                    modifier = Modifier.testTag("continueStoreUrlButton"),
+                )
 
                 Text(
                     text = buildAnnotatedString {
                         append("By continuing, you agree to the ")
-                        withLink(LinkAnnotation.Url("https://commera.app/terms/#mobile-app", TextLinkStyles(SpanStyle(color = colors.brand)))) {
+                        withLink(LinkAnnotation.Url("https://commera.app/terms/#mobile-app", TextLinkStyles(SpanStyle(color = colors.hot, textDecoration = TextDecoration.Underline)))) {
                             append("terms of use")
                         }
                     },
@@ -173,24 +175,28 @@ fun StoreSignInScreen(
             }
         }
 
-        OutlinedButton(
-            onClick = {
-                scope.launch {
-                    session.signInDemoStore()
-                    onSignedIn?.invoke()
-                }
-            },
-            shape = RoundedCornerShape(CommeraRadii.control),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("tryDemoStoreButton"),
-        ) {
-            Text(
-                text = "Try Demo Store",
-                color = colors.ink,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            )
+        if (session.stores.none { it.isDemo }) {
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        session.signInDemoStore()
+                        onSignedIn?.invoke()
+                    }
+                },
+                shape = CircleShape,
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.paper),
+                border = BorderStroke(1.dp, colors.line),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 54.dp)
+                    .testTag("tryDemoStoreButton"),
+            ) {
+                Text(
+                    text = "Try demo store",
+                    color = colors.ink,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
@@ -199,7 +205,7 @@ fun StoreSignInScreen(
 private fun SignInErrorRow(message: String) {
     val colors = CommeraThemeTokens.colors
     Row(
-        modifier = Modifier.testTag("signInErrorLabel"),
+        modifier = Modifier.testTag("signInErrorLabel").announced(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

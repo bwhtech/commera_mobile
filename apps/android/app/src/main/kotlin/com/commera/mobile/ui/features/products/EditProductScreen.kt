@@ -1,5 +1,6 @@
 package com.commera.mobile.ui.features.products
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,23 +8,24 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -31,6 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,18 +60,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.commera.mobile.R
 import com.commera.mobile.core.catalog.ProductListing
-import com.commera.mobile.core.catalog.ProductSizeSku
 import com.commera.mobile.ui.components.AuthenticatedProductImage
+import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
-import com.commera.mobile.ui.components.LoaderIllustration
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.LoadingLayout
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.StateNotice
+import com.commera.mobile.ui.components.StatusPill
+import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesUnderHeader
+import com.commera.mobile.ui.components.switchable
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
@@ -82,34 +97,72 @@ fun EditProductScreen(
     val scope = rememberCoroutineScope()
     val state = remember(listingId) { EditProductState(listingId) }
     var isShowingAddToAll by remember { mutableStateOf(false) }
+    var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(action: () -> Unit) {
+        if (state.isSaving) return
+        if (state.hasChanges) pendingLeave = action else action()
+    }
+
+    BackHandler(enabled = state.hasChanges || state.isSaving) { leave(onBack) }
+
+    pendingLeave?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingLeave = null },
+            containerColor = colors.paper,
+            title = { Text("Discard changes?") },
+            text = { Text("Your edits to ${state.listing?.fullName} haven't been saved.") },
+            confirmButton = {
+                TextButton(onClick = { pendingLeave = null; action() }) { Text("Discard", color = colors.bad) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingLeave = null }) { Text("Keep editing", color = colors.ink) }
+            },
+        )
+    }
 
     LaunchedEffect(listingId) {
         state.load(session.makeCatalogRepository())
     }
 
-    LaunchedEffect(state.toastMessage) {
-        if (state.toastMessage != null) {
-            if (state.toastMessage == "Changes saved" || state.toastMessage?.startsWith("Added") == true) {
-                onCatalogMutated()
-            }
+    LaunchedEffect(state.toast) {
+        if (state.toast != null) {
+            if (state.toast?.isSuccess == true) onCatalogMutated()
             delay(2400)
-            state.toastMessage = null
+            state.toast = null
         }
     }
 
+    val scrollState = rememberScrollState()
     Scaffold(
-        containerColor = colors.surface,
-        topBar = { OrderTopBar(title = "Edit product", onBack = onBack) },
+        modifier = Modifier.imePadding(),
+        containerColor = colors.paper,
+        topBar = { OrderTopBar(title = "Edit product", onBack = { leave(onBack) }) },
         bottomBar = {
             if (state.listing != null) {
-                Surface(color = colors.surface, modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                Surface(color = colors.paper, modifier = Modifier.fillMaxWidth()) {
+                    Column(
                         modifier = Modifier
                             .navigationBarsPadding()
                             .padding(horizontal = CommeraSpacing.xl, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm),
                     ) {
+                        state.errorMessage?.let { err ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_commera_triangle_alert),
+                                    contentDescription = null,
+                                    tint = colors.bad,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(err, color = colors.bad, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.announced())
+                            }
+                        }
                         PrimaryCapsuleButton(
                             title = "Save changes",
+                            enabled = state.hasChanges,
                             isLoading = state.isSaving,
                             modifier = Modifier.testTag("saveProductChangesButton"),
                             onClick = { scope.launch { state.save() } },
@@ -128,8 +181,9 @@ fun EditProductScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CommeraSpacing.lg)
+                    .fadesUnderHeader(scrollState, colors.paper)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = CommeraSpacing.xl)
                     .padding(top = CommeraSpacing.xs, bottom = CommeraSpacing.xl),
                 verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
             ) {
@@ -146,14 +200,15 @@ fun EditProductScreen(
                                     val selected = sibling.id == listing.id
                                     Surface(
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clip(CircleShape)
-                                            .clickable { state.selectSibling(sibling.id) },
+                                            .selectable(selected, enabled = !selected, role = Role.RadioButton) { leave { state.selectSibling(sibling.id) } },
                                         shape = CircleShape,
                                         color = if (selected) colors.ink else colors.paper,
                                         border = if (selected) null else BorderStroke(1.dp, colors.line),
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            modifier = Modifier.defaultMinSize(minHeight = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
@@ -175,17 +230,17 @@ fun EditProductScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(180.dp),
-                            cornerRadius = 20.dp,
+                            cornerRadius = CommeraRadii.card,
                         )
 
                         Column(
-                            modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
                                 text = listing.title,
                                 color = colors.ink,
                                 style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.6).sp),
+                                modifier = Modifier.asHeading(),
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -200,44 +255,48 @@ fun EditProductScreen(
                             }
                         }
 
-                        MerchantCard(cornerRadius = 20.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+                        MerchantSection {
                             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 44.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "Price (${listing.currency})",
-                                        color = colors.ink,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    BasicTextField(
-                                        value = state.draftPriceText,
-                                        onValueChange = { state.draftPriceText = it },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.titleLarge.copy(
-                                            color = colors.ink,
-                                            fontWeight = FontWeight.SemiBold,
-                                            textAlign = TextAlign.End,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        cursorBrush = SolidColor(colors.brand),
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
                                         modifier = Modifier
-                                            .width(140.dp)
-                                            .testTag("editPriceField"),
-                                    )
-                                }
-
-                                if (listing.hasMultipleSizes) {
-                                    Text(
-                                        text = "Applies to all ${listing.sizes.size} sizes of ${listing.fullName}.",
-                                        color = colors.sub,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 44.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Price (${listing.currency})",
+                                            color = colors.ink,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        BasicTextField(
+                                            value = state.draftPriceText,
+                                            onValueChange = { state.draftPriceText = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.titleLarge.copy(
+                                                color = colors.ink,
+                                                fontWeight = FontWeight.SemiBold,
+                                                textAlign = TextAlign.End,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            cursorBrush = SolidColor(colors.brand),
+                                            modifier = Modifier
+                                                .width(140.dp)
+                                                .background(colors.light, RoundedCornerShape(CommeraRadii.control))
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .semantics { contentDescription = "Price (${listing.currency})" }
+                                                .testTag("editPriceField"),
+                                        )
+                                    }
+                                    if (listing.hasMultipleSizes) {
+                                        Text(
+                                            text = "Applies to all sizes.",
+                                            color = colors.sub,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
                                 }
 
                                 MerchantHairlineDivider()
@@ -245,7 +304,8 @@ fun EditProductScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 44.dp),
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .switchable(state.draftPublished) { state.draftPublished = it },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
@@ -256,9 +316,9 @@ fun EditProductScreen(
                                     )
                                     Switch(
                                         checked = state.draftPublished,
-                                        onCheckedChange = { state.draftPublished = it },
+                                        onCheckedChange = null,
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
+                                            checkedThumbColor = colors.paper,
                                             checkedTrackColor = colors.good,
                                         ),
                                     )
@@ -285,7 +345,7 @@ fun EditProductScreen(
                             }
                         }
 
-                        MerchantCard(cornerRadius = 20.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+                        MerchantSection {
                             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm)) {
                                 if (listing.hasMultipleSizes) {
                                     Row(
@@ -293,24 +353,18 @@ fun EditProductScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_commera_store),
-                                            contentDescription = null,
-                                            tint = colors.ink,
-                                            modifier = Modifier.size(20.dp),
-                                        )
                                         Text(
                                             text = "Sizes",
                                             color = colors.ink,
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).asHeading(),
                                         )
                                         Row(
                                             modifier = Modifier
-                                                .defaultMinSize(minHeight = 40.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { isShowingAddToAll = true }
-                                                .padding(horizontal = 6.dp)
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .clip(RoundedCornerShape(CommeraRadii.control))
+                                                .clickable(role = Role.Button) { isShowingAddToAll = true }
+                                                .padding(start = 6.dp)
                                                 .testTag("addToAllButton"),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -318,12 +372,12 @@ fun EditProductScreen(
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_commera_package_plus),
                                                 contentDescription = null,
-                                                tint = colors.brand,
+                                                tint = colors.hot,
                                                 modifier = Modifier.size(17.dp),
                                             )
                                             Text(
                                                 text = "Add to all",
-                                                color = colors.brand,
+                                                color = colors.hot,
                                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                             )
                                         }
@@ -335,9 +389,9 @@ fun EditProductScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(RoundedCornerShape(CommeraRadii.control))
                                                 .background(if (highlighted) colors.tint.copy(alpha = 0.7f) else Color.Transparent)
-                                                .padding(vertical = 8.dp, horizontal = if (highlighted) 8.dp else 0.dp),
+                                                .padding(horizontal = if (highlighted) CommeraSpacing.sm else 0.dp, vertical = CommeraSpacing.sm),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
@@ -351,35 +405,25 @@ fun EditProductScreen(
                                                     color = colors.sub,
                                                     style = MaterialTheme.typography.bodySmall,
                                                 )
+                                                if (size.isOutOfStock || size.isLowStock) {
+                                                    StatusPill(
+                                                        text = if (size.isOutOfStock) "Sold out" else "Low stock",
+                                                        tone = if (size.isOutOfStock) StatusPillTone.RED else StatusPillTone.GOLD,
+                                                        showsDot = false,
+                                                        modifier = Modifier.padding(top = 4.dp),
+                                                    )
+                                                }
                                             }
                                             StockStepper(
                                                 value = state.draftStockFor(size.itemCode),
                                                 onValueChange = { state.setDraftStock(size.itemCode, it) },
                                                 label = size.sizeLabel ?: size.itemCode,
+                                                decreaseFloor = size.stock,
                                             )
                                         }
                                     }
                                 } else {
                                     listing.sizes.firstOrNull()?.let { singleSize ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .defaultMinSize(minHeight = 40.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_commera_store),
-                                                contentDescription = null,
-                                                tint = colors.ink,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                            Text(
-                                                text = "Main warehouse",
-                                                color = colors.ink,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            )
-                                        }
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -394,6 +438,7 @@ fun EditProductScreen(
                                                 value = state.draftStockFor(singleSize.itemCode),
                                                 onValueChange = { state.setDraftStock(singleSize.itemCode, it) },
                                                 label = "Stock on hand",
+                                                decreaseFloor = singleSize.stock,
                                             )
                                         }
                                         singleSize.barcode?.let { code ->
@@ -419,39 +464,32 @@ fun EditProductScreen(
                                         }
                                     }
                                 }
-                            }
-                        }
-
-                        state.errorMessage?.let { err ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_commera_triangle_alert),
-                                    contentDescription = null,
-                                    tint = colors.bad,
-                                    modifier = Modifier.size(16.dp),
+                                Text(
+                                    text = "Stock can only be increased here.",
+                                    color = colors.sub,
+                                    style = MaterialTheme.typography.bodySmall,
                                 )
-                                Text(err, color = colors.bad, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
                     state.loadErrorMessage != null -> {
-                        Text(state.loadErrorMessage.orEmpty(), color = colors.bad, modifier = Modifier.padding(top = 40.dp))
+                        StateNotice("Couldn't load product", state.loadErrorMessage.orEmpty(), "Try again") {
+                            state.loadErrorMessage = null
+                            scope.launch { state.load(session.makeCatalogRepository()) }
+                        }
                     }
                     else -> {
                         CommeraLoadingView(
                             title = "Loading product",
-                            illustration = LoaderIllustration.CATALOG_SHUFFLE,
-                            modifier = Modifier.padding(top = 60.dp),
+                            layout = LoadingLayout.CARDS,
                         )
                     }
                 }
             }
 
+            BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
             ToastBanner(
-                message = state.toastMessage,
+                toast = state.toast,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 16.dp),
@@ -469,7 +507,7 @@ fun EditProductScreen(
 }
 
 private fun buildSubtitle(listing: ProductListing, draftTotalStock: Int): String {
-    val stock = "$draftTotalStock in stock"
+    val stock = "$draftTotalStock ${listing.stockWord}"
     val sizes = if (listing.hasMultipleSizes) "${listing.sizes.size} sizes" else null
     if (listing.optionLabel != null) {
         return listOfNotNull(listing.optionLabel, sizes, stock).joinToString(" · ")

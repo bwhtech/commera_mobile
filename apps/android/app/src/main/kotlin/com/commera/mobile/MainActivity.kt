@@ -1,13 +1,17 @@
 package com.commera.mobile
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import com.commera.mobile.core.catalog.ProductTabFilter
+import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.push.createOrdersChannel
 import com.commera.mobile.ui.navigation.AppTab
 import com.commera.mobile.ui.navigation.CommeraRootShell
@@ -15,6 +19,7 @@ import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.AppSessionController
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraTheme
+import com.commera.mobile.ui.theme.CommeraThemeTokens
 
 class MainActivity : ComponentActivity() {
     private lateinit var sessionController: AppSessionController
@@ -27,21 +32,33 @@ class MainActivity : ComponentActivity() {
         handleOAuthIntent(intent)
         if (savedInstanceState == null) handlePushIntent(intent)
         sessionController.registerPhone()
+        val shortcut = intent.getStringExtra("shortcut")
 
         setContent {
             CompositionLocalProvider(LocalAppSession provides sessionController) {
                 CommeraTheme(appearance = sessionController.appearance) {
+                    val isDark = CommeraThemeTokens.colors.isDark
+                    LaunchedEffect(isDark) {
+                        val barStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
+                        enableEdgeToEdge(barStyle, barStyle)
+                    }
                     val target = sessionController.pushTarget
                     key(target) {
                         when {
-                            target == null -> CommeraRootShell()
-                            target.orderId == null -> CommeraRootShell(
+                            target?.orderId != null -> CommeraRootShell(
+                                initialTab = AppTab.ORDERS,
+                                initialOverlay = NavOverlayRoute.OrderDetail(target.orderId),
+                            )
+                            target != null || shortcut == "low_stock" -> CommeraRootShell(
                                 initialTab = AppTab.PRODUCTS,
                                 initialProductsFilter = ProductTabFilter.LOW_STOCK,
                             )
-                            else -> CommeraRootShell(
+                            shortcut == "to_ship" -> CommeraRootShell(
                                 initialTab = AppTab.ORDERS,
-                                initialOverlay = NavOverlayRoute.OrderDetail(target.orderId),
+                                initialOrdersFilter = OrderTabFilter.TO_SHIP,
+                            )
+                            else -> CommeraRootShell(
+                                initialOverlay = NavOverlayRoute.Scanner().takeIf { shortcut == "scan" && savedInstanceState == null },
                             )
                         }
                     }

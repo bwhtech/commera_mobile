@@ -15,6 +15,8 @@ import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +52,7 @@ import com.commera.mobile.core.webbridge.DashboardRequests
 import com.commera.mobile.core.webbridge.WebBridgeMessage
 import com.commera.mobile.core.webbridge.WebBridgeParser
 import com.commera.mobile.ui.components.CommeraLoadingView
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.navigation.DashboardDestination
@@ -136,20 +139,20 @@ fun DashboardWebScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(colors.surface),
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.TopCenter,
                     ) {
                         val label = if (destination == DashboardDestination.flow) {
                             "Loading Flow"
                         } else {
                             "Loading ${destination.title.lowercase()}"
                         }
-                        CommeraLoadingView(title = label)
+                        CommeraLoadingView(title = label, modifier = Modifier.padding(CommeraSpacing.xl))
                     }
                 }
             }
 
             ToastBanner(
-                message = toastMessage,
+                toast = toastMessage?.let { ToastMessage(it) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = CommeraSpacing.xl),
@@ -181,6 +184,7 @@ private fun DemoStoreNotice(title: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(CommeraSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CommeraSpacing.sm, Alignment.CenterVertically),
@@ -210,6 +214,7 @@ internal fun DashboardWebErrorState(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(CommeraSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

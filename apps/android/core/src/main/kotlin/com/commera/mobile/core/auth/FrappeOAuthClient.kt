@@ -15,8 +15,6 @@ class FrappeOAuthClient(
     private val tokenStore: TokenStore,
     private val nowEpochMs: () -> Long = { System.currentTimeMillis() },
 ) {
-    private val refreshMutex = Mutex()
-
     suspend fun exchangeAuthorizationCode(
         code: String,
         codeVerifier: String,
@@ -50,14 +48,15 @@ class FrappeOAuthClient(
                 "client_id" to configuration.clientId,
             )
 
-            try {
-                val updated = performTokenExchange(fields = fields, previous = existing, configuration = configuration)
-                tokenStore.save(updated, origin)
-                updated
+            val updated = try {
+                performTokenExchange(fields = fields, previous = existing, configuration = configuration)
             } catch (rejected: OAuthExchangeException.Rejected) {
-                tokenStore.removeTokens(origin)
+                if (tokenStore.tokens(origin) == existing) tokenStore.removeTokens(origin)
                 throw rejected
             }
+            if (tokenStore.tokens(origin) != existing) throw OAuthExchangeException.Rejected("Signed out")
+            tokenStore.save(updated, origin)
+            updated
         }
 
     suspend fun validAccessToken(configuration: FrappeOAuthConfiguration): String {
@@ -144,5 +143,9 @@ class FrappeOAuthClient(
         }
 
         return StoredOAuthTokens.fromResponse(parsed, previous = previous, nowEpochMs = nowEpochMs())
+    }
+
+    private companion object {
+        val refreshMutex = Mutex()
     }
 }

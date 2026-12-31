@@ -174,6 +174,24 @@ class FrappeOAuthClientTest {
         assertNotNull(throwingTransport.urls.firstOrNull())
     }
 
+    @Test
+    fun `signing out during a refresh does not bring the tokens back`() = runTest {
+        val store = InMemorySiteCredentialStore()
+        val origin = "https://store.example.com"
+        store.save(StoredOAuthTokens("old", "refresh", issuedAtEpochMs = 0, expiresAtEpochMs = 1), origin)
+        val transport = object : OAuthHttpTransport {
+            override suspend fun postForm(url: String, fields: List<Pair<String, String>>): OAuthHttpResponse {
+                store.removeTokens(origin)
+                return OAuthHttpResponse(200, """{"access_token":"new","refresh_token":"next","expires_in":3600}""")
+            }
+        }
+
+        val result = runCatching { FrappeOAuthClient(transport, store).refreshTokens(config) }
+
+        assertTrue(result.exceptionOrNull() is OAuthExchangeException.Rejected)
+        assertNull(store.tokens(origin))
+    }
+
     private fun assertFalseBase64Padding(value: String) {
         assertTrue(!value.contains('=') && !value.contains('+') && !value.contains('/'))
     }

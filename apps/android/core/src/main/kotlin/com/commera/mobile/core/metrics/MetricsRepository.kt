@@ -119,10 +119,9 @@ class LiveMetricsRepository(
             val lowStockCount = if (overview.runningLowTotal > 0) overview.runningLowTotal else (fallbackLowStock ?: 0)
 
             val currency = overview.currency.ifEmpty { store.currencyCode }
-            val flatSeries = List(12) { if (revenue > 0.0) 55.0 else 8.0 }
             val curve = revenueReport?.let { makeRevenueCurve(it) }
-            val salesSeries = curve?.sales ?: flatSeries
-            val ordersSeries = curve?.orders ?: flatSeries
+            val salesSeries = curve?.sales.orEmpty()
+            val ordersSeries = curve?.orders.orEmpty()
 
             val metrics = listOf(
                 MetricSummary(
@@ -189,6 +188,7 @@ class LiveMetricsRepository(
                     lowStock = lowStockCount,
                 ),
                 topProducts = mappedTopProducts,
+                salesToday = revenueReport?.months?.lastOrNull()?.revenue,
             )
         }
 
@@ -291,6 +291,7 @@ class DemoMetricsRepository : MetricsRepository {
             metrics = metrics,
             attention = AttentionCounts(ordersToShip = 6, unpaidOrders = 2, lowStock = lowStockCount),
             topProducts = topProducts,
+            salesToday = sales * salesSeries.last() / salesSeries.sum(),
         )
     }
 

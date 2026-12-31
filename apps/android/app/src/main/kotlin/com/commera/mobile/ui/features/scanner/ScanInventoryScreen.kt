@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.layout.imePadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,11 +18,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -64,8 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -75,6 +72,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -91,17 +90,21 @@ import com.commera.mobile.core.catalog.FlatInventorySku
 import com.commera.mobile.core.catalog.StockAdjustMode
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
 import com.commera.mobile.ui.components.StockStepper
 import com.commera.mobile.ui.components.SwatchDot
+import com.commera.mobile.ui.components.ToastMessage
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.features.products.StockModeSegmented
 import com.commera.mobile.ui.features.products.StockPreviewText
 import com.commera.mobile.ui.features.products.formatCatalogError
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import com.google.zxing.BinaryBitmap
@@ -129,9 +132,9 @@ class ScanInventoryState(initialBarcode: String? = null) {
         private set
     var saveError by mutableStateOf<String?>(null)
         private set
-    var mode by mutableStateOf(StockAdjustMode.SET_EXACT)
+    var mode by mutableStateOf(StockAdjustMode.ADD)
     var quantity by mutableIntStateOf(0)
-    var toastMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
 
     val canSave: Boolean
         get() {
@@ -153,8 +156,8 @@ class ScanInventoryState(initialBarcode: String? = null) {
         needsRescan = false
         lookupError = null
         saveError = null
-        toastMessage = null
-        mode = StockAdjustMode.SET_EXACT
+        toast = null
+        mode = StockAdjustMode.ADD
     }
 
     fun resetQuantity() {
@@ -206,7 +209,7 @@ class ScanInventoryState(initialBarcode: String? = null) {
             currentSku = updated
             mode = StockAdjustMode.SET_EXACT
             resetQuantity()
-            toastMessage = "Stock updated · ${updated.stock} in stock"
+            toast = ToastMessage("Stock updated · ${updated.stock} in stock", isSuccess = true)
         } catch (e: Exception) {
             needsRescan = sendingReceipt
             saveError = if (sendingReceipt) {
@@ -238,20 +241,21 @@ fun ScanInventoryScreen(
         }
     }
 
-    LaunchedEffect(state.toastMessage) {
-        if (state.toastMessage != null) {
+    LaunchedEffect(state.toast) {
+        if (state.toast != null) {
             onCatalogMutated()
             delay(2400)
-            state.toastMessage = null
+            state.toast = null
         }
     }
 
     Scaffold(
-        containerColor = colors.surface,
+        modifier = Modifier.imePadding(),
+        containerColor = colors.paper,
         topBar = { OrderTopBar(title = "Scan inventory", onBack = onBack) },
         bottomBar = {
             if (state.currentSku != null) {
-                Surface(color = colors.surface, modifier = Modifier.fillMaxWidth()) {
+                Surface(color = colors.paper, modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .navigationBarsPadding()
@@ -294,7 +298,7 @@ fun ScanInventoryScreen(
                         ScanAgainButton(onClick = state::reset)
                     }
                     state.lookupError != null -> {
-                        MerchantCard(cornerRadius = 22.dp) {
+                        MerchantSection {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -324,7 +328,7 @@ fun ScanInventoryScreen(
                         }
                     }
                     state.code != null -> {
-                        CommeraLoadingView(title = "Finding variant", modifier = Modifier.padding(top = 60.dp))
+                        CommeraLoadingView(title = "Finding item", rows = 1)
                     }
                     else -> {
                         ScanViewfinderSection(onCode = state::scan)
@@ -333,7 +337,7 @@ fun ScanInventoryScreen(
             }
 
             ToastBanner(
-                message = state.toastMessage,
+                toast = state.toast,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 16.dp),
@@ -349,7 +353,7 @@ private fun ScannerSkuCard(
     onEdit: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    MerchantCard(cornerRadius = 20.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+    MerchantSection {
         Column(
             modifier = Modifier.alpha(if (state.needsRescan) 0.5f else 1f),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
@@ -363,7 +367,7 @@ private fun ScannerSkuCard(
                     path = sku.imagePath,
                     swatchHex = sku.swatchHex,
                     modifier = Modifier.size(52.dp),
-                    cornerRadius = 12.dp,
+                    cornerRadius = CommeraRadii.control,
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -388,7 +392,7 @@ private fun ScannerSkuCard(
                     }
                 }
                 TextButton(onClick = onEdit) {
-                    Text("Edit", color = colors.brand, fontWeight = FontWeight.SemiBold)
+                    Text("Edit", color = colors.hot, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -438,6 +442,7 @@ private fun ScannerSkuCard(
                     value = state.quantity,
                     onValueChange = { state.quantity = it },
                     range = state.mode.minimumQuantity..99_999,
+                    decreaseFloor = if (state.mode == StockAdjustMode.ADD) 1 else sku.stock,
                     label = if (state.mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
                 )
             }
@@ -449,12 +454,14 @@ private fun ScannerSkuCard(
                     text = CatalogRepositoryException.StockDecreaseNotSupported.userMessage,
                     color = colors.bad,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.announced(),
                 )
             } else if (state.saveError != null) {
                 Text(
                     text = state.saveError.orEmpty(),
                     color = colors.bad,
                     style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.announced(),
                 )
             }
         }
@@ -466,9 +473,9 @@ private fun ScanAgainButton(onClick: () -> Unit) {
     val colors = CommeraThemeTokens.colors
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         TextButton(onClick = onClick) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colors.brand)
+            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = colors.hot)
             Spacer(Modifier.size(8.dp))
-            Text("Scan again", color = colors.brand, style = MaterialTheme.typography.titleMedium)
+            Text("Scan again", color = colors.hot, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -522,7 +529,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(260.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(CommeraRadii.card))
                     .background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
@@ -551,7 +558,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                 }
             }
         } else {
-            MerchantCard(cornerRadius = 22.dp) {
+            MerchantSection {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -571,7 +578,13 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                     if (!hasCameraPermission) {
-                        TextButton(onClick = {
+                        Text(
+                            text = "Allow camera access to scan barcodes.",
+                            color = colors.sub,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                        PrimaryCapsuleButton(title = "Open settings", onClick = {
                             runCatching {
                                 context.startActivity(
                                     Intent(
@@ -580,9 +593,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                                     ),
                                 )
                             }
-                        }) {
-                            Text("Open Settings", color = colors.brand)
-                        }
+                        })
                     } else {
                         Text(
                             text = "Choose a photo of a barcode or enter the code below.",
@@ -603,7 +614,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = colors.tint, contentColor = colors.hot),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .defaultMinSize(minHeight = 48.dp),
         ) {
             Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
@@ -611,21 +622,22 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
         }
 
         photoError?.let { err ->
-            Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+            Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
         }
 
-        MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(CommeraSpacing.lg)) {
+        MerchantSection {
             Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
                 Text(
                     text = "Enter barcode or item code",
                     color = colors.ink,
+                    modifier = Modifier.asHeading(),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 50.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(CommeraRadii.control))
                         .background(colors.light)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -653,6 +665,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
                             cursorBrush = SolidColor(colors.brand),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { contentDescription = "Barcode or item code" }
                                 .testTag("manualBarcodeField"),
                         )
                     }
@@ -660,7 +673,7 @@ private fun ScanViewfinderSection(onCode: (String) -> Unit) {
 
                 val trimmed = manualCode.trim()
                 PrimaryCapsuleButton(
-                    title = "Find variant",
+                    title = "Find item",
                     enabled = trimmed.isNotEmpty(),
                     modifier = Modifier.testTag("findVariantButton"),
                     onClick = { if (trimmed.isNotEmpty()) onCode(trimmed) },

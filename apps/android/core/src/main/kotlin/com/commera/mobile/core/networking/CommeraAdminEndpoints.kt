@@ -26,7 +26,7 @@ object CommeraAdminEndpoints {
             add("sort_by" to sort.apiSortBy)
             add("sort_order" to sort.apiSortOrder)
             status.apiValue?.let { add("status" to it) }
-            search?.trim()?.takeIf { it.isNotEmpty() }?.let { add("search" to it) }
+            search?.trim()?.removePrefix("#")?.takeIf { it.isNotEmpty() }?.let { add("search" to it) }
         }
         return CommeraEndpoint(methodPath = "orders.get_orders", queryItems = params)
     }

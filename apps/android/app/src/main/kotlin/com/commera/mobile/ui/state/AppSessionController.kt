@@ -3,7 +3,6 @@ package com.commera.mobile.ui.state
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,13 +32,12 @@ import com.commera.mobile.core.metrics.MetricsRepository
 import com.commera.mobile.core.models.AdminHomeResponse
 import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.networking.CommeraApiClient
-import com.commera.mobile.core.networking.CommeraApiClientProtocol
 import com.commera.mobile.core.networking.CommeraApiException
 import com.commera.mobile.core.networking.CommeraClientConfiguration
 import com.commera.mobile.core.networking.CommeraEndpoint
 import com.commera.mobile.core.networking.request
 import com.commera.mobile.core.notifications.DefaultNotificationsRepository
-import com.commera.mobile.core.notifications.NotificationsRepository
+import com.commera.mobile.core.notifications.MerchantNotification
 import com.commera.mobile.core.orders.DemoOrdersRepository
 import com.commera.mobile.core.orders.LiveOrdersRepository
 import com.commera.mobile.core.orders.OrdersRepository
@@ -60,6 +58,7 @@ import com.commera.mobile.data.PushPreferencesStore
 import com.commera.mobile.data.SharedPreferencesStoreAccountStore
 import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.AppearancePreferences
+import com.commera.mobile.widget.showInSalesWidget
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +131,7 @@ class AppSessionController(
     var appearance by mutableStateOf(appearancePrefs?.load() ?: AppAppearance.SYSTEM)
         private set
 
+    var hasUnreadNotifications by mutableStateOf(false)
     var notificationPreferences by mutableStateOf(pushPrefs?.load() ?: NotificationPreferences())
         private set
 
@@ -152,10 +152,21 @@ class AppSessionController(
     private var cachedImageLoader: ImageLoader? = null
 
     init {
-        val loaded = accountStore.loadAccounts()
-        val savedActiveOrigin = accountStore.loadActiveSiteOrigin()
-        stores = loaded
-        activeStore = loaded.firstOrNull { it.siteOrigin == savedActiveOrigin } ?: loaded.firstOrNull()
+        stores = accountStore.loadAccounts()
+        activeStore = savedActiveStore()
+    }
+
+    private fun savedActiveStore(): StoreAccount? {
+        val saved = accountStore.loadAccounts()
+        val activeOrigin = accountStore.loadActiveSiteOrigin()
+        return saved.firstOrNull { it.siteOrigin == activeOrigin } ?: saved.firstOrNull()
+    }
+
+    private fun isStillActive(store: StoreAccount) = savedActiveStore()?.siteOrigin == store.siteOrigin
+
+    private fun showMetrics(metrics: HomeMetricsPayload?) {
+        homeMetrics = metrics
+        context?.showInSalesWidget(metrics)
     }
 
     fun updateAppearance(mode: AppAppearance) {
@@ -238,7 +249,17 @@ class AppSessionController(
         return if (store.isDemo) DemoSettingsRepository(store) else LiveSettingsRepository(makeApiClient(store))
     }
 
-    fun makeNotificationsRepository(): NotificationsRepository = DefaultNotificationsRepository()
+    suspend fun fetchNotifications(): List<MerchantNotification> {
+        val readIds = pushPrefs?.loadReadIds(activeStore?.siteOrigin).orEmpty()
+        return DefaultNotificationsRepository().fetchNotifications(makeOrdersRepository(), makeCatalogRepository())
+            .map { it.copy(isUnread = it.id !in readIds) }
+            .also { hasUnreadNotifications = it.any(MerchantNotification::isUnread) }
+    }
+
+    fun markNotificationsRead(notifications: List<MerchantNotification>) {
+        hasUnreadNotifications = false
+        pushPrefs?.saveReadIds(activeStore?.siteOrigin, notifications.map { it.id }.toSet())
+    }
 
     fun resolveMediaUrl(path: String?): String? {
         val store = activeStore
@@ -424,7 +445,7 @@ class AppSessionController(
         val refreshed = demoAccount.copy(lastSignedInAtEpochMs = System.currentTimeMillis())
         stores = listOf(refreshed) + stores.filterNot { it.siteOrigin == refreshed.siteOrigin }
         activeStore = refreshed
-        homeMetrics = null
+        showMetrics(null)
         webSessionVersion += 1
         accountStore.saveAccounts(stores)
         accountStore.saveActiveSiteOrigin(refreshed.siteOrigin)
@@ -433,7 +454,7 @@ class AppSessionController(
 
     suspend fun selectStore(store: StoreAccount) {
         activeStore = store
-        homeMetrics = null
+        showMetrics(null)
         metricsErrorMessage = null
         webSessionVersion += 1
         accountStore.saveActiveSiteOrigin(store.siteOrigin)
@@ -447,7 +468,7 @@ class AppSessionController(
 
         if (activeStore?.siteOrigin == store.siteOrigin) {
             activeStore = stores.firstOrNull()
-            homeMetrics = null
+            showMetrics(null)
             metricsErrorMessage = null
             webSessionVersion += 1
             accountStore.saveActiveSiteOrigin(activeStore?.siteOrigin)
@@ -467,7 +488,7 @@ class AppSessionController(
     suspend fun loadMetrics() {
         val store = activeStore
         if (store == null) {
-            homeMetrics = null
+            showMetrics(null)
             metricsErrorMessage = null
             return
         }
@@ -476,9 +497,11 @@ class AppSessionController(
         metricsErrorMessage = null
         try {
             val payload = makeMetricsRepository(store).fetchMetrics(store, MetricsRange.LAST_30_DAYS)
-            homeMetrics = payload
+            if (!isStillActive(store)) return
+            showMetrics(payload)
             syncStoreMetadataIfNeeded(store, payload)
         } catch (_: CommeraApiException.Unauthorized) {
+            if (isStillActive(store)) context?.showInSalesWidget(null)
             metricsErrorMessage = "Session expired for ${store.storeName}. Sign in again from the store switcher."
         } catch (e: CommeraApiException.ServerErrors) {
             metricsErrorMessage = e.errors.firstOrNull()?.message ?: "Store returned an error while loading metrics."
@@ -529,7 +552,7 @@ class AppSessionController(
             )
             stores = listOf(account) + stores.filterNot { it.siteOrigin == account.siteOrigin }
             activeStore = account
-            homeMetrics = null
+            showMetrics(null)
             webSessionVersion += 1
             accountStore.saveAccounts(stores)
             accountStore.saveActiveSiteOrigin(account.siteOrigin)

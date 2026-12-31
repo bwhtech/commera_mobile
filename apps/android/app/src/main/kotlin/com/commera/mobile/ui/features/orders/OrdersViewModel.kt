@@ -15,7 +15,7 @@ import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.core.orders.OrdersRepository
 import com.commera.mobile.core.orders.OrdersRepositoryException
 import com.commera.mobile.core.support.CommeraDateParser
-import kotlinx.coroutines.delay
+import com.commera.mobile.ui.components.ToastMessage
 
 data class OrderDayGroup(
     val id: String,
@@ -28,7 +28,6 @@ class OrdersState(
     initialTab: OrderTabFilter = OrderTabFilter.ALL,
 ) {
     var selectedTab by mutableStateOf(initialTab)
-    var searchText by mutableStateOf("")
     var sortOption by mutableStateOf(OrderSortOption.NEWEST)
     var paymentFilter by mutableStateOf(OrderPaymentFilter.ALL)
 
@@ -37,23 +36,27 @@ class OrdersState(
     var isLoading by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
-    var toastMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
     var reloadToken by mutableIntStateOf(0)
         private set
 
-    private var loadedQuery: OrderListQuery? = null
+    private var loadedQuery by mutableStateOf<OrderListQuery?>(null)
     private var loadedStoreOrigin: String? = null
     private var loadGeneration = 0
 
     val query: OrderListQuery
         get() = OrderListQuery(
             tab = selectedTab,
-            search = searchText.trim(),
             sort = sortOption,
             payment = paymentFilter,
         )
 
     val orders: List<OrderListItem> get() = page?.orders ?: emptyList()
+    val hasAllOrders: Boolean get() = page?.let { it.orders.size >= it.total } ?: false
+    val hasDisplayablePage: Boolean
+        get() = page != null && (orders.isNotEmpty() || loadedQuery == null || loadedQuery == query)
+    val hasActiveFilters: Boolean
+        get() = selectedTab != OrderTabFilter.ALL || hasPaymentFilter
     val hasCustomSort: Boolean get() = sortOption != OrderSortOption.NEWEST
     val hasPaymentFilter: Boolean get() = paymentFilter != OrderPaymentFilter.ALL
     val showsDayHeaders: Boolean get() = sortOption.groupsByDay
@@ -82,26 +85,16 @@ class OrdersState(
             return groups
         }
 
-    fun rowCaption(order: OrderListItem): String {
-        if (!showsDayHeaders) return order.dayGroupLabel
-        order.timeLabel?.let { return it }
-        val dt = order.placedDate ?: return ""
-        return if (dt.hour == 0 && dt.minute == 0 && dt.second == 0) "" else CommeraDateParser.timeLabel(dt)
-    }
+    fun rowCaption(order: OrderListItem): String = if (showsDayHeaders) order.clockCaption else order.dayGroupLabel
 
     suspend fun load(
         repository: OrdersRepository,
         storeOrigin: String,
-        debounceSearch: Boolean = true,
     ) {
         val currentQuery = query
         if (loadedStoreOrigin != storeOrigin) {
             page = null
             errorMessage = null
-        }
-
-        if (debounceSearch && loadedQuery != null && loadedQuery?.search != currentQuery.search && page != null) {
-            delay(250)
         }
 
         loadGeneration += 1
@@ -118,7 +111,7 @@ class OrdersState(
         } catch (e: Exception) {
             if (generation != loadGeneration) return
             val msg = formatOrderError(e)
-            if (page == null) errorMessage = msg else toastMessage = msg
+            if (hasDisplayablePage) toast = ToastMessage(msg) else errorMessage = msg
         } finally {
             if (generation == loadGeneration) isLoading = false
         }
@@ -133,8 +126,7 @@ class OrdersState(
         reloadToken += 1
     }
 
-    fun clearSearchAndFilters() {
-        searchText = ""
+    fun clearFilters() {
         selectedTab = OrderTabFilter.ALL
         paymentFilter = OrderPaymentFilter.ALL
     }
@@ -144,6 +136,13 @@ class OrdersState(
         errorMessage = null
     }
 }
+
+val OrderListItem.clockCaption: String
+    get() {
+        timeLabel?.let { return it }
+        val dt = placedDate ?: return ""
+        return if (dt.hour == 0 && dt.minute == 0 && dt.second == 0) "" else CommeraDateParser.timeLabel(dt)
+    }
 
 fun formatOrderError(error: Throwable): String = when (error) {
     is OrdersRepositoryException -> error.userMessage

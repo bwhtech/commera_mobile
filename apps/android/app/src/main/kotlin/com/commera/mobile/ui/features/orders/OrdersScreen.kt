@@ -1,29 +1,22 @@
 package com.commera.mobile.ui.features.orders
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -35,7 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,45 +38,56 @@ import com.commera.mobile.R
 import com.commera.mobile.core.orders.OrderListItem
 import com.commera.mobile.core.orders.OrderTabFilter
 import com.commera.mobile.core.support.CurrencyFormatter
+import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
 import com.commera.mobile.ui.components.IconCircleButton
-import com.commera.mobile.ui.components.LoaderIllustration
-import com.commera.mobile.ui.components.MerchantHairlineDivider
-import com.commera.mobile.ui.components.SearchFieldBar
+import com.commera.mobile.ui.components.QuickAction
+import com.commera.mobile.ui.components.QuickActionsBox
+import com.commera.mobile.ui.components.ScrollEdge
+import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.components.ToastBanner
+import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.navigation.NavOverlayRoute
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrdersScreen(
     state: OrdersState,
-    onSelectOrder: (String) -> Unit,
+    onOpen: (NavOverlayRoute) -> Unit,
+    onOpenSearch: () -> Unit = {},
+    scrollToTop: Flow<Unit> = emptyFlow(),
 ) {
+    val listState = rememberLazyListState()
     val session = LocalAppSession.current
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
     val storeOrigin = session.activeStore?.siteOrigin ?: ""
 
-    var isShowingSortSheet by remember { mutableStateOf(false) }
-    var isShowingPaymentSheet by remember { mutableStateOf(false) }
+    var isShowingFilterSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(storeOrigin, state.query, state.reloadToken) {
         if (session.activeStore != null) {
-            state.load(session.makeOrdersRepository(), storeOrigin, debounceSearch = true)
+            state.load(session.makeOrdersRepository(), storeOrigin)
         }
     }
 
-    LaunchedEffect(state.toastMessage) {
-        if (state.toastMessage != null) {
+    LaunchedEffect(scrollToTop) { scrollToTop.collect { listState.animateScrollToItem(0) } }
+
+    LaunchedEffect(state.toast) {
+        if (state.toast != null) {
             delay(2400)
-            state.toastMessage = null
+            state.toast = null
         }
     }
 
@@ -94,238 +98,220 @@ fun OrdersScreen(
             .statusBarsPadding(),
     ) {
         PullToRefreshBox(
-            isRefreshing = state.isLoading && state.page != null,
+            isRefreshing = state.isLoading && state.hasDisplayablePage,
             onRefresh = {
-                scope.launch { state.load(session.makeOrdersRepository(), storeOrigin, debounceSearch = false) }
+                scope.launch { state.load(session.makeOrdersRepository(), storeOrigin) }
             },
             modifier = Modifier.fillMaxSize(),
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item(key = "header") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CommeraSpacing.xl)
-                            .padding(top = 10.dp, bottom = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = CommeraSpacing.xl, end = 16.dp)
+                        .padding(top = 10.dp, bottom = CommeraSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.xs),
+                ) {
+                    Text(
+                        text = "Orders",
+                        color = colors.ink,
+                        style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-0.6).sp),
+                        modifier = Modifier.weight(1f).asHeading(),
+                    )
+                    IconCircleButton(
+                        contentDescription = "Search orders",
+                        iconRes = R.drawable.ic_commera_search,
+                        onClick = onOpenSearch,
+                    )
+                    IconCircleButton(
+                        contentDescription = "Sort and filter orders",
+                        iconRes = R.drawable.ic_commera_list_filter,
+                        dotDescription = "On".takeIf { state.hasCustomSort || state.hasPaymentFilter },
+                        onClick = { isShowingFilterSheet = true },
+                        modifier = Modifier.testTag("filterOrdersButton"),
+                    )
+                }
+                FilterTabStrip(
+                    tabs = OrderTabFilter.entries,
+                    selectedTab = state.selectedTab,
+                    titleFor = { it.title },
+                    onSelect = {
+                        state.selectedTab = it
+                        scope.launch { listState.scrollToItem(0) }
+                    },
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+                ScrollEdge(listState, colors.paper) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Text(
-                            text = "Orders",
-                            color = colors.ink,
-                            style = MaterialTheme.typography.displaySmall.copy(letterSpacing = (-1.1).sp),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Box {
-                            IconCircleButton(
-                                contentDescription = "Sort orders",
-                                iconRes = R.drawable.ic_commera_arrow_down_up,
-                                onClick = { isShowingSortSheet = true },
-                                modifier = Modifier.testTag("sortOrdersButton"),
-                            )
-                            if (state.hasCustomSort) {
-                                ActiveDot(Modifier.align(Alignment.TopEnd))
-                            }
-                        }
-                        Box {
-                            IconCircleButton(
-                                contentDescription = "Filter orders",
-                                iconRes = R.drawable.ic_commera_list_filter,
-                                onClick = { isShowingPaymentSheet = true },
-                                modifier = Modifier.testTag("filterOrdersButton"),
-                            )
-                            if (state.hasPaymentFilter) {
-                                ActiveDot(Modifier.align(Alignment.TopEnd))
-                            }
-                        }
-                    }
-                }
-
-                item(key = "search") {
-                    SearchFieldBar(
-                        query = state.searchText,
-                        onQueryChange = { state.searchText = it },
-                        placeholder = "Search orders",
-                        modifier = Modifier
-                            .padding(horizontal = CommeraSpacing.xl)
-                            .testTag("ordersSearchField"),
-                    )
-                }
-
-                item(key = "tabs") {
-                    FilterTabStrip(
-                        tabs = OrderTabFilter.entries,
-                        selectedTab = state.selectedTab,
-                        titleFor = { it.title },
-                        onSelect = { state.selectedTab = it },
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
-
-                when {
-                    state.errorMessage != null && state.page == null -> {
-                        item(key = "error") {
-                            OrdersStateNotice(
-                                title = "Couldn't load orders",
-                                message = state.errorMessage.orEmpty(),
-                                actionTitle = "Try again",
-                                onAction = state::retry,
-                            )
-                        }
-                    }
-                    state.page == null -> {
-                        item(key = "loading") {
-                            CommeraLoadingView(
-                                title = "Loading orders",
-                                illustration = LoaderIllustration.ON_THE_MOVE,
-                                modifier = Modifier.padding(top = 40.dp),
-                            )
-                        }
-                    }
-                    state.orders.isEmpty() -> {
-                        item(key = "empty") {
-                            OrdersStateNotice(
-                                title = "No matching orders",
-                                message = "Try clearing your search or status filter.",
-                                actionTitle = "Clear search and filters",
-                                onAction = state::clearSearchAndFilters,
-                            )
-                        }
-                    }
-                    else -> {
-                        state.dayGroups.forEach { group ->
-                            group.label?.let { dayLabel ->
-                                item(key = "group-hdr-${group.id}") {
-                                    Text(
-                                        text = dayLabel,
-                                        color = colors.sub,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier
-                                            .padding(horizontal = CommeraSpacing.xl)
-                                            .padding(top = 14.dp, bottom = 2.dp),
+                        item(key = "top") { Spacer(Modifier.height(1.dp)) }
+                        when {
+                            state.errorMessage != null && !state.hasDisplayablePage -> {
+                                item(key = "error") {
+                                    StateNotice(
+                                        title = "Couldn't load orders",
+                                        message = state.errorMessage.orEmpty(),
+                                        actionTitle = "Try again",
+                                        onAction = state::retry,
                                     )
                                 }
                             }
-                            itemsIndexed(
-                                items = group.orders,
-                                key = { _, o -> "${group.id}-${o.id}" },
-                            ) { idx, order ->
-                                Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
-                                    if (idx > 0) MerchantHairlineDivider()
-                                    OrderRow(
-                                        order = order,
-                                        caption = state.rowCaption(order),
-                                        onClick = { onSelectOrder(order.name) },
+                            !state.hasDisplayablePage -> {
+                                item(key = "loading") {
+                                    CommeraLoadingView(
+                                        title = "Loading orders",
+                                        modifier = Modifier.padding(horizontal = CommeraSpacing.xl, vertical = CommeraSpacing.md),
                                     )
                                 }
                             }
+                            state.orders.isEmpty() -> {
+                                item(key = "empty") {
+                                    if (state.hasActiveFilters) {
+                                        StateNotice(
+                                            title = "No matching orders",
+                                            message = "Try changing your filters.",
+                                            actionTitle = "Clear filters",
+                                            onAction = state::clearFilters,
+                                        )
+                                    } else {
+                                        StateNotice("No orders yet", "New orders will appear here.")
+                                    }
+                                }
+                            }
+                            else -> {
+                                state.dayGroups.forEach { group ->
+                                    group.label?.let { dayLabel ->
+                                        item(key = "group-hdr-${group.id}") {
+                                            Row(
+                                                modifier = Modifier
+                                                    .padding(horizontal = CommeraSpacing.xl)
+                                                    .padding(top = 14.dp, bottom = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = dayLabel,
+                                                    color = colors.ink,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    modifier = Modifier.weight(1f).alignByBaseline().asHeading(),
+                                                )
+                                                if (group != state.dayGroups.last() || state.hasAllOrders) {
+                                                    Text(
+                                                        text = if (group.orders.size == 1) "1 order" else "${group.orders.size} orders",
+                                                        color = colors.sub,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        modifier = Modifier.alignByBaseline(),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    items(
+                                        items = group.orders,
+                                        key = { o -> "${group.id}-${o.id}" },
+                                    ) { order ->
+                                        Column(modifier = Modifier.padding(horizontal = CommeraSpacing.xl)) {
+                                            OrderRow(
+                                                order = order,
+                                                caption = state.rowCaption(order),
+                                                onOpen = onOpen,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "bottom_spacer") {
+                            Spacer(Modifier.height(16.dp))
                         }
                     }
-                }
-
-                item(key = "bottom_spacer") {
-                    Spacer(Modifier.height(108.dp))
                 }
             }
         }
 
         ToastBanner(
-            message = state.toastMessage,
+            toast = state.toast,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 104.dp),
+                .padding(bottom = 16.dp),
         )
     }
 
-    if (isShowingSortSheet) {
-        OrderSortSheet(
-            selected = state.sortOption,
-            onSelect = { state.sortOption = it },
-            onDismiss = { isShowingSortSheet = false },
-        )
-    }
-
-    if (isShowingPaymentSheet) {
-        OrderPaymentFilterSheet(
-            selected = state.paymentFilter,
-            onSelect = { state.paymentFilter = it },
-            onDismiss = { isShowingPaymentSheet = false },
-        )
+    if (isShowingFilterSheet) {
+        OrderFilterSheet(state = state, onDismiss = { isShowingFilterSheet = false })
     }
 }
 
 @Composable
-private fun ActiveDot(modifier: Modifier = Modifier) {
-    val colors = CommeraThemeTokens.colors
-    Box(
-        modifier = modifier
-            .offset(x = (-6).dp, y = 6.dp)
-            .size(9.dp)
-            .clip(CircleShape)
-            .background(colors.brand)
-            .border(1.5.dp, colors.paper, CircleShape),
-    )
-}
-
-@Composable
-private fun OrderRow(
+fun OrderRow(
     order: OrderListItem,
     caption: String,
-    onClick: () -> Unit,
+    onOpen: (NavOverlayRoute) -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val (status, statusColor) = when {
+        order.tabStatus == OrderTabFilter.UNPAID -> order.paymentLabel to colors.bad
+        order.fulfilmentStateKey == "to_fulfil" || order.tabStatus == OrderTabFilter.TO_SHIP -> order.fulfilmentLabel to colors.hot
+        else -> order.fulfilmentLabel to colors.sub
+    }
+    val owesPayment = !order.isPaid && order.tabStatus != OrderTabFilter.UNPAID && order.fulfilmentStateKey != "cancelled"
+    val context = LocalContext.current
+    val actions = listOfNotNull(
+        QuickAction("Ship order", R.drawable.ic_commera_truck) { onOpen(NavOverlayRoute.ShipOrder(order.name)) }.takeIf { order.isReadyToShip },
+        QuickAction("Mark as paid", R.drawable.ic_commera_banknote) {
+            onOpen(NavOverlayRoute.OrderDetail(order.name, isRecordingPayment = true))
+        }.takeIf { order.tabStatus == OrderTabFilter.UNPAID },
+        QuickAction("Copy order number", R.drawable.ic_commera_receipt_text) { context.copyText("order number", order.displayNumber) },
+    )
+    QuickActionsBox(order.displayNumber, actions, onClick = { onOpen(NavOverlayRoute.OrderDetail(order.name)) }) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = CommeraSpacing.md),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
-            Text(
-                text = order.displayNumber,
-                color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            )
-            if (caption.isNotEmpty()) {
+            order.imagePath?.let { AuthenticatedProductImage(path = it, swatchHex = null, modifier = Modifier.size(64.dp), cornerRadius = CommeraRadii.control) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    Text(
+                        text = order.customerName,
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatCompactPrice(order.grandTotal, order.currency),
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
                 Text(
-                    text = "  $caption",
+                    text = order.itemSummary ?: if (order.itemCount == 1) "1 item" else "${order.itemCount} items",
                     color = colors.sub,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                    Text(
+                        text = listOf(order.displayNumber, caption.replace(' ', '\u00A0')).filter { it.isNotEmpty() }.joinToString(" · "),
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = if (owesPayment) "${order.paymentLabel} · $status" else status,
+                        color = statusColor,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = CurrencyFormatter.format(order.grandTotal, order.currency),
-                color = colors.ink,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-            )
         }
-
-        val itemWord = if (order.itemCount == 1) "item" else "items"
-        Text(
-            text = "${order.customerName} · ${order.itemCount} $itemWord",
-            color = colors.ink,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        OrderStatusPills(
-            isPaid = order.isPaid,
-            paymentLabel = order.paymentLabel,
-            fulfilmentStateKey = order.fulfilmentStateKey,
-            fulfilmentLabel = order.fulfilmentLabel,
-        )
     }
 }
 
@@ -342,33 +328,11 @@ fun OrderStatusPills(
         "shipped", "fulfilled", "processing", "in_progress" -> StatusPillTone.BLUE
         "cancelled" -> StatusPillTone.RED
         "returned" -> StatusPillTone.GRAY
+        "to_fulfil" -> StatusPillTone.PEACH
         else -> StatusPillTone.GOLD
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusPill(text = paymentLabel, tone = paymentTone)
         StatusPill(text = fulfilmentLabel, tone = fulfilmentTone)
-    }
-}
-
-@Composable
-private fun OrdersStateNotice(
-    title: String,
-    message: String,
-    actionTitle: String,
-    onAction: () -> Unit,
-) {
-    val colors = CommeraThemeTokens.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CommeraSpacing.xl, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(text = title, color = colors.ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-        Text(text = message, color = colors.sub, style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onAction, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
-            Text(text = actionTitle, color = colors.hot, fontWeight = FontWeight.SemiBold)
-        }
     }
 }

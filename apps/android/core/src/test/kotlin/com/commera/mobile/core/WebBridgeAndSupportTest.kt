@@ -2,6 +2,7 @@ package com.commera.mobile.core
 
 import com.commera.mobile.core.auth.FrappeSiteDiscoveryClient
 import com.commera.mobile.core.auth.SiteDiscoveryException
+import com.commera.mobile.core.networking.CommeraAdminEndpoints
 import com.commera.mobile.core.orders.OrderNumberFormatter
 import com.commera.mobile.core.push.PushRegistrationFormatter
 import com.commera.mobile.core.support.CommeraDateParser
@@ -332,6 +333,7 @@ class WebBridgeAndSupportTest {
         assertEquals("₹1,07,100.00", CurrencyFormatter.format(107100.0, "INR"))
         assertEquals("$128", CurrencyFormatter.formatCompactPrice(128.0, "USD"))
         assertEquals("#1018", OrderNumberFormatter.displayNumber("ORD-01018"))
+        assertTrue(CommeraAdminEndpoints.orders(search = "#1018").queryItems.contains("search" to "1018"))
         assertEquals("01abff", PushRegistrationFormatter.hexToken(byteArrayOf(0x01, 0xAB.toByte(), 0xFF.toByte())))
     }
 }

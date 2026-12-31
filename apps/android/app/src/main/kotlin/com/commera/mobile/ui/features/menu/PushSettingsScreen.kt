@@ -1,14 +1,10 @@
 package com.commera.mobile.ui.features.menu
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,13 +24,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import com.commera.mobile.ui.components.MerchantCard
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.commera.mobile.ui.components.MerchantHairlineDivider
+import com.commera.mobile.ui.components.MerchantSection
+import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesUnderHeader
+import com.commera.mobile.ui.components.switchable
 import com.commera.mobile.ui.features.orders.OrderTopBar
 import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraSpacing
@@ -47,36 +48,63 @@ fun PushSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = session.notificationPreferences
 
-    var notificationsGranted by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= 33) {
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            },
-        )
+    var notificationsGranted by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsGranted = NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        notificationsGranted = granted
-    }
-
+    val scrollState = rememberScrollState()
     Scaffold(
-        containerColor = colors.surface,
+        containerColor = colors.paper,
         topBar = { OrderTopBar(title = "Notification settings", onBack = onBack) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .fadesUnderHeader(scrollState, colors.paper)
+                .verticalScroll(scrollState)
                 .padding(CommeraSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
-            MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+            Text(
+                text = "On this phone",
+                color = colors.sub,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.asHeading(),
+            )
+
+            MerchantSection {
+                Column {
+                    PushValueRow(
+                        title = "Permission",
+                        value = if (notificationsGranted) "Enabled" else "Not enabled",
+                    )
+                    if (!notificationsGranted) {
+                        MerchantHairlineDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable(role = Role.Button) {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                                    )
+                                }
+                                .padding(vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Turn on in phone settings",
+                                color = colors.hot,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                    }
+                }
+            }
+
+            MerchantSection {
                 Column {
                     PushToggleRow(
                         title = "Orders",
@@ -92,51 +120,18 @@ fun PushSettingsScreen(onBack: () -> Unit) {
                 }
             }
 
-            Text(
-                text = "Push delivery",
-                color = colors.sub,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
-            )
-
-            MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
-                Column {
-                    PushValueRow(
-                        title = "Permission",
-                        value = if (notificationsGranted) "Enabled" else "Not enabled",
-                    )
-                    if (!notificationsGranted && Build.VERSION.SDK_INT >= 33) {
-                        MerchantHairlineDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clickable { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                                .padding(vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Enable push notifications",
-                                color = colors.brand,
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-                    }
-                }
-            }
-
             session.activeStore?.let { store ->
                 Text(
-                    text = "Target store",
+                    text = "Store",
                     color = colors.sub,
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = CommeraSpacing.xs),
+                    modifier = Modifier.asHeading(),
                 )
-                MerchantCard(contentPadding = PaddingValues(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.xs)) {
+                MerchantSection {
                     Column {
-                        PushValueRow("Store", store.storeName)
+                        PushValueRow("Name", store.storeName)
                         MerchantHairlineDivider()
-                        PushValueRow("Origin", store.hostDisplay)
+                        PushValueRow("Web address", store.hostDisplay)
                     }
                 }
             }
@@ -155,6 +150,7 @@ private fun PushToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            .switchable(checked, onCheckedChange)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -166,10 +162,10 @@ private fun PushToggleRow(
         )
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = colors.brand,
+                checkedThumbColor = colors.paper,
+                checkedTrackColor = colors.good,
             ),
         )
     }

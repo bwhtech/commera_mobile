@@ -1,6 +1,12 @@
 package com.commera.mobile.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,14 +26,17 @@ import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.AppAppearance
 import com.commera.mobile.ui.theme.CommeraTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,6 +63,20 @@ class ScreenScreenshotsTest {
         session.updateAppearance(appearance)
         runBlocking { session.signInDemoStore() }
         return session
+    }
+
+    @After
+    fun everyControlIsDescribedToScreenReaders() {
+        val undescribed = composeRule.onAllNodes(hasClickAction() and !hasSetTextAction()).fetchSemanticsNodes()
+            .map { it.config }
+            .filterNot { SemanticsProperties.LinkTestMarker in it }
+            .filter { config ->
+                val label = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                    config.getOrNull(SemanticsProperties.Text).orEmpty()
+                label.isEmpty() || (config.getOrNull(SemanticsProperties.Role) == null && label != listOf("Close sheet"))
+            }
+        assertEquals(emptyList<SemanticsConfiguration>(), undescribed)
+        assertTrue(composeRule.onAllNodes(isHeading()).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -195,7 +218,7 @@ class ScreenScreenshotsTest {
             }
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Ship order").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Mark as shipped").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("decShipQty_8901003130").performClick()
         composeRule.onRoot().captureRoboImage(filePath = outputFile("ship_order_multi.png"))

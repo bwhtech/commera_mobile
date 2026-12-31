@@ -1,3 +1,8 @@
 <resources>
     <color name="commera_launcher_bg">#F57519</color>
+    <color name="commera_window">#FFFFFF</color>
+    <color name="commera_shortcut">#FFF0E4</color>
+    <color name="widget_ink">#18191B</color>
+    <color name="widget_sub">#65676D</color>
+    <color name="widget_hot">#B94C07</color>
 </resources>

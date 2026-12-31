@@ -1,6 +1,5 @@
 package com.commera.mobile.ui.features.stores
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AddCircleOutline
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,17 +34,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.ui.components.CommeraMark
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSheetHeader
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
 import kotlinx.coroutines.launch
@@ -59,20 +62,22 @@ fun StoreSwitcherSheet(
     var pendingRemoval by remember { mutableStateOf<StoreAccount?>(null) }
 
     ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.paper,
+        shape = RoundedCornerShape(topStart = CommeraRadii.sheet, topEnd = CommeraRadii.sheet),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CommeraSpacing.xl)
                 .padding(bottom = CommeraSpacing.xxl),
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
         ) {
             MerchantSheetHeader(title = "Stores", onDismiss = onDismiss)
 
-            MerchantCard {
+            MerchantSection {
                 Column {
                     session.stores.forEachIndexed { index, store ->
                         if (index > 0) MerchantHairlineDivider()
@@ -80,7 +85,7 @@ fun StoreSwitcherSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 56.dp)
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     scope.launch {
                                         session.selectStore(store)
                                         onDismiss()
@@ -137,7 +142,7 @@ fun StoreSwitcherSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 onDismiss()
                                 onConnectFrappeStore()
                             }
@@ -145,10 +150,10 @@ fun StoreSwitcherSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.brand)
+                        Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.hot)
                         Text(
-                            text = "Connect Frappe store",
-                            color = colors.brand,
+                            text = "Connect Commera store",
+                            color = colors.hot,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }
@@ -159,7 +164,7 @@ fun StoreSwitcherSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clickable {
+                                .clickable(role = Role.Button) {
                                     scope.launch {
                                         session.signInDemoStore()
                                         onDismiss()
@@ -171,7 +176,7 @@ fun StoreSwitcherSheet(
                         ) {
                             Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = colors.hot)
                             Text(
-                                text = "Try Demo Store",
+                                text = "Try demo store",
                                 color = colors.hot,
                                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             )
@@ -181,13 +186,11 @@ fun StoreSwitcherSheet(
             }
 
             session.activeStore?.let { active ->
-                MerchantCard {
+                MerchantSection {
                     Column {
                         StoreMetadataRow("Location", active.locationName)
                         MerchantHairlineDivider()
                         StoreMetadataRow("Currency", active.currencyCode)
-                        MerchantHairlineDivider()
-                        StoreMetadataRow("Auth", active.authMode.displayLabel)
                     }
                 }
             }
@@ -196,25 +199,32 @@ fun StoreSwitcherSheet(
     }
 
     pendingRemoval?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingRemoval = null },
-            title = { Text("Sign out of ${target.storeName}?") },
-            text = { Text("Clears local Keystore tokens immediately and revokes the OAuth grant in the background.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRemoval = null
-                    session.removeStore(target)
-                }) {
-                    Text("Sign out", color = colors.bad, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRemoval = null }) {
-                    Text("Cancel")
-                }
-            },
-        )
+        SignOutDialog(target, onDismiss = { pendingRemoval = null })
     }
+}
+
+@Composable
+fun SignOutDialog(store: StoreAccount, onDismiss: () -> Unit) {
+    val session = LocalAppSession.current
+    val colors = CommeraThemeTokens.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign out?") },
+        text = { Text("You'll need to sign in again to manage this store.") },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                session.removeStore(store)
+            }) {
+                Text("Sign out", color = colors.bad, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = colors.ink)
+            }
+        },
+    )
 }
 
 @Composable

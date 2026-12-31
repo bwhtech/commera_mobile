@@ -7,7 +7,9 @@ import java.util.Locale
 data class AdminStateLabel(
     val key: String = "",
     val label: String = "",
-)
+) {
+    val fulfilmentLabel: String get() = if (key == "to_fulfil") OrderTabFilter.TO_SHIP.title else label
+}
 
 enum class OrderTabFilter(val apiValue: String?, val title: String) {
     ALL(null, "All"),

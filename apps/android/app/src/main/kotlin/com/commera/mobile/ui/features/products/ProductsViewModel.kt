@@ -2,7 +2,6 @@ package com.commera.mobile.ui.features.products
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.commera.mobile.core.catalog.CatalogRepository
@@ -12,13 +11,13 @@ import com.commera.mobile.core.catalog.ProductListing
 import com.commera.mobile.core.catalog.ProductTabFilter
 import com.commera.mobile.core.catalog.StockAdjustMode
 import com.commera.mobile.core.networking.CommeraApiException
+import com.commera.mobile.ui.components.ToastMessage
 
 @Stable
 class ProductsState(
     initialTab: ProductTabFilter = ProductTabFilter.ALL,
 ) {
     var selectedTab by mutableStateOf(initialTab)
-    var searchText by mutableStateOf("")
     var isListView by mutableStateOf(false)
     var listings by mutableStateOf<List<ProductListing>>(emptyList())
         private set
@@ -27,26 +26,23 @@ class ProductsState(
     var hasLoaded by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
-    var toastMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
 
     private var repository: CatalogRepository? = null
     private var loadedStoreOrigin: String? = null
 
-    val hasSearchQuery: Boolean get() = searchText.trim().isNotEmpty()
+    val showsRows: Boolean get() = !hasLoaded || errorMessage != null || selectedTab.showsSkuRows || isListView
 
-    val searchPrompt: String
-        get() = if (selectedTab.showsSkuRows) "Search product, variant, SKU" else "Search products, colors, sizes"
+    val filteredListings: List<ProductListing> get() = listingsIn(selectedTab)
 
-    val filteredListings: List<ProductListing>
-        get() = listings.filter { listing ->
-            val tabMatches = when (selectedTab) {
-                ProductTabFilter.ALL -> true
-                ProductTabFilter.ACTIVE -> listing.isPublished
-                ProductTabFilter.LOW_STOCK -> listing.lowStockSizes.isNotEmpty()
-                ProductTabFilter.DRAFT -> !listing.isPublished
-            }
-            tabMatches && listing.matches(searchText)
+    fun listingsIn(tab: ProductTabFilter): List<ProductListing> = listings.filter { listing ->
+        when (tab) {
+            ProductTabFilter.ALL -> true
+            ProductTabFilter.ACTIVE -> listing.isPublished
+            ProductTabFilter.LOW_STOCK -> listing.lowStockSizes.isNotEmpty()
+            ProductTabFilter.DRAFT -> !listing.isPublished
         }
+    }
 
     val lowStockSkus: List<FlatInventorySku>
         get() = listings
@@ -54,14 +50,10 @@ class ProductsState(
             .filter { it.isLowStock }
             .sortedWith(compareBy<FlatInventorySku> { it.stock }.thenBy { it.productTitle })
 
-    val filteredLowStockSkus: List<FlatInventorySku>
-        get() = lowStockSkus.filter { it.matchesQuery(searchText) }
-
     val lowStockBannerText: String
         get() {
-            val count = filteredLowStockSkus.size
-            val noun = if (count == 1) "variant" else "variants"
-            return "Showing $count low-stock $noun"
+            val count = lowStockSkus.size
+            return if (count == 1) "1 item low on stock" else "$count items low on stock"
         }
 
     suspend fun load(repo: CatalogRepository, storeOrigin: String?) {
@@ -79,7 +71,7 @@ class ProductsState(
             errorMessage = null
         } catch (e: Exception) {
             val msg = formatCatalogError(e)
-            if (!hasLoaded) errorMessage = msg else toastMessage = msg
+            if (!hasLoaded) errorMessage = msg else toast = ToastMessage(msg)
         } finally {
             isLoading = false
         }
@@ -93,7 +85,7 @@ class ProductsState(
             hasLoaded = true
             errorMessage = null
         } catch (e: Exception) {
-            toastMessage = formatCatalogError(e)
+            toast = ToastMessage(formatCatalogError(e))
         } finally {
             isLoading = false
         }
@@ -117,7 +109,7 @@ class ProductsState(
                 )
             }
         }
-        toastMessage = "Stock updated · ${updated.stock} in stock"
+        toast = ToastMessage("Stock updated · ${updated.stock} in stock", isSuccess = true)
     }
 
     fun setPreviewListingsForTesting(items: List<ProductListing>) {
@@ -144,7 +136,7 @@ class EditProductState(private val initialListingId: String) {
         private set
     var loadErrorMessage by mutableStateOf<String?>(null)
     var errorMessage by mutableStateOf<String?>(null)
-    var toastMessage by mutableStateOf<String?>(null)
+    var toast by mutableStateOf<ToastMessage?>(null)
 
     private var repository: CatalogRepository? = null
 
@@ -218,12 +210,16 @@ class EditProductState(private val initialListingId: String) {
         val repo = repository ?: return
         var current = listing ?: return
         if (!hasChanges) {
-            toastMessage = "No changes to save"
+            toast = ToastMessage("No changes to save")
             return
         }
         val price = draftPrice
         if (price <= 0.0) {
             errorMessage = CatalogRepositoryException.InvalidPrice.userMessage
+            return
+        }
+        if (current.sizes.any { draftStockFor(it.itemCode) < it.stock }) {
+            errorMessage = CatalogRepositoryException.StockDecreaseNotSupported.userMessage
             return
         }
 
@@ -259,7 +255,7 @@ class EditProductState(private val initialListingId: String) {
                 replace(current)
             }
             resetDraft()
-            toastMessage = "Changes saved"
+            toast = ToastMessage("Changes saved", isSuccess = true)
         } catch (e: Exception) {
             errorMessage = formatCatalogError(e)
         } finally {
@@ -278,7 +274,7 @@ class EditProductState(private val initialListingId: String) {
         draftStocks = nextStocks
         replace(updated)
         errorMessage = null
-        toastMessage = "Added $quantity to all ${updated.sizes.size} sizes"
+        toast = ToastMessage("Added $quantity to all ${updated.sizes.size} sizes", isSuccess = true)
     }
 
     private fun resetDraft() {

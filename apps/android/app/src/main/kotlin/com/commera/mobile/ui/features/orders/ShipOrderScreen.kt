@@ -6,16 +6,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,9 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.commera.mobile.R
@@ -55,17 +59,23 @@ import com.commera.mobile.core.orders.OrderShipmentPick
 import com.commera.mobile.core.orders.ShippingCarrier
 import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
+import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
-import com.commera.mobile.ui.components.LoaderIllustration
-import com.commera.mobile.ui.components.MerchantCard
+import com.commera.mobile.ui.components.LoadingLayout
+import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.StateNotice
+import com.commera.mobile.ui.components.announced
+import com.commera.mobile.ui.components.asHeading
+import com.commera.mobile.ui.components.fadesUnderHeader
 import com.commera.mobile.ui.state.LocalAppSession
+import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
-import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.launch
 
 @Composable
 fun ShipOrderScreen(
@@ -96,7 +106,8 @@ fun ShipOrderScreen(
         }
     }
 
-    LaunchedEffect(orderId) {
+    var loadAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(orderId, loadAttempt) {
         if (order == null) {
             try {
                 val loaded = session.makeOrdersRepository().fetchOrder(orderId)
@@ -115,12 +126,14 @@ fun ShipOrderScreen(
     val totalUnitCount = items.sumOf { remainingQuantity(it) }
     val canSubmit = loadedOrder != null && (loadedOrder.canShip || loadedOrder.needsConfirmation) && selectedUnitCount > 0
 
+    val scrollState = rememberScrollState()
     Scaffold(
-        containerColor = colors.surface,
-        topBar = { OrderTopBar(title = "Ship order", onBack = onBack) },
+        modifier = Modifier.imePadding(),
+        containerColor = colors.paper,
+        topBar = { OrderTopBar(title = loadedOrder?.let { "Ship ${it.displayNumber}" } ?: "Ship order", onBack = onBack) },
         bottomBar = {
             if (loadedOrder != null) {
-                Surface(color = colors.surface, modifier = Modifier.fillMaxWidth()) {
+                Surface(color = colors.paper, modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .navigationBarsPadding()
@@ -128,7 +141,7 @@ fun ShipOrderScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         errorMessage?.let { err ->
-                            Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall)
+                            Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
                         }
                         val ctaTitle = when {
                             selectedUnitCount == 0 -> "Select items to ship"
@@ -174,179 +187,192 @@ fun ShipOrderScreen(
             }
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = CommeraSpacing.lg)
-                .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(15.dp),
-        ) {
-            when {
-                loadedOrder != null -> {
-                    OrderHeaderBlock(order = loadedOrder)
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .fadesUnderHeader(scrollState, colors.paper)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = CommeraSpacing.xl)
+                    .padding(top = CommeraSpacing.sm, bottom = CommeraSpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(CommeraSpacing.lg),
+            ) {
+                when {
+                    loadedOrder != null -> {
+                        OrderSummaryBlock(order = loadedOrder)
 
-                    val allSelected = selectedUnitCount == totalUnitCount && totalUnitCount > 0
-                    MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 15.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Package ${loadedOrder.packages.size + 1} ($selectedUnitCount)",
-                                    color = colors.ink,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (items.size > 1 || totalUnitCount > 1) {
+                        val allSelected = selectedUnitCount == totalUnitCount && totalUnitCount > 0
+                        MerchantSection {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Text(
-                                        text = if (allSelected) "Unselect all" else "Select all",
-                                        color = colors.brand,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        modifier = Modifier
-                                            .clickable {
-                                                items.forEach { item ->
-                                                    selectedQuantities[item.id] = if (allSelected) 0 else remainingQuantity(item)
+                                        text = "Package ${loadedOrder.packages.size + 1} ($selectedUnitCount)",
+                                        color = colors.ink,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        modifier = Modifier.weight(1f).asHeading(),
+                                    )
+                                    if (items.size > 1 || totalUnitCount > 1) {
+                                        Text(
+                                            text = if (allSelected) "Unselect all" else "Select all",
+                                            color = colors.hot,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            modifier = Modifier
+                                                .clickable(role = Role.Button) {
+                                                    items.forEach { item ->
+                                                        selectedQuantities[item.id] = if (allSelected) 0 else remainingQuantity(item)
+                                                    }
                                                 }
-                                            }
-                                            .testTag("toggleAllShipItems"),
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .wrapContentHeight()
+                                                .testTag("toggleAllShipItems"),
+                                        )
+                                    }
+                                }
+
+                                items.forEachIndexed { idx, item ->
+                                    if (idx > 0) MerchantHairlineDivider()
+                                    val remaining = remainingQuantity(item)
+                                    val chosen = selectedQuantities[item.id] ?: 0
+                                    ShipPackageItemRow(
+                                        item = item,
+                                        remainingQuantity = remaining,
+                                        selectedQuantity = chosen,
+                                        currency = loadedOrder.currency,
+                                        onToggle = {
+                                            selectedQuantities[item.id] = if (chosen > 0) 0 else remaining
+                                        },
+                                        onChangeQuantity = { newQty ->
+                                            selectedQuantities[item.id] = newQty.coerceIn(0, remaining)
+                                        },
+                                    )
+                                }
+
+                                if (selectedUnitCount in 1 until totalUnitCount) {
+                                    val leftOver = totalUnitCount - selectedUnitCount
+                                    val noun = if (leftOver == 1) "item" else "items"
+                                    MerchantHairlineDivider()
+                                    Text(
+                                        text = "$leftOver $noun will ship later.",
+                                        color = colors.sub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(top = 6.dp),
                                     )
                                 }
                             }
-
-                            items.forEachIndexed { idx, item ->
-                                if (idx > 0) MerchantHairlineDivider()
-                                val remaining = remainingQuantity(item)
-                                val chosen = selectedQuantities[item.id] ?: 0
-                                ShipPackageItemRow(
-                                    item = item,
-                                    remainingQuantity = remaining,
-                                    selectedQuantity = chosen,
-                                    currency = loadedOrder.currency,
-                                    onToggle = {
-                                        selectedQuantities[item.id] = if (chosen > 0) 0 else remaining
-                                    },
-                                    onChangeQuantity = { newQty ->
-                                        selectedQuantities[item.id] = newQty.coerceIn(0, remaining)
-                                    },
-                                )
-                            }
-
-                            if (selectedUnitCount in 1 until totalUnitCount) {
-                                val leftOver = totalUnitCount - selectedUnitCount
-                                val noun = if (leftOver == 1) "item" else "items"
-                                MerchantHairlineDivider()
-                                Text(
-                                    text = "$leftOver $noun will remain unfulfilled for a later shipment.",
-                                    color = colors.sub,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
-                            }
                         }
-                    }
 
-                    OrderShipToCard(addressLines = loadedOrder.shippingAddressLines)
+                        OrderShipToSection(addressLines = loadedOrder.shippingAddressLines)
 
-                    MerchantCard(cornerRadius = 22.dp, contentPadding = PaddingValues(horizontal = 17.dp, vertical = 6.dp)) {
-                        Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 56.dp)
-                                    .clickable { isCarrierMenuOpen = true },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Carrier",
-                                    color = colors.ink,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Box {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(text = carrier.title, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_commera_chevron_down),
-                                            contentDescription = null,
-                                            tint = colors.ink,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = isCarrierMenuOpen,
-                                        onDismissRequest = { isCarrierMenuOpen = false },
-                                    ) {
-                                        ShippingCarrier.entries.forEach { option ->
-                                            DropdownMenuItem(
-                                                text = { Text(option.title) },
-                                                onClick = {
-                                                    carrier = option
-                                                    isCarrierMenuOpen = false
-                                                },
+                        MerchantSection {
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 56.dp)
+                                        .clickable(role = Role.DropdownList) { isCarrierMenuOpen = true },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Carrier",
+                                        color = colors.ink,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Box {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(text = carrier.title, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_commera_chevron_down),
+                                                contentDescription = null,
+                                                tint = colors.ink,
+                                                modifier = Modifier.size(16.dp),
                                             )
+                                        }
+                                        DropdownMenu(
+                                            expanded = isCarrierMenuOpen,
+                                            onDismissRequest = { isCarrierMenuOpen = false },
+                                        ) {
+                                            ShippingCarrier.entries.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = { Text(option.title) },
+                                                    onClick = {
+                                                        carrier = option
+                                                        isCarrierMenuOpen = false
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
 
-                            MerchantHairlineDivider()
+                                MerchantHairlineDivider()
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 56.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-                            ) {
-                                Text(
-                                    text = "Tracking",
-                                    color = colors.ink,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                                    if (trackingNumber.isEmpty()) {
-                                        Text(
-                                            text = "Optional",
-                                            color = colors.sub.copy(alpha = 0.65f),
-                                            style = MaterialTheme.typography.bodyLarge,
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 56.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+                                ) {
+                                    Text(
+                                        text = "Tracking",
+                                        color = colors.ink,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .background(colors.light, RoundedCornerShape(CommeraRadii.control))
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        if (trackingNumber.isEmpty()) {
+                                            Text(
+                                                text = "Optional",
+                                                color = colors.sub,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = trackingNumber,
+                                            onValueChange = { trackingNumber = it },
+                                            singleLine = true,
+                                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                                color = colors.ink,
+                                            ),
+                                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                                            cursorBrush = SolidColor(colors.brand),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .semantics { contentDescription = "Tracking number" }
+                                                .testTag("trackingNumberField"),
                                         )
                                     }
-                                    BasicTextField(
-                                        value = trackingNumber,
-                                        onValueChange = { trackingNumber = it },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                            color = colors.ink,
-                                            textAlign = TextAlign.End,
-                                        ),
-                                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                                        cursorBrush = SolidColor(colors.brand),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("trackingNumberField"),
-                                    )
                                 }
                             }
                         }
                     }
-                }
-                loadErrorMessage != null -> {
-                    Text(text = loadErrorMessage.orEmpty(), color = colors.bad)
-                }
-                else -> {
-                    CommeraLoadingView(
-                        title = "Loading order",
-                        illustration = LoaderIllustration.ON_THE_MOVE,
-                        modifier = Modifier.padding(top = 60.dp),
-                    )
+                    loadErrorMessage != null -> {
+                        StateNotice("Couldn't load order", loadErrorMessage.orEmpty(), "Try again") {
+                            loadErrorMessage = null
+                            loadAttempt += 1
+                        }
+                    }
+                    else -> {
+                        CommeraLoadingView(
+                            title = "Loading order",
+                            layout = LoadingLayout.CARDS,
+                        )
+                    }
                 }
             }
+            BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -378,7 +404,7 @@ private fun ShipPackageItemRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onToggle),
+                .toggleable(isSelected, role = Role.Checkbox) { onToggle() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -390,7 +416,7 @@ private fun ShipPackageItemRow(
                         if (isSelected) {
                             Modifier.background(colors.ink)
                         } else {
-                            Modifier.border(1.6.dp, colors.sub.copy(alpha = 0.45f), CircleShape)
+                            Modifier.border(1.6.dp, colors.sub.copy(alpha = 0.8f), CircleShape)
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -398,7 +424,7 @@ private fun ShipPackageItemRow(
                 if (isSelected) {
                     Icon(
                         painter = painterResource(R.drawable.ic_commera_check),
-                        contentDescription = "Selected",
+                        contentDescription = null,
                         tint = colors.paper,
                         modifier = Modifier.size(13.dp),
                     )
@@ -411,7 +437,7 @@ private fun ShipPackageItemRow(
                 modifier = Modifier
                     .size(50.dp)
                     .alpha(if (isSelected) 1f else 0.48f),
-                cornerRadius = 12.dp,
+                cornerRadius = CommeraRadii.control,
             )
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -419,21 +445,20 @@ private fun ShipPackageItemRow(
                     text = item.title,
                     color = if (isSelected) colors.ink else colors.sub,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val qtyText = if (remainingQuantity > 1) {
-                    "${if (isSelected) selectedQuantity else 0} of $remainingQuantity"
+                    val count = "${if (isSelected) selectedQuantity else 0}\u00A0of\u00A0$remainingQuantity"
+                    if (isSelected) "${CurrencyFormatter.format(displayAmount, currency)} · $count" else count
                 } else {
-                    "Qty $remainingQuantity"
+                    "Qty\u00A0$remainingQuantity"
                 }
                 val subtitle = item.variantLabel?.let { "$it · $qtyText" } ?: qtyText
                 Text(
                     text = subtitle,
                     color = colors.sub,
                     style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -441,14 +466,14 @@ private fun ShipPackageItemRow(
         if (remainingQuantity > 1 && isSelected) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CommeraRadii.control))
                     .background(colors.light),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 32.dp, height = 34.dp)
-                        .clickable { onChangeQuantity(selectedQuantity - 1) }
+                        .size(48.dp)
+                        .clickable(role = Role.Button) { onChangeQuantity(selectedQuantity - 1) }
                         .testTag("decShipQty_${item.itemCode}"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -466,12 +491,12 @@ private fun ShipPackageItemRow(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
-                    modifier = Modifier.padding(horizontal = 6.dp),
+                    modifier = Modifier.padding(horizontal = 2.dp),
                 )
                 Box(
                     modifier = Modifier
-                        .size(width = 32.dp, height = 34.dp)
-                        .clickable(enabled = selectedQuantity < remainingQuantity) {
+                        .size(48.dp)
+                        .clickable(role = Role.Button, enabled = selectedQuantity < remainingQuantity) {
                             onChangeQuantity(min(remainingQuantity, selectedQuantity + 1))
                         }
                         .testTag("incShipQty_${item.itemCode}"),

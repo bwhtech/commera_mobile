@@ -94,9 +94,13 @@ data class OrderListItem(
     val carrier: String? = null,
     val trackingNumber: String? = null,
     val itemSummary: String? = null,
+    val imagePath: String? = null,
     val deliveryNotes: List<String> = emptyList(),
 ) {
     val id: String get() = name
+
+    val isReadyToShip: Boolean
+        get() = fulfilmentStateKey == "to_fulfil" || fulfilmentStateKey == "partly_fulfilled"
 
     val isShippedOrClosed: Boolean
         get() = tabStatus == OrderTabFilter.SHIPPED || tabStatus == OrderTabFilter.CLOSED
@@ -149,9 +153,11 @@ object OrderListItemSerializer : KSerializer<OrderListItem> {
             paymentStateKey = payment.key,
             paymentLabel = OrderPaymentKey.pillLabel(payment.key, payment.label),
             fulfilmentStateKey = state.key,
-            fulfilmentLabel = state.label,
+            fulfilmentLabel = state.fulfilmentLabel,
             tabStatus = OrderTabFilter.resolve(state.key, payment.key),
             paymentMethod = obj.lossyNonEmptyString("payment_method"),
+            itemSummary = obj.lossyNonEmptyString("item_summary"),
+            imagePath = obj.lossyNonEmptyString("image"),
             deliveryNotes = obj.lossyStringList("deliveries"),
         )
     }
@@ -401,7 +407,7 @@ object OrderDetailSerializer : KSerializer<OrderDetail> {
             paymentStateKey = payment.key,
             paymentLabel = OrderPaymentKey.pillLabel(payment.key, payment.label),
             fulfilmentStateKey = state.key,
-            fulfilmentLabel = state.label,
+            fulfilmentLabel = state.fulfilmentLabel,
             tabStatus = OrderTabFilter.resolve(state.key, payment.key),
             shippingAddressLines = addressLines,
             items = items,
