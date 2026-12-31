@@ -178,7 +178,7 @@ struct LiveRepositoriesTests {
         #expect(payload.metric(for: .totalSales)?.label == "Revenue")
         #expect(payload.metric(for: .totalSales)?.days?.map(\.label) == ["Sep", "Oct", "Nov", "Dec"])
         #expect(payload.metric(for: .orders)?.days?.last?.formattedValue == revenue.months.last?.orders.formatted(.number))
-        #expect(payload.metric(for: .conversion)?.series.isEmpty == true)
+        #expect(payload.metric(for: .conversion)?.series.count == payload.metric(for: .totalSales)?.series.count)
         #expect(payload.metrics.allSatisfy { $0.priorSeries.isEmpty })
         #expect(payload.salesToday == revenue.months.last?.revenue)
         #expect(payload.axisLabels == ["Sep", "Oct", "Nov", "Dec"])
@@ -187,6 +187,49 @@ struct LiveRepositoriesTests {
         #expect(fallback.attention.unpaidOrders == 0)
         #expect(fallback.attention.ordersToShip == 2)
         #expect(fallback.salesToday == nil)
+    }
+
+    @Test("Home figures for today and the last 7 days come from the daily values")
+    func showsShorterRanges() throws {
+        let months = (1 ... 30).map { AdminRevenueMonth(month: "\($0)", label: "Day \($0)", revenue: Double($0 * 10), orders: $0) }
+        let report = AdminRevenueReport(currency: "USD", months: months, revenueTotal: 4650, revenuePrevious: 0, ordersTotal: 465, ordersPrevious: 0)
+        let overview = AdminOverviewResponse(currency: "USD", windowDays: 30, stats: [
+            AdminOverviewStat(key: "revenue", label: "Revenue", value: 4650, format: "currency", delta: 12, note: nil),
+            AdminOverviewStat(key: "products_live", label: "Products live", value: 9, format: "number", delta: nil, note: nil)
+        ], runningLowTotal: 2, needsAttentionTotal: 0)
+        let month = LiveMetricsRepository.composePayload(store: .formaHomeDemo, range: .last30Days, overview: overview, topProducts: nil, revenueReport: report)
+
+        let visitDays = (1 ... 30).map { #"{"label":"Day \#($0)","sessions":\#($0)}"# }.joined(separator: ",")
+        let visits = try JSONDecoder().decode(
+            AdminStorefrontReport.self,
+            from: Data(#"{"stats":{"sessions":{"value":465,"previous":310}},"sessions_by_month":[\#(visitDays)]}"#.utf8)
+        )
+        let withVisits = LiveMetricsRepository.composePayload(
+            store: .formaHomeDemo, range: .last30Days, overview: overview, topProducts: nil, revenueReport: report, visitsReport: visits
+        )
+        #expect(withVisits.metrics.map(\.label) == ["Revenue", "Orders", "Average order", "Visits"])
+        #expect(withVisits.metrics.allSatisfy { $0.series.count == 30 && $0.days?.count == 30 })
+        #expect(withVisits.metric(for: .sessions)?.deltaPercent == 50)
+        #expect(withVisits.showing(.today).metric(for: .sessions)?.formattedValue == "30")
+        #expect(withVisits.metric(for: .conversion)?.days?.last?.value == 10)
+
+        let week = month.showing(.last7Days)
+        #expect(week.metric(for: .totalSales)?.value == 1890)
+        #expect(week.metric(for: .totalSales)?.deltaPercent == 35)
+        #expect(week.metric(for: .orders)?.formattedValue == "189")
+        #expect(week.metric(for: .conversion)?.value == 10)
+        #expect(week.metric(for: .conversion)?.deltaPercent == 0)
+        #expect(week.metrics.map(\.label) == ["Revenue", "Orders", "Average order", "Products live"])
+        #expect(week.metric(for: .sessions) == month.metric(for: .sessions))
+        #expect(week.axisLabels == ["Day 24", "Day 26", "Day 28", "Day 30"])
+
+        let today = month.showing(.today)
+        #expect(today.metric(for: .totalSales)?.value == 300)
+        #expect(today.metric(for: .totalSales)?.series.count == 7)
+        #expect(month.showing(.last30Days) == month)
+
+        let withoutDays = LiveMetricsRepository.composePayload(store: .formaHomeDemo, range: .last30Days, overview: overview, topProducts: nil)
+        #expect(withoutDays.showing(.today) == withoutDays)
     }
 
     @Test("TopProductMetric stays backwards compatible without image_path")

@@ -10,6 +10,8 @@ struct HomeView: View {
     @Environment(NotificationsViewModel.self) private var notifications
     @ScaledMetric(relativeTo: .largeTitle) private var totalSize = 44
 
+    @AppStorage("commera.homeRange") private var range = MetricsRange.last30Days
+
     let onOpenStoreSwitcher: () -> Void
     var onOpenOrders: (OrderTabFilter) -> Void = { _ in }
     var onOpenProducts: (ProductTabFilter) -> Void = { _ in }
@@ -23,9 +25,12 @@ struct HomeView: View {
     @State private var selectedDayIndex: Int?
     @State private var actionAfterNotifications: (() -> Void)?
 
+    private var payload: HomeMetricsPayload? {
+        sessionStore.homeMetrics?.showing(range)
+    }
+
     private var activeMetric: MetricSummary? {
-        sessionStore.homeMetrics?.metric(for: sessionStore.selectedMetricKind)
-            ?? sessionStore.homeMetrics?.metrics.first
+        payload?.metric(for: sessionStore.selectedMetricKind) ?? payload?.metrics.first
     }
 
     private var selectedDay: MetricDay? {
@@ -34,8 +39,8 @@ struct HomeView: View {
     }
 
     private var secondaryMetrics: [MetricSummary] {
-        guard let allMetrics = sessionStore.homeMetrics?.metrics, let activeMetric else { return [] }
-        return allMetrics.filter { $0.kind != activeMetric.kind && $0.label != "Low stock" }
+        guard let allMetrics = payload?.metrics, let activeMetric else { return [] }
+        return allMetrics.filter { $0.kind != activeMetric.kind }
     }
 
     var body: some View {
@@ -83,7 +88,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let payload = sessionStore.homeMetrics, let activeMetric {
+        if let payload, let activeMetric {
             salesSection(payload: payload, activeMetric: activeMetric)
 
             VStack(alignment: .leading, spacing: CommeraTheme.Spacing.sm) {
@@ -151,12 +156,12 @@ struct HomeView: View {
                 Text(activeMetric.label)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(CommeraTheme.Colors.sub)
+                    .id(activeMetric.kind)
+                    .transition(.metricSwap)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 if !activeMetric.series.isEmpty {
-                    Text(selectedDay?.label ?? payload.range.displayLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(CommeraTheme.Colors.sub)
+                    rangeMenu(payload: payload)
                 }
             }
 
@@ -170,7 +175,9 @@ struct HomeView: View {
                     .contentTransition(.numericText())
 
                 TrendBadgeView(deltaPercent: activeMetric.deltaPercent)
-                    .opacity(selectedDay == nil ? 1 : 0)
+                    .opacity(selectedDay == nil && payload.range != .today ? 1 : 0)
+                    .id(activeMetric.kind)
+                    .transition(.metricSwap)
             }
 
             if !activeMetric.series.isEmpty {
@@ -194,7 +201,7 @@ struct HomeView: View {
                             .padding(.horizontal, CommeraTheme.Spacing.md)
                     }
 
-                    MetricTileButton(metric: metric) {
+                    MetricTileButton(metric: metric, showsTrend: payload.range == .last30Days || payload.range == .last7Days && metric.days != nil) {
                         selectMetric(metric.kind)
                     }
                     .padding(.bottom, typeSize.isAccessibilitySize ? CommeraTheme.Spacing.md : 0)
@@ -204,6 +211,32 @@ struct HomeView: View {
             .padding(.top, CommeraTheme.Spacing.xs)
         }
         .merchantSection()
+    }
+
+    private func rangeMenu(payload: HomeMetricsPayload) -> some View {
+        Menu {
+            Picker("Period", selection: $range.animation(.snappy)) {
+                ForEach(MetricsRange.homeChoices) { choice in
+                    Text(choice.displayLabel).tag(choice)
+                }
+            }
+        } label: {
+            HStack(spacing: CommeraTheme.Spacing.xs) {
+                Text(selectedDay?.label ?? payload.range.displayLabel)
+                    .font(.subheadline)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .opacity(selectedDay == nil && activeMetric?.days != nil ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(CommeraTheme.Colors.sub)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .disabled(activeMetric?.days == nil)
+        .sensoryFeedback(.selection, trigger: range)
     }
 
     // MARK: Top products
@@ -253,6 +286,13 @@ struct HomeView: View {
             sessionStore.selectedMetricKind = kind
         }
     }
+}
+
+private extension AnyTransition {
+    static let metricSwap = asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.08)),
+        removal: .opacity.animation(.easeOut(duration: 0.08))
+    )
 }
 
 #Preview {

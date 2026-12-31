@@ -15,24 +15,23 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
         case .last30Days: ["Nov 15", "Nov 25", "Dec 5", "Dec 14"]
         }
 
-        let (sales, salesDelta, orders, ordersDelta, sessions, sessionsDelta, conversion, conversionDelta):
-            (Double, Double, Int, Double, Int, Double, Double, Double) = switch range {
-        case .today:
-            (4286.50 * scale, 18.6, Int(round(38 * scale)), 12.0, Int(round(1248 * scale)), 8.4, 3.05, 3.2)
-        case .yesterday:
-            (5621.00 * scale, 6.5, Int(round(52 * scale)), 4.0, Int(round(1721 * scale)), 8.0, 3.02, -3.7)
-        case .last7Days:
-            (32856.00 * scale, 12.4, Int(round(302 * scale)), 8.0, Int(round(10413 * scale)), 11.0, 2.90, -2.7)
-        case .last30Days:
-            (128420.00 * scale, 23.8, Int(round(1142 * scale)), 16.0, Int(round(36405 * scale)), 12.0, 3.14, 3.6)
+        let (sales, salesDelta, orders, ordersDelta): (Double, Double, Int, Double) = switch range {
+        case .today: (4286.50 * scale, 18.6, Int(round(38 * scale)), 12.0)
+        case .yesterday: (5621.00 * scale, 6.5, Int(round(52 * scale)), 4.0)
+        case .last7Days: (32856.00 * scale, 12.4, Int(round(302 * scale)), 8.0)
+        case .last30Days: (128420.00 * scale, 23.8, Int(round(1142 * scale)), 16.0)
         }
+        let visits = Int(round(36405 * scale))
+        let attention = isSecondaryStore
+            ? AttentionCounts(ordersToShip: 3, unpaidOrders: 1, lowStock: 4)
+            : AttentionCounts(ordersToShip: 6, unpaidOrders: 2, lowStock: 5)
 
         let rangeSeed = Double(MetricsRange.allCases.firstIndex(of: range) ?? 0) * 4.0 + (isSecondaryStore ? 3.0 : 0.0)
 
         let metrics = [
             MetricSummary(
                 kind: .totalSales,
-                label: "Total sales",
+                label: "Revenue",
                 value: sales,
                 formattedValue: sales.formatted(.storeCurrency(store.currencyCode)),
                 deltaPercent: salesDelta,
@@ -52,29 +51,15 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
             ),
             MetricSummary(
                 kind: .sessions,
-                label: "Sessions",
-                value: Double(sessions),
-                formattedValue: sessions.formatted(.number),
-                deltaPercent: sessionsDelta,
+                label: "Visits",
+                value: Double(visits),
+                formattedValue: visits.formatted(.number),
+                deltaPercent: 12.0,
                 series: Self.makeSeries(seed: rangeSeed + 2, prior: false),
-                priorSeries: Self.makeSeries(seed: rangeSeed + 2, prior: true),
-                days: Self.makeDays(seed: rangeSeed + 2, total: Double(sessions)) { Int($0.rounded()).formatted(.number) }
-            ),
-            MetricSummary(
-                kind: .conversion,
-                label: "Conversion",
-                value: conversion,
-                formattedValue: "\((conversion / 100.0).formatted(.percent.precision(.fractionLength(2))))",
-                deltaPercent: conversionDelta,
-                series: Self.makeSeries(seed: rangeSeed + 3, prior: false),
-                priorSeries: Self.makeSeries(seed: rangeSeed + 3, prior: true),
-                days: Self.makeDays(seed: rangeSeed + 3, total: conversion * 30) { ($0 / 100).formatted(.percent.precision(.fractionLength(2))) }
+                priorSeries: [],
+                days: Self.makeDays(seed: rangeSeed + 2, total: Double(visits)) { Int($0.rounded()).formatted(.number) }
             )
-        ]
-
-        let attention = isSecondaryStore
-            ? AttentionCounts(ordersToShip: 3, unpaidOrders: 1, lowStock: 4)
-            : AttentionCounts(ordersToShip: 6, unpaidOrders: 2, lowStock: 5)
+        ].withAverageOrder(currency: store.currencyCode)
 
         let units: [Int] = switch range {
         case .today: [12, 9, 8]
@@ -103,15 +88,15 @@ public struct DemoMetricsRepository: MetricsRepositoryProtocol {
             metrics: metrics,
             attention: attention,
             topProducts: topProducts,
-            salesToday: 4286.50 * scale
+            salesToday: metrics[0].days?.last?.value
         )
     }
 
     private static func makeDays(seed: Double, total: Double, format: (Double) -> String) -> [MetricDay] {
-        let series = makeSeries(seed: seed, prior: false)
+        let series = makeSeries(seed: seed, prior: false).map { $0 + 60 }
         let sum = series.reduce(0, +)
         return series.enumerated().map { index, value in
-            MetricDay(label: index < 16 ? "Nov \(index + 15)" : "Dec \(index - 15)", formattedValue: format(total * value / sum))
+            MetricDay(label: index < 16 ? "Nov \(index + 15)" : "Dec \(index - 15)", value: total * value / sum, formattedValue: format(total * value / sum))
         }
     }
 
