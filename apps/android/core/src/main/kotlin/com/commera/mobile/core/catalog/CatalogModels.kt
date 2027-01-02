@@ -600,7 +600,7 @@ sealed class CatalogRepositoryException(message: String) : Exception(message) {
     data object InvalidPrice : CatalogRepositoryException("Price must be greater than zero.")
     data object InvalidQuantity : CatalogRepositoryException("Enter a quantity greater than zero.")
     data object StockDecreaseNotSupported :
-        CatalogRepositoryException("Lowering stock below current count requires desktop Stock Reconciliation.")
+        CatalogRepositoryException("Stock can only be increased from the app. Use Stock count on the web dashboard to lower it.")
 
     data class StockChanged(val stock: Int) :
         CatalogRepositoryException("Stock changed to $stock while you were editing. Open the product again and check the count.")

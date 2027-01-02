@@ -25,7 +25,7 @@ struct OrderSummaryView: View {
             }
             .foregroundStyle(CommeraTheme.Colors.ink)
 
-            if ["cancelled", "returned"].contains(order.fulfilmentStateKey) {
+            if ["cancelled", "returned", "partially_returned", "Closed"].contains(order.fulfilmentStateKey) || order.fulfilmentStateKey.hasPrefix("gift_card") {
                 OrderStatusPillsView(
                     isPaid: order.isPaid,
                     paymentLabel: order.paymentLabel,

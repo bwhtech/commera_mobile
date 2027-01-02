@@ -124,7 +124,7 @@ fun MenuScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         Text(
-                            text = "Store details",
+                            text = "Switch store",
                             color = colors.sub,
                             style = MaterialTheme.typography.bodyMedium,
                         )

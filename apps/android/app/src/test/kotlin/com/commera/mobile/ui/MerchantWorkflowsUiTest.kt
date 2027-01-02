@@ -550,7 +550,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithText("Keep editing").performClick()
         composeRule.onNodeWithText("9").performTextReplacement("4")
         composeRule.onNodeWithTag("saveProductChangesButton").performClick()
-        composeRule.onNodeWithText("Lowering stock", substring = true).assertExists()
+        composeRule.onNodeWithText("Use Stock count", substring = true).assertExists()
         assertEquals(145.0, runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }.price, 0.01)
         composeRule.onNodeWithText("4").performTextReplacement("9")
         composeRule.onNodeWithTag("addToAllButton").performScrollTo().performClick()

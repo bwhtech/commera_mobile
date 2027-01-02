@@ -24,9 +24,9 @@ public enum CommeraAPIError: LocalizedError, Sendable, Equatable {
         case .serverErrors(429, _), .unexpectedStatusCode(429):
             "Too many requests. Wait a minute and try again."
         case .serverErrors(let statusCode, let errors):
-            errors.first?.message ?? "The store returned HTTP \(statusCode)."
+            errors.first?.message ?? "Your store had a problem (error \(statusCode)). Try again in a minute."
         case .unexpectedStatusCode(let statusCode):
-            "The store returned HTTP \(statusCode)."
+            "Your store had a problem (error \(statusCode)). Try again in a minute."
         case .decodingFailed:
             "The store sent a response this app could not read."
         case .encodingFailed:

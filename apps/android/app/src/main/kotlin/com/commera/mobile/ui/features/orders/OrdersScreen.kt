@@ -355,7 +355,7 @@ fun OrderStatusPills(
         "delivered", "closed" -> StatusPillTone.GREEN
         "shipped", "fulfilled", "processing", "in_progress" -> StatusPillTone.BLUE
         "cancelled" -> StatusPillTone.RED
-        "returned" -> StatusPillTone.GRAY
+        "returned", "partially_returned", "Closed" -> StatusPillTone.GRAY
         "to_fulfil" -> StatusPillTone.PEACH
         else -> StatusPillTone.GOLD
     }

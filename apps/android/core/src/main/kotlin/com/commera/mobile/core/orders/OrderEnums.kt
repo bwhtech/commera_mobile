@@ -8,7 +8,7 @@ data class AdminStateLabel(
     val key: String = "",
     val label: String = "",
 ) {
-    val fulfilmentLabel: String get() = if (key == "to_fulfil") OrderTabFilter.TO_SHIP.title else label
+    val fulfilmentLabel: String get() = if (label == "To fulfil") OrderTabFilter.TO_SHIP.title else label
 }
 
 enum class OrderTabFilter(val apiValue: String?, val title: String) {
@@ -22,7 +22,7 @@ enum class OrderTabFilter(val apiValue: String?, val title: String) {
 
     companion object {
         fun resolve(stateKey: String, paymentKey: String): OrderTabFilter = when (stateKey) {
-            "cancelled", "returned", "delivered", "closed" -> CLOSED
+            "cancelled", "returned", "partially_returned", "delivered", "Closed", "closed", "gift_card_sent", "gift_card_disabled" -> CLOSED
             "shipped", "fulfilled" -> SHIPPED
             "awaiting_payment" -> UNPAID
             else -> if (paymentKey == "pending") UNPAID else TO_SHIP

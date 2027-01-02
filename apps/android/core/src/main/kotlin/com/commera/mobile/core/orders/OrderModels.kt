@@ -405,7 +405,7 @@ object OrderDetailSerializer : KSerializer<OrderDetail> {
             email = obj.lossyNonEmptyString("email"),
             phone = obj.lossyNonEmptyString("phone"),
             placedDate = placedDate,
-            grandTotal = obj.lossyDouble("grand_total", 0.0),
+            grandTotal = obj.lossyDouble("payable_total", obj.lossyDouble("grand_total", 0.0)),
             paidAmount = obj.lossyDouble("paid_amount", 0.0),
             currency = obj.lossyNonEmptyString("currency") ?: "USD",
             isPaid = isPaid,

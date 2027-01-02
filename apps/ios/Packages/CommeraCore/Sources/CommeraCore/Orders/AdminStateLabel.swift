@@ -11,6 +11,6 @@ public struct AdminStateLabel: Codable, Sendable, Equatable, Hashable {
     }
 
     public var fulfilmentLabel: String {
-        key == "to_fulfil" ? OrderTabFilter.toShip.title : label
+        label == "To fulfil" ? OrderTabFilter.toShip.title : label
     }
 }

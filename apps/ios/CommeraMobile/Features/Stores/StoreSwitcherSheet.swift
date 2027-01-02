@@ -63,13 +63,6 @@ struct StoreSwitcherSheet: View {
                     }
                     .accessibilityIdentifier("connectFrappeStoreButton")
                 }
-
-                if let activeStore = sessionStore.activeStore {
-                    Section("Current store") {
-                        LabeledContent("Location", value: activeStore.locationName)
-                        LabeledContent("Currency", value: activeStore.currencyCode)
-                    }
-                }
             }
             .navigationTitle("Stores")
             .navigationBarTitleDisplayMode(.inline)

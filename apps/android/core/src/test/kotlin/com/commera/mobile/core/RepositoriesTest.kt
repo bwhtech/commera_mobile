@@ -12,8 +12,10 @@ import com.commera.mobile.core.metrics.MetricsRange
 import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.networking.CommeraApiClient
 import com.commera.mobile.core.networking.CommeraClientConfiguration
+import com.commera.mobile.core.orders.AdminStateLabel
 import com.commera.mobile.core.orders.DeliveryCollectionOption
 import com.commera.mobile.core.orders.LiveOrdersRepository
+import com.commera.mobile.core.orders.OrderDetail
 import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.orders.OrderShipmentPick
@@ -338,5 +340,21 @@ class RepositoriesTest {
         assertTrue(pkg1.isHeld)
         assertTrue(pkg2.isHeld)
         assertEquals("On hold", pkg2.statusLabel)
+    }
+
+    @Test
+    fun `an order owes its rounded total`() {
+        fun due(totals: String) = CommeraJson.codec.decodeFromString<OrderDetail>("""{"name":"SO-1","paid_amount":500,$totals}""").amountDue
+        assertEquals(1000.0, due(""""grand_total":1500.4,"payable_total":1500"""), 0.001)
+        assertEquals(1000.4, due(""""grand_total":1500.4"""), 0.001)
+    }
+
+    @Test
+    fun `finished orders are never filed as still to ship`() {
+        for (key in listOf("partially_returned", "gift_card_sent", "gift_card_disabled", "Closed")) {
+            assertEquals(OrderTabFilter.CLOSED, OrderTabFilter.resolve(key, "paid"))
+        }
+        assertEquals("To prepare", AdminStateLabel("to_fulfil", "To prepare").fulfilmentLabel)
+        assertEquals("To ship", AdminStateLabel("to_fulfil", "To fulfil").fulfilmentLabel)
     }
 }

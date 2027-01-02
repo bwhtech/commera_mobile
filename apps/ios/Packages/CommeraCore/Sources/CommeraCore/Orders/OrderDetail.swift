@@ -88,6 +88,7 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
         case state
         case currency
         case grandTotal = "grand_total"
+        case payableTotal = "payable_total"
         case isCOD = "is_cod"
         case paymentState = "payment_state"
         case paidAmount = "paid_amount"
@@ -119,7 +120,7 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
             email: container.lossyNonEmptyString(forKey: .email),
             phone: container.lossyNonEmptyString(forKey: .phone),
             placedDate: placedDate,
-            grandTotal: container.lossyDouble(forKey: .grandTotal),
+            grandTotal: container.lossyDoubleIfPresent(forKey: .payableTotal) ?? container.lossyDouble(forKey: .grandTotal),
             paidAmount: container.lossyDouble(forKey: .paidAmount),
             currency: container.lossyNonEmptyString(forKey: .currency) ?? "USD",
             isPaid: isPaid,

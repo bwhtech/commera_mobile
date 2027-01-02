@@ -50,6 +50,26 @@ struct LiveAdminDecodingTests {
         #expect(page.count(for: .unpaid) == 0)
     }
 
+    @Test("An order owes its rounded total")
+    func owesRoundedTotal() throws {
+        func due(_ totals: String) throws -> Double {
+            try decoder.decode(OrderDetail.self, from: Data(#"{"name":"SO-1","paid_amount":500,\#(totals)}"#.utf8)).amountDue
+        }
+        #expect(try due(#""grand_total":1500.4,"payable_total":1500"#) == 1000)
+        #expect(try abs(due(#""grand_total":1500.4"#) - 1000.4) < 0.001)
+    }
+
+    @Test("Finished orders are never filed as still to ship", arguments: ["partially_returned", "gift_card_sent", "gift_card_disabled", "Closed"])
+    func finishedOrdersAreClosed(stateKey: String) {
+        #expect(OrderTabFilter.resolve(stateKey: stateKey, paymentKey: "paid") == .closed)
+    }
+
+    @Test("Pickup orders keep the store's own wording")
+    func pickupWording() {
+        #expect(AdminStateLabel(key: "to_fulfil", label: "To prepare").fulfilmentLabel == "To prepare")
+        #expect(AdminStateLabel(key: "to_fulfil", label: "To fulfil").fulfilmentLabel == "To ship")
+    }
+
     @Test("Decodes orders.get_order detail with address lines, items and package tracking")
     func decodesOrderDetail() throws {
         let order = try decoder.decode(CommeraEnvelope<OrderDetail>.self, from: LiveAdminJSON.getOrder).data

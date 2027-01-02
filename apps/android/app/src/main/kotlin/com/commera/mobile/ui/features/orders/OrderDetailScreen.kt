@@ -424,7 +424,7 @@ fun OrderSummaryBlock(order: OrderDetail) {
                 modifier = Modifier.alignByBaseline(),
             )
         }
-        if (order.fulfilmentStateKey in setOf("cancelled", "returned")) {
+        if (order.fulfilmentStateKey in setOf("cancelled", "returned", "partially_returned", "Closed") || order.fulfilmentStateKey.startsWith("gift_card")) {
             OrderStatusPills(order.isPaid, order.paymentLabel, order.fulfilmentStateKey, order.fulfilmentLabel)
         } else {
             OrderProgress(order)

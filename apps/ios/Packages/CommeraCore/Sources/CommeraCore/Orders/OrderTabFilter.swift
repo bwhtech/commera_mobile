@@ -35,7 +35,7 @@ public enum OrderTabFilter: String, Codable, Sendable, Equatable, Hashable, Case
     /// state key (`describe_state`) and payment key (`describe_payment_state`).
     public static func resolve(stateKey: String, paymentKey: String) -> OrderTabFilter {
         switch stateKey {
-        case "cancelled", "returned", "delivered", "closed":
+        case "cancelled", "returned", "partially_returned", "delivered", "Closed", "closed", "gift_card_sent", "gift_card_disabled":
             .closed
         case "shipped", "fulfilled":
             .shipped

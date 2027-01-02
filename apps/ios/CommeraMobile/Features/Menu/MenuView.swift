@@ -102,7 +102,7 @@ struct MenuView: View {
                     Text(sessionStore.activeStore?.storeName ?? "Commera")
                         .font(.headline)
                         .foregroundStyle(CommeraTheme.Colors.ink)
-                    Text("Store details")
+                    Text("Switch store")
                         .font(.subheadline)
                         .foregroundStyle(CommeraTheme.Colors.sub)
                 }
