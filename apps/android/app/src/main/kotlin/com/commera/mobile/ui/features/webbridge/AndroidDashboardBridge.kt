@@ -24,6 +24,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -39,6 +40,9 @@ internal class AndroidDashboardBridge(
     private val onBridgeMessage: (WebBridgeMessage) -> Unit,
     private val onDashboardReady: (Boolean) -> Unit,
 ) {
+    /** Only the page that was handed this key may use the bridge. */
+    val pageKey: String = UUID.randomUUID().toString()
+
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
@@ -50,7 +54,8 @@ internal class AndroidDashboardBridge(
     private var verifiedFlowHandshake: Pair<String, FlowHandshakeRequest>? = null
 
     @JavascriptInterface
-    fun postMessage(rawJson: String) {
+    fun postMessage(key: String, rawJson: String) {
+        if (key != pageKey) return
         val obj = CommeraJson.decodeObjectOrNull(rawJson)
         if (requests != null && obj != null && obj.containsKey("dashboardReady")) {
             val ready = obj["dashboardReady"]?.toString()?.toBooleanStrictOrNull() == true
@@ -62,7 +67,8 @@ internal class AndroidDashboardBridge(
     }
 
     @JavascriptInterface
-    fun callApi(callId: String, payloadJson: String) {
+    fun callApi(key: String, callId: String, payloadJson: String) {
+        if (key != pageKey) return
         val activeRequests = requests
         val client = apiClient
         val payload = CommeraJson.decodeObjectOrNull(payloadJson)
@@ -105,7 +111,8 @@ internal class AndroidDashboardBridge(
     }
 
     @JavascriptInterface
-    fun flowHandshake(callId: String, origin: String) {
+    fun flowHandshake(key: String, callId: String, origin: String) {
+        if (key != pageKey) return
         val activeRequests = requests
         val client = apiClient
         if (activeRequests == null || client == null) {
@@ -212,6 +219,7 @@ internal class AndroidDashboardBridge(
             requests: DashboardRequests,
             authorization: String,
             isFlowDestination: Boolean,
+            pageKey: String,
             httpClient: OkHttpClient,
             onFailure: (String) -> Unit,
         ): WebResourceResponse? {
@@ -255,6 +263,7 @@ internal class AndroidDashboardBridge(
                                     DashboardWebScripts.buildPreInjectScript(
                                         isFlowDestination = isFlowDestination,
                                         isLive = true,
+                                        pageKey = pageKey,
                                     ),
                                 )
                                 val filteredHeaders = resp.headers.toMultimap()

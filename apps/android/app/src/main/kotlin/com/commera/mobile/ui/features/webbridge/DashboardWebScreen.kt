@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.commera.mobile.BuildConfig
 import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.core.webbridge.DashboardRequests
 import com.commera.mobile.core.webbridge.WebBridgeMessage
@@ -356,14 +357,19 @@ private fun DashboardWebContainer(
                 addJavascriptInterface(bridge, WebBridgeParser.HANDLER_NAME)
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-                        Log.d(
-                            "CommeraWebView",
-                            "${consoleMessage.messageLevel()}: ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
-                        )
-                        return super.onConsoleMessage(consoleMessage)
+                        if (BuildConfig.DEBUG) {
+                            Log.d(
+                                "CommeraWebView",
+                                "${consoleMessage.messageLevel()}: ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
+                            )
+                        }
+                        return true
                     }
                 }
                 webViewClient = object : WebViewClient() {
+                    private fun isOwnPage(url: String?) =
+                        requests == null || (url != null && requests.isDashboard(url))
+
                     override fun shouldInterceptRequest(
                         view: WebView,
                         request: WebResourceRequest,
@@ -390,6 +396,7 @@ private fun DashboardWebContainer(
                             requests = reqChecker,
                             authorization = auth,
                             isFlowDestination = isFlowDestination,
+                            pageKey = bridge.pageKey,
                             httpClient = pageHttpClient,
                             onFailure = { err ->
                                 scope.launch(Dispatchers.Main) {
@@ -436,8 +443,9 @@ private fun DashboardWebContainer(
                         lastKnownUrl.set(url)
                         canGoBack = view.canGoBack()
                         onLoadingChanged(true)
+                        if (!isOwnPage(url)) return
                         view.evaluateJavascript(
-                            DashboardWebScripts.buildPreInjectScript(isFlowDestination, isLiveDashboard),
+                            DashboardWebScripts.buildPreInjectScript(isFlowDestination, isLiveDashboard, bridge.pageKey),
                             null,
                         )
                     }
@@ -446,14 +454,18 @@ private fun DashboardWebContainer(
                         if (isDestroyed.get()) return
                         lastKnownUrl.set(url)
                         canGoBack = view.canGoBack()
+                        if (!isOwnPage(url)) {
+                            onFailure("The dashboard didn't finish loading. Please try again.")
+                            return
+                        }
                         view.evaluateJavascript(
-                            DashboardWebScripts.buildPreInjectScript(isFlowDestination, isLiveDashboard),
+                            DashboardWebScripts.buildPreInjectScript(isFlowDestination, isLiveDashboard, bridge.pageKey),
                             null,
                         )
                         if (!isLiveDashboard) {
                             onLoadingChanged(false)
                         } else {
-                            view.evaluateJavascript(DashboardWebScripts.readinessScript, null)
+                            view.evaluateJavascript(DashboardWebScripts.readinessScript(bridge.pageKey), null)
                         }
                     }
 

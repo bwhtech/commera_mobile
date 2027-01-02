@@ -187,12 +187,12 @@ object WebBridgeParser {
         return parse(raw)
     }
 
-    val injectedShimScript: String = """
+    fun shimScript(pageKey: String): String = """
         (() => {
           if (window.commeraMobile) return;
           const post = (type, payload) => {
             if (window.commeraBridge && typeof window.commeraBridge.postMessage === 'function') {
-              window.commeraBridge.postMessage(JSON.stringify({ type, payload: payload || {} }));
+              window.commeraBridge.postMessage('$pageKey', JSON.stringify({ type, payload: payload || {} }));
             }
           };
           window.commeraMobile = Object.freeze({
