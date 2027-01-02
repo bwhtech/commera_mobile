@@ -11,6 +11,24 @@ data class AdminStateLabel(
     val fulfilmentLabel: String get() = if (label == "To fulfil") OrderTabFilter.TO_SHIP.title else label
 }
 
+enum class OrderWording(
+    val verb: String,
+    val toShip: String,
+    val markShipped: String,
+    val shipped: String,
+    val toDeliver: String,
+    val delivered: String,
+    val markDelivered: String,
+    val address: String,
+) {
+    DELIVERY("Ship", "To ship", "Mark as shipped", "Shipped", "To deliver", "Delivered", "Mark as delivered", "Ship to"),
+    PICKUP("Prepare", "To prepare", "Mark as ready", "Ready for pickup", "To pick up", "Picked up", "Mark as picked up", "Pick up from");
+
+    companion object {
+        fun of(isStorePickup: Boolean) = if (isStorePickup) PICKUP else DELIVERY
+    }
+}
+
 enum class OrderTabFilter(val apiValue: String?, val title: String) {
     ALL(null, "All"),
     TO_SHIP("to_ship", "To ship"),
@@ -47,10 +65,10 @@ object OrderPaymentKey {
 
     fun isPaid(key: String): Boolean = key in paidKeys
 
-    fun pillLabel(key: String, fallback: String): String = when (key) {
+    fun pillLabel(key: String, fallback: String, wording: OrderWording = OrderWording.DELIVERY): String = when (key) {
         "paid" -> "Paid"
         "pending" -> "Unpaid"
-        "cod" -> "COD"
+        "cod" -> if (wording == OrderWording.PICKUP) "Pay at pickup" else "COD"
         "partially_paid" -> "Partly paid"
         "not_charged" -> "Not charged"
         "refunded" -> "Refunded"

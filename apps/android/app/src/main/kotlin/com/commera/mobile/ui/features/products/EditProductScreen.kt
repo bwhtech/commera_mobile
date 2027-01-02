@@ -425,7 +425,6 @@ fun EditProductScreen(
                                                 value = state.draftStockFor(size.itemCode),
                                                 onValueChange = { state.setDraftStock(size.itemCode, it) },
                                                 label = size.sizeLabel ?: size.itemCode,
-                                                decreaseFloor = size.stock,
                                             )
                                         }
                                     }
@@ -445,7 +444,6 @@ fun EditProductScreen(
                                                 value = state.draftStockFor(singleSize.itemCode),
                                                 onValueChange = { state.setDraftStock(singleSize.itemCode, it) },
                                                 label = "Stock on hand",
-                                                decreaseFloor = singleSize.stock,
                                             )
                                         }
                                         singleSize.barcode?.let { code ->
@@ -471,11 +469,6 @@ fun EditProductScreen(
                                         }
                                     }
                                 }
-                                Text(
-                                    text = "Stock can only be increased here.",
-                                    color = colors.sub,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
                             }
                         }
                     }

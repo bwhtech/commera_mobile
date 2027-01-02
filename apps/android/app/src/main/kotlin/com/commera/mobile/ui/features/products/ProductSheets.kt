@@ -139,7 +139,6 @@ fun StockAdjustSheet(
                             errorMessage = null
                         },
                         range = mode.minimumQuantity..99_999,
-                        decreaseFloor = if (mode == StockAdjustMode.ADD) 1 else sku.stock,
                         label = if (mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
                     )
                 }
@@ -163,7 +162,7 @@ fun StockAdjustSheet(
 
             PrimaryCapsuleButton(
                 title = if (mode == StockAdjustMode.ADD) "Add stock" else "Update stock",
-                enabled = mode == StockAdjustMode.ADD || quantity > sku.stock,
+                enabled = mode == StockAdjustMode.ADD || quantity != sku.stock,
                 isLoading = isSaving,
                 onClick = {
                     if (isSaving) return@PrimaryCapsuleButton
@@ -303,7 +302,7 @@ fun StockPreviewText(
     val text = when (mode) {
         StockAdjustMode.ADD -> "$currentStock now, $target after adding"
         StockAdjustMode.SET_EXACT ->
-            if (target == currentStock) "$currentStock in stock. Stock can only be increased here."
+            if (target == currentStock) "$currentStock in stock"
             else "$currentStock now, $target after update"
     }
     Text(

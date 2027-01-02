@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +67,7 @@ import com.commera.mobile.core.orders.OrderLineItem
 import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.support.CommeraDateParser
 import com.commera.mobile.core.support.CurrencyFormatter
-import com.commera.mobile.core.orders.OrderTabFilter
+import com.commera.mobile.core.orders.OrderWording
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
@@ -76,6 +75,7 @@ import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.MerchantHairlineDivider
 import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.PrimaryCapsuleButton
+import com.commera.mobile.ui.components.RefreshBox
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StatusPill
 import com.commera.mobile.ui.components.StatusPillTone
@@ -102,8 +102,8 @@ sealed interface OrderDetailAction {
     fun title(order: OrderDetail): String = when (this) {
         Confirm -> "Confirm order"
         MarkPaid -> "Mark as paid"
-        Ship -> if (order.packages.isNotEmpty()) "Ship remaining" else "Ship order"
-        is MarkDelivered -> "Mark as delivered"
+        Ship -> if (order.packages.isNotEmpty()) "${order.wording.verb} remaining" else "${order.wording.verb} order"
+        is MarkDelivered -> order.wording.markDelivered
         Done -> "Done"
     }
 
@@ -202,7 +202,7 @@ fun OrderDetailScreen(
                         orderId = currentOrder.name,
                         deliveryNote = pkg.deliveryNote,
                     )
-                    didUpdate(updated, "Package ${pkg.packageNumber} marked as delivered")
+                    didUpdate(updated, "Package ${pkg.packageNumber} marked as ${updated.wording.delivered.lowercase()}")
                 } catch (e: Exception) {
                     toast = ToastMessage(formatOrderError(e))
                 } finally {
@@ -264,11 +264,7 @@ fun OrderDetailScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            PullToRefreshBox(
-                isRefreshing = isRefreshing && order != null,
-                onRefresh = { scope.launch { loadOrder() } },
-                modifier = Modifier.fillMaxSize(),
-            ) {
+            RefreshBox(isRefreshing = isRefreshing && order != null, onRefresh = { loadOrder() }) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -295,7 +291,7 @@ fun OrderDetailScreen(
 
                                 if (remainingItems.isNotEmpty() && current.fulfilmentStateKey != "cancelled") {
                                     OrderItemsSection(
-                                        title = "To ship ($remainingUnits)",
+                                        title = "${current.wording.toShip} ($remainingUnits)",
                                         items = remainingItems,
                                         currency = current.currency,
                                     )
@@ -305,6 +301,7 @@ fun OrderDetailScreen(
                                     if (index > 0 || remainingItems.isNotEmpty()) MerchantHairlineDivider()
                                     OrderPackageSection(
                                         pkg = pkg,
+                                        wording = current.wording,
                                         orderItems = current.items,
                                         currency = current.currency,
                                         fallbackToAllItems = current.packages.size == 1 && remainingItems.isEmpty(),
@@ -317,6 +314,8 @@ fun OrderDetailScreen(
                                     )
                                 }
                             }
+
+                            if (current.discounts.isNotEmpty()) OrderDiscounts(current)
 
                             MerchantHairlineDivider()
                             OrderCustomerSection(order = current)
@@ -362,7 +361,7 @@ fun OrderDetailScreen(
             pkg = pendingPkg,
             repository = session.makeOrdersRepository(),
             onDelivered = { updated ->
-                didUpdate(updated, "Package ${pendingPkg.packageNumber} marked as delivered")
+                didUpdate(updated, "Package ${pendingPkg.packageNumber} marked as ${updated.wording.delivered.lowercase()}")
             },
             onDismiss = { packageToDeliver = null },
         )
@@ -440,11 +439,11 @@ private fun OrderProgress(order: OrderDetail) {
     val shipped = delivered || allPacked && order.packages.all { it.isShipped && !it.isHeld }
     val payment = order.paymentLabel to order.isPaid
     val shipping = when {
-        shipped -> "Shipped"
-        order.fulfilmentStateKey == "awaiting_payment" -> OrderTabFilter.TO_SHIP.title
+        shipped -> order.wording.shipped
+        order.fulfilmentStateKey == "awaiting_payment" -> order.wording.toShip
         else -> order.fulfilmentLabel
     } to shipped
-    val delivery = (if (delivered) "Delivered" else "To deliver") to delivered
+    val delivery = (if (delivered) order.wording.delivered else order.wording.toDeliver) to delivered
     val steps = if (order.isCod) listOf(shipping, delivery, payment) else listOf(payment, shipping, delivery)
     val current = steps.indexOfFirst { !it.second }
     val owesNow = steps.getOrNull(current) == payment
@@ -549,8 +548,26 @@ fun OrderLineItemRow(
 }
 
 @Composable
+private fun OrderDiscounts(order: OrderDetail) {
+    val colors = CommeraThemeTokens.colors
+    Column(verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xs)) {
+        order.discounts.forEach { discount ->
+            Row(horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md)) {
+                Text(discount.title, Modifier.weight(1f), color = colors.sub, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "-" + CurrencyFormatter.format(discount.amount, order.currency),
+                    color = colors.ink,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun OrderPackageSection(
     pkg: OrderPackage,
+    wording: OrderWording,
     orderItems: List<OrderLineItem>,
     currency: String,
     fallbackToAllItems: Boolean,
@@ -600,8 +617,8 @@ private fun OrderPackageSection(
         )
         when {
             parts.isNotEmpty() -> parts.joinToString(" · ")
-            pkg.deliveredAt != null -> "Delivered ${CommeraDateParser.formatAbbreviatedDateTime(pkg.deliveredAt)}"
-            pkg.fulfilledAt != null -> "Shipped ${CommeraDateParser.formatAbbreviatedDateTime(pkg.fulfilledAt)}"
+            pkg.deliveredAt != null -> "${wording.delivered} ${CommeraDateParser.formatAbbreviatedDateTime(pkg.deliveredAt)}"
+            pkg.fulfilledAt != null -> "${wording.shipped} ${CommeraDateParser.formatAbbreviatedDateTime(pkg.fulfilledAt)}"
             else -> null
         }
     }
@@ -618,7 +635,7 @@ private fun OrderPackageSection(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.weight(1f).asHeading(),
                 )
-                StatusPill(text = pkg.statusLabel, tone = tone)
+                StatusPill(text = pkg.statusLabel(wording), tone = tone)
             }
 
             if (metaLine != null) {
@@ -685,7 +702,7 @@ private fun OrderPackageSection(
                     }
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        text = "Mark as delivered",
+                        text = wording.markDelivered,
                         color = colors.hot,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
@@ -700,7 +717,7 @@ private fun OrderCustomerSection(order: OrderDetail) {
     val colors = CommeraThemeTokens.colors
     val context = LocalContext.current
     Column {
-        OrderAddress(order.shippingAddressLines)
+        OrderAddress(order.wording, order.shippingAddressLines)
         listOfNotNull(order.email?.let { "mailto" to it }, order.phone?.let { "tel" to it }).forEach { (scheme, value) ->
             Text(
                 text = value,
@@ -720,31 +737,31 @@ private fun OrderCustomerSection(order: OrderDetail) {
 }
 
 @Composable
-fun OrderShipToSection(addressLines: List<String>) {
+fun OrderShipToSection(order: OrderDetail) {
     MerchantSection {
-        OrderAddress(addressLines)
+        OrderAddress(order.wording, order.shippingAddressLines)
     }
 }
 
 @Composable
-private fun OrderAddress(addressLines: List<String>) {
+private fun OrderAddress(wording: OrderWording, addressLines: List<String>) {
     val colors = CommeraThemeTokens.colors
     Row(verticalAlignment = Alignment.Top) {
         Column(modifier = Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Ship to",
+                text = wording.address,
                 color = colors.ink,
                 modifier = Modifier.asHeading(),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             )
             if (addressLines.isEmpty()) {
-                Text(text = "No shipping address", color = colors.sub, style = MaterialTheme.typography.bodyMedium)
+                Text(text = if (wording == OrderWording.PICKUP) "No pickup address" else "No shipping address", color = colors.sub, style = MaterialTheme.typography.bodyMedium)
             }
             addressLines.forEach { line ->
                 Text(text = line, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        if (addressLines.isNotEmpty()) CopyButton("shipping address", addressLines.joinToString("\n"))
+        if (addressLines.isNotEmpty()) CopyButton("address", addressLines.joinToString("\n"))
     }
 }
 

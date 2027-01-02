@@ -26,6 +26,11 @@ data class DashboardDestination(
             title = "Flow",
             path = "/flow",
         )
+        val addProduct = DashboardDestination(
+            id = "add-product",
+            title = "Products",
+            path = "/commera/products",
+        )
         val customers = DashboardDestination(
             id = "customers",
             title = "Customers",

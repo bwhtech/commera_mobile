@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,13 +32,11 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,12 +80,13 @@ import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.CommeraMark
+import com.commera.mobile.ui.components.GlassPage
+import com.commera.mobile.ui.components.LocalBottomBarPadding
 import com.commera.mobile.ui.components.fadesInAfter
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.LoadingLayout
 import com.commera.mobile.ui.components.MerchantSection
 import com.commera.mobile.ui.components.MerchantHairlineDivider
-import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.StrongEaseOut
 import com.commera.mobile.ui.components.ToastMessage
@@ -109,7 +107,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenSearch: () -> Unit,
@@ -152,15 +149,13 @@ fun HomeScreen(
         }
     }
 
-    PullToRefreshBox(
+    val bottomPadding = LocalBottomBarPadding.current
+    GlassPage(
+        page = scrollState,
+        hidesOnScroll = true,
         isRefreshing = session.isLoadingMetrics && payload != null,
-        onRefresh = { scope.launch { session.loadMetrics() } },
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.paper)
-            .statusBarsPadding(),
-    ) {
-        Column(Modifier.fillMaxSize()) {
+        onRefresh = { session.loadMetrics() },
+        header = {
             HomeHeader(
                 storeName = session.activeStore?.storeName ?: "Commera",
                 hasUnreadNotifications = hasUnreadNotifications,
@@ -169,59 +164,58 @@ fun HomeScreen(
                 onOpenNotifications = onOpenNotifications,
                 modifier = Modifier.padding(horizontal = CommeraSpacing.lg, vertical = CommeraSpacing.sm),
             )
-            ScrollEdge(scrollState, colors.paper) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .fadesInAfter(payload == null && session.metricsErrorMessage == null)
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = CommeraSpacing.lg)
-                        .padding(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
-                ) {
-                    when {
-                        payload != null && activeMetric != null -> {
-                            SalesCard(
-                                payload = payload,
-                                activeMetric = activeMetric,
-                                onSelectMetric = { kind -> session.selectedMetricKind = kind },
-                                onSelectRange = {
-                                    range = it
-                                    prefs.edit().putString("home_range", it.wireValue).apply()
-                                },
-                            )
-                            AttentionSection(
-                                payload = payload,
-                                preview = attentionPreview,
-                                onOpenOrders = onSelectOrdersFilter,
-                                onOpenLowStock = onSelectLowStock,
-                            )
-                            TopProductsSection(
-                                payload = payload,
-                                onSelectProductsTab = onSelectProductsTab,
-                                onSelectTopProduct = onSelectTopProduct,
-                            )
-                        }
-                        session.metricsErrorMessage != null -> {
-                            StateNotice(
-                                title = "Couldn't load your store",
-                                message = session.metricsErrorMessage.orEmpty(),
-                                actionTitle = "Try again",
-                                onAction = { scope.launch { session.loadMetrics() } },
-                                secondaryTitle = "Switch store",
-                                onSecondary = onOpenStoreSwitcher,
-                            )
-                        }
-                        else -> {
-                            CommeraLoadingView(title = "Loading store", layout = LoadingLayout.HOME)
-                        }
-                    }
+        },
+    ) { headerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .fadesInAfter(payload == null && session.metricsErrorMessage == null)
+                .verticalScroll(scrollState)
+                .padding(horizontal = CommeraSpacing.lg)
+                .padding(top = headerPadding, bottom = bottomPadding + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(CommeraSpacing.xl),
+        ) {
+            when {
+                payload != null && activeMetric != null -> {
+                    SalesCard(
+                        payload = payload,
+                        activeMetric = activeMetric,
+                        onSelectMetric = { kind -> session.selectedMetricKind = kind },
+                        onSelectRange = {
+                            range = it
+                            prefs.edit().putString("home_range", it.wireValue).apply()
+                        },
+                    )
+                    AttentionSection(
+                        payload = payload,
+                        preview = attentionPreview,
+                        onOpenOrders = onSelectOrdersFilter,
+                        onOpenLowStock = onSelectLowStock,
+                    )
+                    TopProductsSection(
+                        payload = payload,
+                        onSelectProductsTab = onSelectProductsTab,
+                        onSelectTopProduct = onSelectTopProduct,
+                    )
+                }
+                session.metricsErrorMessage != null -> {
+                    StateNotice(
+                        title = "Couldn't load your store",
+                        message = session.metricsErrorMessage.orEmpty(),
+                        actionTitle = "Try again",
+                        onAction = { scope.launch { session.loadMetrics() } },
+                        secondaryTitle = "Switch store",
+                        onSecondary = onOpenStoreSwitcher,
+                    )
+                }
+                else -> {
+                    CommeraLoadingView(title = "Loading store", layout = LoadingLayout.HOME)
                 }
             }
         }
         ToastBanner(
             toast = refreshError?.let { ToastMessage(it) },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding + 16.dp),
         )
     }
 }
@@ -455,7 +449,7 @@ private fun TrendBadge(change: Double?) {
 private data class AttentionPreview(
     val toShip: List<OrderListItem> = emptyList(),
     val unpaid: List<OrderListItem> = emptyList(),
-    val lowStock: List<FlatInventorySku> = emptyList(),
+    val lowStock: List<FlatInventorySku>? = null,
 )
 
 private suspend fun loadAttentionPreview(
@@ -474,7 +468,7 @@ private suspend fun loadAttentionPreview(
     val unpaid = async { firstOrders(OrderTabFilter.UNPAID, previous.unpaid) }
     val lowStock = async {
         try {
-            catalog.fetchLowStockSKUs().sortedBy { it.stock }.distinctBy { it.variantName }.take(3)
+            catalog.fetchLowStockSKUs()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -492,7 +486,9 @@ private fun AttentionSection(
     onOpenLowStock: () -> Unit,
 ) {
     val colors = CommeraThemeTokens.colors
-    val (toShip, unpaid, lowStock) = payload.attention
+    val (toShip, unpaid) = payload.attention
+    val lowStockSkus = preview.lowStock.orEmpty()
+    val lowStock = preview.lowStock?.size ?: payload.attention.lowStock
     val pileSize = if (LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale >= 1.3f) 1 else 3
     val pileWidth = if (pileSize == 1) 56.dp else 72.dp
     val rows = buildList<@Composable () -> Unit> {
@@ -519,10 +515,10 @@ private fun AttentionSection(
         if (lowStock > 0) add {
             AttentionPreviewRow(
                 title = if (lowStock == 1) "1 item low on stock" else "$lowStock items low on stock",
-                names = preview.lowStock.take(1).map { it.productTitle },
+                names = lowStockSkus.take(1).map { it.productTitle },
                 total = lowStock,
                 onClick = onOpenLowStock,
-                photos = preview.lowStock.take(pileSize).map { sku -> { AttentionPhoto(sku.imagePath, sku.swatchHex) } },
+                photos = lowStockSkus.distinctBy { it.variantName }.take(pileSize).map { sku -> { AttentionPhoto(sku.imagePath, sku.swatchHex) } },
                 pileWidth = pileWidth,
             )
         }

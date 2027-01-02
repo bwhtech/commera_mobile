@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -51,9 +50,9 @@ import com.commera.mobile.ui.components.AuthenticatedProductImage
 import com.commera.mobile.ui.components.BottomFade
 import com.commera.mobile.ui.components.CommeraLoadingView
 import com.commera.mobile.ui.components.FilterTabStrip
+import com.commera.mobile.ui.components.GlassPage
 import com.commera.mobile.ui.components.IconCircleButton
 import com.commera.mobile.ui.components.QuickActionsBox
-import com.commera.mobile.ui.components.ScrollEdge
 import com.commera.mobile.ui.components.SearchFieldBar
 import com.commera.mobile.ui.components.StateNotice
 import com.commera.mobile.ui.components.ToastBanner
@@ -203,155 +202,153 @@ fun SearchScreen(
     val isLoadingListings = searchesProducts && !productsState.hasLoaded && (productsState.isLoading || !listingsFailed)
     val isLoading = state.isLoadingOrders || isLoadingListings
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.paper)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding(),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = CommeraSpacing.lg, end = CommeraSpacing.lg, top = CommeraSpacing.sm, bottom = CommeraSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-        ) {
-            IconCircleButton(
-                contentDescription = "Back",
-                iconRes = R.drawable.ic_commera_chevron_left,
-                onClick = onBack,
-                modifier = Modifier.testTag("navBackButton"),
-            )
-            SearchFieldBar(
-                query = state.query,
-                onQueryChange = {
-                    state.query = it
-                    state.listState.requestScrollToItem(0)
-                },
-                placeholder = state.scope.placeholder,
-                modifier = Modifier.focusRequester(fieldFocus),
-            )
-        }
-        val filterModifier = Modifier.padding(vertical = 4.dp)
-        when (state.scope) {
-            SearchScope.STORE -> Unit
-            SearchScope.ORDERS -> FilterTabStrip(
-                tabs = OrderTabFilter.entries,
-                selectedTab = state.orderFilters.tab,
-                titleFor = { it.title },
-                onSelect = { state.filterOrders(state.orderFilters.copy(tab = it)) },
-                modifier = filterModifier,
-            )
-            SearchScope.PRODUCTS -> FilterTabStrip(
-                tabs = ProductTabFilter.entries,
-                selectedTab = state.productTab,
-                titleFor = { it.title },
-                onSelect = state::filterProducts,
-                modifier = filterModifier,
-            )
-        }
-        ScrollEdge(state.listState, colors.paper, Modifier.weight(1f)) {
-            LazyColumn(
-                state = state.listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = CommeraSpacing.lg, end = CommeraSpacing.lg, bottom = CommeraSpacing.xl),
-            ) {
-                item(key = "top") { Spacer(Modifier.height(1.dp)) }
-                if (state.orders.isNotEmpty()) {
-                    if (query.isEmpty() || state.scope == SearchScope.STORE || state.orderFilters.payment != OrderPaymentFilter.ALL) {
-                        item(key = "orders") {
-                            val payment = state.orderFilters.payment
-                            SearchSectionTitle(
-                                when {
-                                    payment != OrderPaymentFilter.ALL -> "Orders · ${payment.title}"
-                                    query.isEmpty() && state.filterTitle == null -> "Recent orders"
-                                    else -> "Orders"
-                                },
-                            )
-                        }
-                    }
-                    items(state.orders, key = { "order-${it.id}" }) { order ->
-                        OrderRow(
-                            order = order,
-                            caption = when {
-                                order.itemSummary != null && !order.searchableText.contains(query, ignoreCase = true) -> "Contains \"$query\""
-                                order.dayGroupLabel == "Today" -> order.clockCaption.ifEmpty { "Today" }
-                                else -> order.dayGroupLabel
-                            },
-                            onOpen = onOpen,
-                        )
-                    }
+    GlassPage(
+        page = state.listState,
+        modifier = Modifier.background(colors.paper).navigationBarsPadding().imePadding(),
+        header = {
+            Column {
+                Row(
+                    modifier = Modifier.padding(start = CommeraSpacing.lg, end = CommeraSpacing.lg, top = CommeraSpacing.sm, bottom = CommeraSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
+                ) {
+                    IconCircleButton(
+                        contentDescription = "Back",
+                        iconRes = R.drawable.ic_commera_chevron_left,
+                        onClick = onBack,
+                        modifier = Modifier.testTag("navBackButton"),
+                    )
+                    SearchFieldBar(
+                        query = state.query,
+                        onQueryChange = {
+                            state.query = it
+                            state.listState.requestScrollToItem(0)
+                        },
+                        placeholder = state.scope.placeholder,
+                        modifier = Modifier.focusRequester(fieldFocus),
+                    )
                 }
-                if (listings.isNotEmpty()) {
-                    if (query.isEmpty() || state.scope == SearchScope.STORE) item(key = "products") { SearchSectionTitle("Products") }
-                    items(listings, key = { "product-${it.id}" }) { listing ->
-                        ProductResultRow(listing, onClick = { onSelectProduct(listing.id, null) }, onRestock = { restockSku = it })
-                    }
-                }
-                if (lowStockSkus.isNotEmpty()) {
-                    item(key = "low-stock") { SearchSectionTitle("Tap + to restock") }
-                    items(lowStockSkus, key = { "sku-${it.id}" }) { sku ->
-                        LowStockSkuRow(
-                            sku = sku,
-                            onOpenEditor = { onSelectProduct(sku.variantName, sku.itemCode) },
-                            onRestock = { restockSku = sku },
-                        )
-                    }
-                }
-                if (destinations.isNotEmpty()) {
-                    item(key = "dashboard") { SearchSectionTitle("Store dashboard") }
-                    items(destinations, key = { "dashboard-${it.id}" }) { destination ->
-                        Text(
-                            text = destination.title,
-                            color = colors.ink,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) { onOpenDestination(destination) }
-                                .padding(vertical = CommeraSpacing.md),
-                        )
-                    }
-                }
-                when {
-                    hasFailed && !isLoading -> item(key = "failed") {
-                        StateNotice(
-                            title = when {
-                                !listingsFailed -> "Couldn't search orders"
-                                !state.ordersFailed -> "Couldn't search products"
-                                else -> "Couldn't search your store"
-                            },
-                            message = "Check your connection and try again.",
-                            actionTitle = "Try again",
-                            onAction = { attempt += 1 },
-                        )
-                    }
-                    hasResults -> Unit
-                    isLoading && query.isEmpty() -> item(key = "loading") { CommeraLoadingView(title = "Loading your store") }
-                    isLoading -> item(key = "searching") {
-                        Text(
-                            text = "Searching...",
-                            color = colors.sub,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = CommeraSpacing.xxl),
-                        )
-                    }
-                    state.filterTitle != null -> item(key = "none-in-filter") {
-                        StateNotice(
-                            title = if (query.isEmpty()) "Nothing in ${state.filterTitle}" else "No results for \"$query\" in ${state.filterTitle}",
-                            message = "Look through everything instead.",
-                            actionTitle = if (state.scope == SearchScope.ORDERS) "Search all orders" else "Search all products",
-                            onAction = state::clearFilters,
-                        )
-                    }
-                    query.isEmpty() -> item(key = "empty") { StateNotice("Nothing here yet", state.scope.emptyHint) }
-                    else -> item(key = "none") {
-                        StateNotice("No results for \"$query\"", state.scope.hint, "Clear search", { state.query = "" })
-                    }
+                val filterModifier = Modifier.padding(vertical = 4.dp)
+                when (state.scope) {
+                    SearchScope.STORE -> Unit
+                    SearchScope.ORDERS -> FilterTabStrip(
+                        tabs = OrderTabFilter.entries,
+                        selectedTab = state.orderFilters.tab,
+                        titleFor = { it.title },
+                        onSelect = { state.filterOrders(state.orderFilters.copy(tab = it)) },
+                        modifier = filterModifier,
+                    )
+                    SearchScope.PRODUCTS -> FilterTabStrip(
+                        tabs = ProductTabFilter.entries,
+                        selectedTab = state.productTab,
+                        titleFor = { it.title },
+                        onSelect = state::filterProducts,
+                        modifier = filterModifier,
+                    )
                 }
             }
-            BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
+        },
+    ) { headerPadding ->
+        LazyColumn(
+            state = state.listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(CommeraSpacing.lg, headerPadding, CommeraSpacing.lg, CommeraSpacing.xl),
+        ) {
+            item(key = "top") { Spacer(Modifier.height(1.dp)) }
+            if (state.orders.isNotEmpty()) {
+                if (query.isEmpty() || state.scope == SearchScope.STORE || state.orderFilters.payment != OrderPaymentFilter.ALL) {
+                    item(key = "orders") {
+                        val payment = state.orderFilters.payment
+                        SearchSectionTitle(
+                            when {
+                                payment != OrderPaymentFilter.ALL -> "Orders · ${payment.title}"
+                                query.isEmpty() && state.filterTitle == null -> "Recent orders"
+                                else -> "Orders"
+                            },
+                        )
+                    }
+                }
+                items(state.orders, key = { "order-${it.id}" }) { order ->
+                    OrderRow(
+                        order = order,
+                        caption = when {
+                            order.itemSummary != null && !order.searchableText.contains(query, ignoreCase = true) -> "Contains \"$query\""
+                            order.dayGroupLabel == "Today" -> order.clockCaption.ifEmpty { "Today" }
+                            else -> order.dayGroupLabel
+                        },
+                        onOpen = onOpen,
+                    )
+                }
+            }
+            if (listings.isNotEmpty()) {
+                if (query.isEmpty() || state.scope == SearchScope.STORE) item(key = "products") { SearchSectionTitle("Products") }
+                items(listings, key = { "product-${it.id}" }) { listing ->
+                    ProductResultRow(listing, onClick = { onSelectProduct(listing.id, null) }, onRestock = { restockSku = it })
+                }
+            }
+            if (lowStockSkus.isNotEmpty()) {
+                item(key = "low-stock") { SearchSectionTitle("Tap + to restock") }
+                items(lowStockSkus, key = { "sku-${it.id}" }) { sku ->
+                    LowStockSkuRow(
+                        sku = sku,
+                        onOpenEditor = { onSelectProduct(sku.variantName, sku.itemCode) },
+                        onRestock = { restockSku = sku },
+                    )
+                }
+            }
+            if (destinations.isNotEmpty()) {
+                item(key = "dashboard") { SearchSectionTitle("Store dashboard") }
+                items(destinations, key = { "dashboard-${it.id}" }) { destination ->
+                    Text(
+                        text = destination.title,
+                        color = colors.ink,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { onOpenDestination(destination) }
+                            .padding(vertical = CommeraSpacing.md),
+                    )
+                }
+            }
+            when {
+                hasFailed && !isLoading -> item(key = "failed") {
+                    StateNotice(
+                        title = when {
+                            !listingsFailed -> "Couldn't search orders"
+                            !state.ordersFailed -> "Couldn't search products"
+                            else -> "Couldn't search your store"
+                        },
+                        message = "Check your connection and try again.",
+                        actionTitle = "Try again",
+                        onAction = { attempt += 1 },
+                    )
+                }
+                hasResults -> Unit
+                isLoading && query.isEmpty() -> item(key = "loading") { CommeraLoadingView(title = "Loading your store") }
+                isLoading -> item(key = "searching") {
+                    Text(
+                        text = "Searching...",
+                        color = colors.sub,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = CommeraSpacing.xxl),
+                    )
+                }
+                state.filterTitle != null -> item(key = "none-in-filter") {
+                    StateNotice(
+                        title = if (query.isEmpty()) "Nothing in ${state.filterTitle}" else "No results for \"$query\" in ${state.filterTitle}",
+                        message = "Look through everything instead.",
+                        actionTitle = if (state.scope == SearchScope.ORDERS) "Search all orders" else "Search all products",
+                        onAction = state::clearFilters,
+                    )
+                }
+                query.isEmpty() -> item(key = "empty") { StateNotice("Nothing here yet", state.scope.emptyHint) }
+                else -> item(key = "none") {
+                    StateNotice("No results for \"$query\"", state.scope.hint, "Clear search", { state.query = "" })
+                }
+            }
         }
+        BottomFade(colors.paper, Modifier.align(Alignment.BottomCenter))
     }
 
     Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = CommeraSpacing.lg), Alignment.BottomCenter) {

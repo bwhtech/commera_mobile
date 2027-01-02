@@ -446,6 +446,10 @@ class DemoOrdersRepository(
                 SeedRow("Isaac Garcia", 13, 15, OrderTabFilter.CLOSED, listOf(7)),
                 SeedRow("Hana Kim", 11, 32, OrderTabFilter.TO_SHIP, listOf(0)),
                 SeedRow("Leah Scott", 10, 9, OrderTabFilter.CLOSED, listOf(14)),
+                SeedRow("Priya Nair", 9, 50, OrderTabFilter.SHIPPED, listOf(5, 11)),
+                SeedRow("Daniel Kim", 9, 24, OrderTabFilter.SHIPPED, listOf(0)),
+                SeedRow("Grace Turner", 8, 41, OrderTabFilter.SHIPPED, listOf(7, 7)),
+                SeedRow("Omar Haddad", 8, 5, OrderTabFilter.SHIPPED, listOf(13)),
             )
 
             val skus = DemoCatalogSeed.makeSkus()

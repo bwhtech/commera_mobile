@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -168,11 +169,15 @@ class LiveCatalogRepository(
         val target = mode.resultingStock(sku.stock, quantity)
         val delta = target - sku.stock
         if (mode == StockAdjustMode.ADD && quantity <= 0) throw CatalogRepositoryException.InvalidQuantity
-        if (delta < 0) throw CatalogRepositoryException.StockDecreaseNotSupported
         if (mode == StockAdjustMode.SET_EXACT) {
             val latest = refreshedSku(sku.itemCode, sku.variantName, sku.productTemplate)
             if (latest.stock != sku.stock) throw CatalogRepositoryException.StockChanged(latest.stock)
             if (delta == 0) return latest
+        }
+        if (delta < 0) {
+            val count = mapOf("item_code" to JsonPrimitive(sku.itemCode), "quantity" to JsonPrimitive(target), "expected_quantity" to JsonPrimitive(sku.stock))
+            client.post<JsonElement>(CommeraAdminEndpoints.setStock, parameters = mapOf("counts" to JsonArray(listOf(JsonObject(count)))))
+            return refreshedSku(sku.itemCode, sku.variantName, sku.productTemplate)
         }
 
         return UnconfirmedBookings.book("receive ${sku.itemCode} $delta onto ${sku.stock}") { requestKey ->
@@ -304,7 +309,7 @@ object DemoCatalogSeed {
         val swatch: String?,
         val price: Double,
         val active: Boolean,
-        val photo: String,
+        val photo: String?,
         val units: List<UnitSeed>,
     )
 
@@ -385,6 +390,12 @@ object DemoCatalogSeed {
                     GroupSeed("Sage", "#5f8a6b", 32.0, false, "bottle", listOf(UnitSeed("500 ml", 21, "8901003180"), UnitSeed("750 ml", 17, "8901003181"))),
                 ),
             ),
+            ProductSeed(
+                "The Product-Minded Engineer",
+                listOf(
+                    GroupSeed(null, null, 18.0, true, null, listOf(UnitSeed(null, 10, "X002H650WL"))),
+                ),
+            ),
         )
 
         return products.flatMap { product ->
@@ -400,7 +411,7 @@ object DemoCatalogSeed {
                     title = product.name,
                     optionLabel = group.label,
                     swatchHex = group.swatch,
-                    imagePaths = listOf("file:///android_asset/demo/${group.photo}.webp"),
+                    imagePaths = listOfNotNull(group.photo?.let { "file:///android_asset/demo/$it.webp" }),
                     defaultRate = group.price,
                     currency = CURRENCY,
                     isPublished = group.active,

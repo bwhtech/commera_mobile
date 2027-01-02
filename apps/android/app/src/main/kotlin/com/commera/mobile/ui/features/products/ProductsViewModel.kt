@@ -245,10 +245,6 @@ class EditProductState(private val initialListingId: String) {
             errorMessage = CatalogRepositoryException.InvalidPrice.userMessage
             return
         }
-        if (current.sizes.any { draftStockFor(it.itemCode) < it.stock }) {
-            errorMessage = CatalogRepositoryException.StockDecreaseNotSupported.userMessage
-            return
-        }
 
         isSaving = true
         errorMessage = null

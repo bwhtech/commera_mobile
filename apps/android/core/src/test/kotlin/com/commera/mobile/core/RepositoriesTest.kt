@@ -20,6 +20,7 @@ import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.orders.OrderShipmentPick
 import com.commera.mobile.core.orders.OrderTabFilter
+import com.commera.mobile.core.orders.OrderWording
 import com.commera.mobile.core.orders.DemoOrdersRepository
 import com.commera.mobile.core.orders.OrdersRepositoryException
 import com.commera.mobile.core.stores.StoreAccount
@@ -98,8 +99,8 @@ class RepositoriesTest {
         assertEquals("delivered", delivered.packages[0].status)
 
         val catalogRepo = DemoCatalogRepository()
-        assertEquals(13, catalogRepo.fetchListings().size)
-        assertEquals(20, DemoCatalogSeed.makeSkus().size)
+        assertEquals(14, catalogRepo.fetchListings().size)
+        assertEquals(21, DemoCatalogSeed.makeSkus().size)
         val sku = catalogRepo.lookupSKU("8901003110")!!
         assertEquals(12, sku.stock)
         val updatedSku = catalogRepo.adjustStock(sku, StockAdjustMode.ADD, 5)
@@ -177,7 +178,7 @@ class RepositoriesTest {
     }
 
     @Test
-    fun `live catalog handles UPC-A 13 digit retry, 403 scan fallback, and stock decrease guard`() = runTest {
+    fun `live catalog handles UPC-A 13 digit retry, and 403 scan fallback`() = runTest {
         val server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -211,9 +212,6 @@ class RepositoriesTest {
             assertNotNull(fallbackFound)
             assertEquals("FALLBACK-SKU", fallbackFound!!.itemCode)
             assertNull(fallbackFound.optionLabel)
-
-            val decErr = runCatching { repo.adjustStock(upcFound, StockAdjustMode.SET_EXACT, 2) }.exceptionOrNull()
-            assertTrue(decErr is CatalogRepositoryException.StockDecreaseNotSupported)
         } finally {
             server.shutdown()
         }
@@ -243,6 +241,15 @@ class RepositoriesTest {
         assertEquals(1, posts.size)
         shipOne()
         assertEquals(2, posts.size)
+    }
+
+    @Test
+    fun `lowering stock sends the new count and the count it replaces`() = withLostReplies { client, posts ->
+        val repo = LiveCatalogRepository(client, "INR")
+        val sku = repo.lookupSKU("SKU-1")!!
+
+        runCatching { repo.adjustStock(sku, StockAdjustMode.SET_EXACT, 2) }
+        assertEquals("""[{"item_code":"SKU-1","quantity":2,"expected_quantity":5}]""", posts.single().getValue("counts").toString())
     }
 
     @Test
@@ -339,7 +346,7 @@ class RepositoriesTest {
         val pkg2 = CommeraJson.codec.decodeFromString<OrderPackage>(heldObjJson)
         assertTrue(pkg1.isHeld)
         assertTrue(pkg2.isHeld)
-        assertEquals("On hold", pkg2.statusLabel)
+        assertEquals("On hold", pkg2.statusLabel(OrderWording.DELIVERY))
     }
 
     @Test
@@ -347,6 +354,20 @@ class RepositoriesTest {
         fun due(totals: String) = CommeraJson.codec.decodeFromString<OrderDetail>("""{"name":"SO-1","paid_amount":500,$totals}""").amountDue
         assertEquals(1000.0, due(""""grand_total":1500.4,"payable_total":1500"""), 0.001)
         assertEquals(1000.4, due(""""grand_total":1500.4"""), 0.001)
+    }
+
+    @Test
+    fun `a pickup order says where and how it is collected`() {
+        val order = CommeraJson.codec.decodeFromString<OrderDetail>(
+            """{"name":"SO-1","is_store_pickup":true,"is_cod":true,"payment_state":{"key":"cod","label":"Cash on delivery"},
+            "pickup_store":{"title":"Bandra shop","lines":["12 Hill Road","Mumbai"]},"shipping_address":"Home",
+            "order_discounts":[{"label":"SAVE10","amount":150},{"label":null,"amount":20}],"shipping_discounts":[{"label":"FREESHIP","amount":50}]}""",
+        )
+        assertEquals(OrderWording.PICKUP, order.wording)
+        assertEquals("Pay at pickup", order.paymentLabel)
+        assertEquals(listOf("Bandra shop", "12 Hill Road", "Mumbai"), order.shippingAddressLines)
+        assertEquals(listOf("Discount · SAVE10", "Discount", "Shipping discount · FREESHIP"), order.discounts.map { it.title })
+        assertEquals(listOf(150.0, 20.0, 50.0), order.discounts.map { it.amount })
     }
 
     @Test
