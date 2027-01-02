@@ -33,7 +33,8 @@ final class OrdersViewModel {
         OrderListQuery(
             tab: selectedTab,
             sort: sortOption,
-            payment: paymentFilter
+            payment: paymentFilter,
+            pageLength: paymentFilter == .all ? OrderListQuery.page : OrderListQuery.largestPage
         )
     }
 

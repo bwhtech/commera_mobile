@@ -9,24 +9,32 @@ import com.commera.mobile.core.metrics.DemoMetricsRepository
 import com.commera.mobile.core.metrics.LiveMetricsRepository
 import com.commera.mobile.core.metrics.MetricKind
 import com.commera.mobile.core.metrics.MetricsRange
+import com.commera.mobile.core.models.AdminOverviewResponse
 import com.commera.mobile.core.networking.CommeraApiClient
 import com.commera.mobile.core.networking.CommeraClientConfiguration
+import com.commera.mobile.core.orders.AdminStateLabel
 import com.commera.mobile.core.orders.DeliveryCollectionOption
 import com.commera.mobile.core.orders.LiveOrdersRepository
+import com.commera.mobile.core.orders.OrderDetail
 import com.commera.mobile.core.orders.OrderListQuery
 import com.commera.mobile.core.orders.OrderPackage
 import com.commera.mobile.core.orders.OrderShipmentPick
 import com.commera.mobile.core.orders.OrderTabFilter
+import com.commera.mobile.core.orders.OrderWording
 import com.commera.mobile.core.orders.DemoOrdersRepository
+import com.commera.mobile.core.orders.OrdersRepositoryException
 import com.commera.mobile.core.stores.StoreAccount
 import com.commera.mobile.core.support.CommeraJson
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -41,7 +49,7 @@ class RepositoriesTest {
         val week = month.showing(MetricsRange.LAST_7_DAYS)
         val lastWeek = days.dropLast(7).takeLast(7).sum()
         assertEquals(days.takeLast(7).sum(), week.metrics[0].value, 0.001)
-        assertEquals((week.metrics[0].value - lastWeek) / lastWeek * 100, week.metrics[0].deltaPercent, 0.001)
+        assertEquals((week.metrics[0].value - lastWeek) / lastWeek * 100, week.metrics[0].deltaPercent!!, 0.001)
         assertEquals(7, week.metrics[0].series.size)
         assertEquals(4, week.axisLabels.size)
         assertEquals(listOf("Revenue", "Orders", "Average order", "Visits"), week.metrics.map { it.label })
@@ -91,8 +99,8 @@ class RepositoriesTest {
         assertEquals("delivered", delivered.packages[0].status)
 
         val catalogRepo = DemoCatalogRepository()
-        assertEquals(13, catalogRepo.fetchListings().size)
-        assertEquals(20, DemoCatalogSeed.makeSkus().size)
+        assertEquals(14, catalogRepo.fetchListings().size)
+        assertEquals(21, DemoCatalogSeed.makeSkus().size)
         val sku = catalogRepo.lookupSKU("8901003110")!!
         assertEquals(12, sku.stock)
         val updatedSku = catalogRepo.adjustStock(sku, StockAdjustMode.ADD, 5)
@@ -170,7 +178,7 @@ class RepositoriesTest {
     }
 
     @Test
-    fun `live catalog handles UPC-A 13 digit retry, 403 scan fallback, and stock decrease guard`() = runTest {
+    fun `live catalog handles UPC-A 13 digit retry, and 403 scan fallback`() = runTest {
         val server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -204,9 +212,127 @@ class RepositoriesTest {
             assertNotNull(fallbackFound)
             assertEquals("FALLBACK-SKU", fallbackFound!!.itemCode)
             assertNull(fallbackFound.optionLabel)
+        } finally {
+            server.shutdown()
+        }
+    }
 
-            val decErr = runCatching { repo.adjustStock(upcFound, StockAdjustMode.SET_EXACT, 2) }.exceptionOrNull()
-            assertTrue(decErr is CatalogRepositoryException.StockDecreaseNotSupported)
+    @Test
+    fun `a retry after a lost reply cannot book the same stock twice`() = withLostReplies { client, posts ->
+        val repo = LiveCatalogRepository(client, "INR")
+        val sku = repo.lookupSKU("SKU-1")!!
+
+        assertTrue(runCatching { repo.adjustStock(sku, StockAdjustMode.ADD, 5) }.isFailure)
+        repo.adjustStock(sku, StockAdjustMode.ADD, 5)
+        repo.adjustStock(sku, StockAdjustMode.ADD, 5)
+
+        val keys = posts.map { it.getValue("request_key") }
+        assertEquals(keys[0], keys[1])
+        assertNotEquals(keys[1], keys[2])
+    }
+
+    @Test
+    fun `a retry after a lost reply cannot ship the same items twice`() = withLostReplies { client, posts ->
+        val repo = LiveOrdersRepository(client)
+        suspend fun shipOne() = repo.shipOrder("SO-1", null, null, null, listOf(OrderShipmentPick("line-1", 1)))
+
+        assertTrue(runCatching { shipOne() }.isFailure)
+        assertEquals(OrdersRepositoryException.ShipmentWentThrough, runCatching { shipOne() }.exceptionOrNull())
+        assertEquals(1, posts.size)
+        shipOne()
+        assertEquals(2, posts.size)
+    }
+
+    @Test
+    fun `lowering stock sends the new count and the count it replaces`() = withLostReplies { client, posts ->
+        val repo = LiveCatalogRepository(client, "INR")
+        val sku = repo.lookupSKU("SKU-1")!!
+
+        runCatching { repo.adjustStock(sku, StockAdjustMode.SET_EXACT, 2) }
+        assertEquals("""[{"item_code":"SKU-1","quantity":2,"expected_quantity":5}]""", posts.single().getValue("counts").toString())
+    }
+
+    @Test
+    fun `setting an exact count stops when the stock moved`() = withLostReplies { client, posts ->
+        val repo = LiveCatalogRepository(client, "INR")
+        val sku = repo.lookupSKU("SKU-1")!!.copy(stock = 2)
+
+        assertEquals(CatalogRepositoryException.StockChanged(5), runCatching { repo.adjustStock(sku, StockAdjustMode.SET_EXACT, 9) }.exceptionOrNull())
+        assertTrue(posts.isEmpty())
+    }
+
+    /** A store that books the first write but loses its reply. */
+    private fun withLostReplies(check: suspend (CommeraApiClient, List<JsonObject>) -> Unit) = runTest {
+        val posts = mutableListOf<JsonObject>()
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                val body = when {
+                    request.method == "POST" -> {
+                        posts += CommeraJson.decodeObjectOrNull(request.body.readUtf8())!!
+                        if (posts.size == 1) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                        """{"delivery_note":"DN-${posts.size}"}"""
+                    }
+                    path.contains("scan_barcode") -> """{"item_code":"SKU-1","barcode":"SKU-1"}"""
+                    path.contains("get_inventory") ->
+                        """{"rows":[{"item_code":"SKU-1","product":"Cup","product_name":"CUP","option":"Jade","variant":"CUP-JADE","size":"S","stock":5,"committed":0,"is_published":true,"low_stock_level":5}],"total":1}"""
+                    path.contains("get_product") ->
+                        """{"name":"CUP","title":"Cup","variants":[{"name":"CUP-JADE","option":"Jade","is_published":true,"sizes":[{"size":"S","item_code":"SKU-1","stock":5,"committed":0}]}]}"""
+                    else -> {
+                        val packages = posts.indices.joinToString { """{"id":"DN-$it","no":${it + 1},"status":"fulfilled","lines":[]}""" }
+                        """{"name":"SO-1","customer":"A","currency":"INR","can_fulfil":true,"state":{"key":"to_fulfil","label":"To fulfil"},"payment_state":{"key":"paid","label":"Paid"},"items":[{"so_detail":"line-1","item_code":"SKU-1","title":"Cup","qty":3,"delivered_qty":0,"rate":1,"amount":3}],"packages":[$packages]}"""
+                    }
+                }
+                return MockResponse().setBody("""{"data":$body}""")
+            }
+        }
+        server.start()
+        try {
+            check(CommeraApiClient(CommeraClientConfiguration(server.url("").toString().trimEnd('/'))), posts)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `home shows no change and no unpaid count when the store cannot tell`() {
+        val overview = CommeraJson.codec.decodeFromString<AdminOverviewResponse>(
+            """{"currency":"INR","needs_attention_total":7,"stats":[{"key":"revenue","label":"Revenue","value":500,"delta":null},{"key":"orders","label":"Orders","value":2,"delta":null}]}""",
+        )
+        val payload = LiveMetricsRepository.composePayload(
+            store = StoreAccount.formaHomeDemo,
+            range = MetricsRange.LAST_30_DAYS,
+            overview = overview,
+            topProducts = null,
+        )
+
+        assertEquals(0, payload.attention.unpaidOrders)
+        assertTrue(payload.metrics.all { it.deltaPercent == null })
+        assertEquals(250.0, payload.metric(MetricKind.CONVERSION)!!.value, 0.001)
+    }
+
+    @Test
+    fun `a big catalog loads every size and a missing price is never shown as zero`() = runTest {
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                val row = { n: Int -> """{"item_code":"S$n","product":"P$n","product_name":"T$n","option":"Red","variant":"V$n","size":"S","stock":1,"committed":0,"is_published":true}""" }
+                return MockResponse().setBody(
+                    when {
+                        path.contains("get_pricing_rows") -> """{"data":{"rows":[{"name":"V1","sku":"S1","default_rate":null},{"name":"V2","sku":"S2","default_rate":90}],"total":2,"currency":"INR"}}"""
+                        path.contains("page_length=2&") -> """{"data":{"rows":[${row(1)},${row(2)}],"total":2}}"""
+                        else -> """{"data":{"rows":[${row(1)}],"total":2}}"""
+                    },
+                )
+            }
+        }
+        server.start()
+        try {
+            val client = CommeraApiClient(CommeraClientConfiguration(server.url("").toString().trimEnd('/')))
+            val listings = LiveCatalogRepository(client, "INR").fetchListings()
+            assertEquals(listOf("No price", "₹90"), listings.map { it.priceText })
         } finally {
             server.shutdown()
         }
@@ -220,6 +346,36 @@ class RepositoriesTest {
         val pkg2 = CommeraJson.codec.decodeFromString<OrderPackage>(heldObjJson)
         assertTrue(pkg1.isHeld)
         assertTrue(pkg2.isHeld)
-        assertEquals("On hold", pkg2.statusLabel)
+        assertEquals("On hold", pkg2.statusLabel(OrderWording.DELIVERY))
+    }
+
+    @Test
+    fun `an order owes its rounded total`() {
+        fun due(totals: String) = CommeraJson.codec.decodeFromString<OrderDetail>("""{"name":"SO-1","paid_amount":500,$totals}""").amountDue
+        assertEquals(1000.0, due(""""grand_total":1500.4,"payable_total":1500"""), 0.001)
+        assertEquals(1000.4, due(""""grand_total":1500.4"""), 0.001)
+    }
+
+    @Test
+    fun `a pickup order says where and how it is collected`() {
+        val order = CommeraJson.codec.decodeFromString<OrderDetail>(
+            """{"name":"SO-1","is_store_pickup":true,"is_cod":true,"payment_state":{"key":"cod","label":"Cash on delivery"},
+            "pickup_store":{"title":"Bandra shop","lines":["12 Hill Road","Mumbai"]},"shipping_address":"Home",
+            "order_discounts":[{"label":"SAVE10","amount":150},{"label":null,"amount":20}],"shipping_discounts":[{"label":"FREESHIP","amount":50}]}""",
+        )
+        assertEquals(OrderWording.PICKUP, order.wording)
+        assertEquals("Pay at pickup", order.paymentLabel)
+        assertEquals(listOf("Bandra shop", "12 Hill Road", "Mumbai"), order.shippingAddressLines)
+        assertEquals(listOf("Discount · SAVE10", "Discount", "Shipping discount · FREESHIP"), order.discounts.map { it.title })
+        assertEquals(listOf(150.0, 20.0, 50.0), order.discounts.map { it.amount })
+    }
+
+    @Test
+    fun `finished orders are never filed as still to ship`() {
+        for (key in listOf("partially_returned", "gift_card_sent", "gift_card_disabled", "Closed")) {
+            assertEquals(OrderTabFilter.CLOSED, OrderTabFilter.resolve(key, "paid"))
+        }
+        assertEquals("To prepare", AdminStateLabel("to_fulfil", "To prepare").fulfilmentLabel)
+        assertEquals("To ship", AdminStateLabel("to_fulfil", "To fulfil").fulfilmentLabel)
     }
 }

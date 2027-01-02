@@ -184,16 +184,6 @@ fun StoreSwitcherSheet(
                     }
                 }
             }
-
-            session.activeStore?.let { active ->
-                MerchantSection {
-                    Column {
-                        StoreMetadataRow("Location", active.locationName)
-                        MerchantHairlineDivider()
-                        StoreMetadataRow("Currency", active.currencyCode)
-                    }
-                }
-            }
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -225,18 +215,4 @@ fun SignOutDialog(store: StoreAccount, onDismiss: () -> Unit) {
             }
         },
     )
-}
-
-@Composable
-private fun StoreMetadataRow(label: String, value: String) {
-    val colors = CommeraThemeTokens.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(text = label, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
-        Text(text = value, color = colors.sub, style = MaterialTheme.typography.bodyLarge)
-    }
 }

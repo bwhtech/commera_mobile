@@ -35,7 +35,6 @@ struct OrderDetailView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle(order?.displayNumber ?? "Order details")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .refreshable {
             await loadOrder()
         }
@@ -47,11 +46,8 @@ struct OrderDetailView: View {
             if let order, !isSaved {
                 OrderBottomActionBar {
                     let action = OrderDetailAction(order: order)
-                    let buttonTitle = action == .ship && !order.packages.isEmpty
-                        ? String(localized: "Ship remaining")
-                        : action.title
                     let buttonBusy = isConfirming || deliveringPackageID != nil
-                    PrimaryCapsuleButton(title: buttonTitle, isLoading: buttonBusy) {
+                    PrimaryCapsuleButton(title: action.title(for: order), isLoading: buttonBusy) {
                         perform(action, for: order)
                     }
                 }
@@ -71,7 +67,7 @@ struct OrderDetailView: View {
                     package: package,
                     repository: sessionStore.makeOrdersRepository()
                 ) { updated in
-                    didUpdate(updated, message: "Package \(package.packageNumber) marked as delivered")
+                    didUpdate(updated, message: "Package \(package.packageNumber) marked as \(updated.wording.delivered.lowercased())")
                 }
             }
         }
@@ -96,7 +92,7 @@ struct OrderDetailView: View {
 
                     if !remainingItems.isEmpty, order.fulfilmentStateKey != "cancelled" {
                         OrderItemsCard(
-                            title: String(localized: "To ship (\(remainingUnits))"),
+                            title: "\(order.wording.toShip) (\(remainingUnits))",
                             items: remainingItems,
                             currency: order.currency
                         )
@@ -108,6 +104,7 @@ struct OrderDetailView: View {
                         }
                         OrderPackageCard(
                             package: package,
+                            wording: order.wording,
                             orderItems: order.items,
                             currency: order.currency,
                             fallbackToAllItems: order.packages.count == 1 && remainingItems.isEmpty,
@@ -117,6 +114,18 @@ struct OrderDetailView: View {
                             } : nil
                         )
                     }
+                }
+
+                ForEach(order.discounts, id: \.self) { discount in
+                    HStack(alignment: .firstTextBaseline, spacing: CommeraTheme.Spacing.md) {
+                        Text(discount.title)
+                            .foregroundStyle(CommeraTheme.Colors.sub)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(-discount.amount, format: .storeCurrency(order.currency))
+                            .monospacedDigit()
+                            .foregroundStyle(CommeraTheme.Colors.ink)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
 
                 OrderHairlineDivider()
@@ -211,7 +220,7 @@ struct OrderDetailView: View {
                 orderID: order.name,
                 deliveryNote: package.deliveryNote
             )
-            didUpdate(updated, message: "Package \(package.packageNumber) marked as delivered")
+            didUpdate(updated, message: "Package \(package.packageNumber) marked as \(updated.wording.delivered.lowercased())")
         } catch {
             toastMessage = ToastMessage(text: OrdersErrorMessage.message(for: error), isSuccess: false)
         }

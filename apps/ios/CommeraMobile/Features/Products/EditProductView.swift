@@ -53,7 +53,6 @@ struct EditProductView: View {
         } message: {
             Text("Your edits to \(viewModel.listing?.fullName ?? "this product") haven't been saved.")
         }
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.listing != nil {
                 PrimaryCapsuleButton(title: "Save changes", isLoading: viewModel.isSaving, action: save)
@@ -287,7 +286,6 @@ struct EditProductView: View {
                     Spacer()
                     StockStepperView(
                         value: stockBinding(for: size),
-                        decreaseFloor: size.stock,
                         label: "Stock on hand"
                     )
                 }
@@ -306,10 +304,6 @@ struct EditProductView: View {
                     .frame(minHeight: 44)
                 }
             }
-
-            Text("Stock can only be increased here.")
-                .font(.footnote)
-                .foregroundStyle(CommeraTheme.Colors.sub)
         }
     }
 

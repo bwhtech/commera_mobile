@@ -13,6 +13,7 @@ struct RootShellView: View {
     @State private var productsViewModel = ProductsViewModel()
     @State private var homeOrdersViewModel = OrdersViewModel()
     @State private var homeProductsViewModel = ProductsViewModel()
+    @State private var isTabBarHidden = false
     @State private var isShowingStoreSwitcher = false
     @State private var isShowingSignInSheet = false
     @State private var homePath = NavigationPath()
@@ -69,7 +70,7 @@ struct RootShellView: View {
                                 homePath.append(OrdersRoute.detail(orderID: orderID))
                             }
                         )
-                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                        .toolbarVisibility(usesCustomFloatingBar || isTabBarHidden ? .hidden : .automatic, for: .tabBar)
                         .navigationDestination(for: HomeListRoute.self) { route in
                             switch route {
                             case .orders: ordersList(homeOrdersViewModel, path: $homePath)
@@ -111,7 +112,7 @@ struct RootShellView: View {
                                 productsPath.append(ProductsRoute.scanner(initialBarcode: nil))
                             }
                         )
-                        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+                        .toolbarVisibility(usesCustomFloatingBar || isTabBarHidden ? .hidden : .automatic, for: .tabBar)
                         .modifier(destinations(on: $menuPath))
                     }
                 } label: {
@@ -119,9 +120,11 @@ struct RootShellView: View {
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
+            .environment(\.isTabBarHidden, $isTabBarHidden)
             .safeAreaInset(edge: .bottom) {
-                if usesCustomFloatingBar && showsBarAsInset {
+                if usesCustomFloatingBar && showsBarAsInset && !isTabBarHidden {
                     floatingBar
+                        .transition(.move(edge: .bottom))
                 }
             }
             .sheet(isPresented: $isShowingStoreSwitcher) {
@@ -159,7 +162,7 @@ struct RootShellView: View {
             onOpen: { path.wrappedValue.append($0) },
             onOpenSearch: { path.wrappedValue.append(SearchRoute.orders(viewModel.query)) }
         )
-        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+        .toolbarVisibility(usesCustomFloatingBar || isTabBarHidden ? .hidden : .automatic, for: .tabBar)
     }
 
     private func productsList(_ viewModel: ProductsViewModel, path: Binding<NavigationPath>) -> some View {
@@ -168,7 +171,7 @@ struct RootShellView: View {
             onOpenSearch: { path.wrappedValue.append(SearchRoute.products(viewModel.selectedTab)) },
             onOpenScanner: { path.wrappedValue.append(ProductsRoute.scanner(initialBarcode: nil)) }
         )
-        .toolbarVisibility(usesCustomFloatingBar ? .hidden : .automatic, for: .tabBar)
+        .toolbarVisibility(usesCustomFloatingBar || isTabBarHidden ? .hidden : .automatic, for: .tabBar)
     }
 
     private func destinations(on path: Binding<NavigationPath>) -> StoreDestinations {
@@ -177,7 +180,7 @@ struct RootShellView: View {
             productsViewModel: productsViewModel,
             onOrderShipped: { order in
                 path.wrappedValue = NavigationPath()
-                ordersViewModel.toastMessage = ToastMessage(text: "Order \(order.displayNumber) shipped")
+                ordersViewModel.toastMessage = ToastMessage(text: "Order \(order.displayNumber) \(order.wording.shipped.lowercased())")
                 selectedTab = .orders
             },
             onOpenDestination: openDestination

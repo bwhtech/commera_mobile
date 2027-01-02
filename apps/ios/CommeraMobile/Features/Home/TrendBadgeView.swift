@@ -13,7 +13,7 @@ struct TrendBadgeView: View {
             .font(.footnote.weight(.semibold))
             .foregroundStyle(isFlat ? CommeraTheme.Colors.sub : deltaPercent > 0 ? CommeraTheme.Colors.good : CommeraTheme.Colors.bad)
             .monospacedDigit()
-            .accessibilityLabel(isFlat ? "No change" : "\(deltaPercent > 0 ? "Up" : "Down") \(abs(deltaPercent).formatted()) percent")
+            .accessibilityLabel(isFlat ? "No change" : "\(deltaPercent > 0 ? "Up" : "Down") \(abs(deltaPercent).formatted(.number.precision(.fractionLength(0 ... 1)))) percent")
     }
 }
 

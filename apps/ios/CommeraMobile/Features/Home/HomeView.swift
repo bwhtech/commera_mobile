@@ -44,29 +44,26 @@ struct HomeView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xl) {
+                content
+            }
+            .padding(.horizontal, CommeraTheme.Spacing.lg)
+            .padding(.top, CommeraTheme.Spacing.sm)
+            .padding(.bottom, CommeraTheme.Spacing.xl)
+        }
+        .refreshable {
+            await sessionStore.loadMetrics()
+        }
+        .fadesInAfter(isLoading: sessionStore.homeMetrics == nil && sessionStore.metricsErrorMessage == nil)
+        .savedDataBanner(
+            isShown: sessionStore.homeMetrics != nil && (sessionStore.isStoreUnreachable || sessionStore.metricsErrorMessage != nil),
+            error: sessionStore.metricsErrorMessage
+        )
+        .glassHeader(hidesOnScroll: true) {
             header
                 .padding(.horizontal, CommeraTheme.Spacing.lg)
                 .padding(.vertical, CommeraTheme.Spacing.xs)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: CommeraTheme.Spacing.xl) {
-                    content
-                }
-                .padding(.horizontal, CommeraTheme.Spacing.lg)
-                .padding(.top, CommeraTheme.Spacing.sm)
-                .padding(.bottom, CommeraTheme.Spacing.xl)
-            }
-            .refreshable {
-                await sessionStore.loadMetrics()
-            }
-            .fadesInAfter(isLoading: sessionStore.homeMetrics == nil && sessionStore.metricsErrorMessage == nil)
-            .savedDataBanner(isShown: sessionStore.isStoreUnreachable && sessionStore.homeMetrics != nil)
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [CommeraTheme.Colors.paper, CommeraTheme.Colors.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: CommeraTheme.Spacing.sm)
-                    .allowsHitTesting(false)
-            }
         }
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Home")
@@ -160,7 +157,7 @@ struct HomeView: View {
                     .transition(.metricSwap)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                if !activeMetric.series.isEmpty {
+                if !activeMetric.series.isEmpty || activeMetric.days != nil {
                     rangeMenu(payload: payload)
                 }
             }
@@ -174,8 +171,8 @@ struct HomeView: View {
                     .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
 
-                TrendBadgeView(deltaPercent: activeMetric.deltaPercent)
-                    .opacity(selectedDay == nil && payload.range != .today ? 1 : 0)
+                TrendBadgeView(deltaPercent: activeMetric.deltaPercent ?? 0)
+                    .opacity(selectedDay == nil && activeMetric.deltaPercent != nil && payload.range != .today ? 1 : 0)
                     .id(activeMetric.kind)
                     .transition(.metricSwap)
             }

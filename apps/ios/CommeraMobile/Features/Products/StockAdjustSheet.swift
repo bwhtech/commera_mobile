@@ -2,7 +2,7 @@ import CommeraCore
 import SwiftUI
 
 /// `Adjust stock` sheet for one size (prototype `stockSheetBody`): set an exact count or add units,
-/// with a live preview and inline errors such as `.stockDecreaseNotSupported` on live stores.
+/// with a live preview and inline errors.
 struct StockAdjustSheet: View {
     let sku: FlatInventorySKU
     /// Applies the change; throwing keeps the sheet open and shows the error.
@@ -40,7 +40,6 @@ struct StockAdjustSheet: View {
                     StockStepperView(
                         value: $quantity,
                         range: mode.minimumQuantity ... 99_999,
-                        decreaseFloor: mode == .add ? 1 : sku.stock,
                         label: mode == .add ? "Quantity to add" : "Stock on hand"
                     )
                 }
@@ -57,7 +56,7 @@ struct StockAdjustSheet: View {
                 PrimaryCapsuleButton(title: mode == .add ? "Add stock" : "Update stock", isLoading: isSaving) {
                     Task { await submit() }
                 }
-                .disabled(mode == .setExact && quantity <= sku.stock)
+                .disabled(mode == .setExact && quantity == sku.stock)
                 .padding(.top, CommeraTheme.Spacing.xs)
             }
             .padding(.horizontal, CommeraTheme.Spacing.lg)
@@ -104,13 +103,14 @@ struct StockAdjustSheet: View {
     }
 
     private func submit() async {
+        guard !isSaving else { return }
         isSaving = true
-        defer { isSaving = false }
         do {
             try await onSubmit(mode, quantity)
             dismiss()
         } catch {
             errorMessage = ProductsViewModel.message(for: error)
+            isSaving = false
         }
     }
 }

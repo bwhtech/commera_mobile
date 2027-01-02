@@ -8,7 +8,25 @@ data class AdminStateLabel(
     val key: String = "",
     val label: String = "",
 ) {
-    val fulfilmentLabel: String get() = if (key == "to_fulfil") OrderTabFilter.TO_SHIP.title else label
+    val fulfilmentLabel: String get() = if (label == "To fulfil") OrderTabFilter.TO_SHIP.title else label
+}
+
+enum class OrderWording(
+    val verb: String,
+    val toShip: String,
+    val markShipped: String,
+    val shipped: String,
+    val toDeliver: String,
+    val delivered: String,
+    val markDelivered: String,
+    val address: String,
+) {
+    DELIVERY("Ship", "To ship", "Mark as shipped", "Shipped", "To deliver", "Delivered", "Mark as delivered", "Ship to"),
+    PICKUP("Prepare", "To prepare", "Mark as ready", "Ready for pickup", "To pick up", "Picked up", "Mark as picked up", "Pick up from");
+
+    companion object {
+        fun of(isStorePickup: Boolean) = if (isStorePickup) PICKUP else DELIVERY
+    }
 }
 
 enum class OrderTabFilter(val apiValue: String?, val title: String) {
@@ -22,7 +40,7 @@ enum class OrderTabFilter(val apiValue: String?, val title: String) {
 
     companion object {
         fun resolve(stateKey: String, paymentKey: String): OrderTabFilter = when (stateKey) {
-            "cancelled", "returned", "delivered", "closed" -> CLOSED
+            "cancelled", "returned", "partially_returned", "delivered", "Closed", "closed", "gift_card_sent", "gift_card_disabled" -> CLOSED
             "shipped", "fulfilled" -> SHIPPED
             "awaiting_payment" -> UNPAID
             else -> if (paymentKey == "pending") UNPAID else TO_SHIP
@@ -47,10 +65,10 @@ object OrderPaymentKey {
 
     fun isPaid(key: String): Boolean = key in paidKeys
 
-    fun pillLabel(key: String, fallback: String): String = when (key) {
+    fun pillLabel(key: String, fallback: String, wording: OrderWording = OrderWording.DELIVERY): String = when (key) {
         "paid" -> "Paid"
         "pending" -> "Unpaid"
-        "cod" -> "COD"
+        "cod" -> if (wording == OrderWording.PICKUP) "Pay at pickup" else "COD"
         "partially_paid" -> "Partly paid"
         "not_charged" -> "Not charged"
         "refunded" -> "Refunded"
@@ -121,6 +139,7 @@ sealed class OrdersRepositoryException(message: String) : Exception(message) {
     data object AlreadyPaid : OrdersRepositoryException("This order has already been paid.")
     data object InvalidAmount : OrdersRepositoryException("Enter a payment amount greater than zero.")
     data object NothingToShip : OrdersRepositoryException("There are no remaining items to ship.")
+    data object ShipmentWentThrough : OrdersRepositoryException("Your last shipment went through. Check the order before shipping more.")
     data object MissingDeliveryNote : OrdersRepositoryException("Shipment created, but delivery note ID was missing.")
 
     val userMessage: String get() = message ?: "Order operation failed."

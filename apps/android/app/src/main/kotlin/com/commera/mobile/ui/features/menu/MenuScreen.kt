@@ -124,7 +124,7 @@ fun MenuScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         Text(
-                            text = "Store details",
+                            text = "Switch store",
                             color = colors.sub,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -174,6 +174,7 @@ fun MenuScreen(
             )
             MerchantSection {
                 Column {
+                    MenuRow("Add product", R.drawable.ic_commera_package_plus) { onOpenDestination(DashboardDestination.addProduct) }
                     MenuRow("Customers", R.drawable.ic_commera_customers) { onOpenDestination(DashboardDestination.customers) }
                     MenuRow("Discounts", R.drawable.ic_commera_discounts) { onOpenDestination(DashboardDestination.discounts) }
                     MenuRow("Full analytics", R.drawable.ic_commera_analytics) { onOpenDestination(DashboardDestination.analytics) }

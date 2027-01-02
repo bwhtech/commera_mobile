@@ -6,6 +6,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -212,7 +214,7 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithContentDescription("Revenue trend chart").assertIsDisplayed()
         composeRule.onNodeWithText("$48,260.00").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Round Vase").performScrollTo().performClick()
+        composeRule.onNodeWithText("Round Vase").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithContentDescription("Products, colors, sizes").assertTextContains("Round Vase")
         composeRule.onAllNodesWithText("Studio Chair").assertCountEquals(0)
     }
@@ -425,7 +427,7 @@ class MerchantWorkflowsUiTest {
             composeRule.onAllNodesWithText("Olivia Bennett", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onAllNodesWithText("To ship").onFirst().performClick()
+        composeRule.onNode(isSelectable() and hasText("To ship")).performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Amelia Chen", substring = true).fetchSemanticsNodes().isEmpty()
         }
@@ -548,11 +550,6 @@ class MerchantWorkflowsUiTest {
         composeRule.onNodeWithTag("editPriceField").assertTextContains("142")
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithText("Keep editing").performClick()
-        composeRule.onNodeWithText("9").performTextReplacement("4")
-        composeRule.onNodeWithTag("saveProductChangesButton").performClick()
-        composeRule.onNodeWithText("Lowering stock", substring = true).assertExists()
-        assertEquals(145.0, runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }.price, 0.01)
-        composeRule.onNodeWithText("4").performTextReplacement("9")
         composeRule.onNodeWithTag("addToAllButton").performScrollTo().performClick()
 
         composeRule.waitUntil(5_000) {
@@ -564,11 +561,12 @@ class MerchantWorkflowsUiTest {
             val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }
             saved.sizes.first().stock == 14
         }
+        composeRule.onNodeWithText("14").performTextReplacement("4")
         composeRule.onNodeWithTag("saveProductChangesButton").assertIsEnabled().performClick()
 
         composeRule.waitUntil(5_000) {
             val saved = runBlocking { catalogRepo.fetchListings().first { it.title == "Dome Pendant" } }
-            kotlin.math.abs(saved.price - 142.0) < 0.01
+            kotlin.math.abs(saved.price - 142.0) < 0.01 && saved.sizes.first().stock == 4
         }
     }
 

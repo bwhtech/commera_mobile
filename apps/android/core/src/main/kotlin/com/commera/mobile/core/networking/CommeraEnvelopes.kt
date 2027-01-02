@@ -41,8 +41,8 @@ sealed class CommeraApiException(message: String) : Exception(message) {
             is InvalidUrl -> "The store URL is invalid."
             is Unauthorized -> "Your store session has expired. Please sign in again."
             is Offline -> "We couldn't reach your store. Check your internet connection."
-            is ServerErrors -> errors.firstOrNull()?.message ?: "Store returned HTTP $statusCode."
-            is UnexpectedStatusCode -> "Store returned HTTP $statusCode."
+            is ServerErrors -> errors.firstOrNull()?.message ?: "Your store had a problem (error $statusCode). Try again in a minute."
+            is UnexpectedStatusCode -> if (statusCode == 429) "Too many requests. Wait a minute and try again." else "Your store had a problem (error $statusCode). Try again in a minute."
             is DecodingFailed -> "Could not parse the store response."
             is EncodingFailed -> "Could not prepare the request payload."
         }

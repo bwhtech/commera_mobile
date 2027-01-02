@@ -30,8 +30,14 @@ data class OrderListQuery(
     val sort: OrderSortOption = OrderSortOption.NEWEST,
     val payment: OrderPaymentFilter = OrderPaymentFilter.ALL,
     val start: Int = 0,
-    val pageLength: Int = 50,
-)
+    val pageLength: Int = PAGE,
+) {
+    companion object {
+        const val PAGE = 50
+        /** The store cannot filter by payment, so that filter reads the biggest pages it allows. */
+        const val LARGEST_PAGE = 100
+    }
+}
 
 @Serializable(with = OrderListPageSerializer::class)
 data class OrderListPage(
@@ -96,6 +102,7 @@ data class OrderListItem(
     val itemSummary: String? = null,
     val imagePath: String? = null,
     val deliveryNotes: List<String> = emptyList(),
+    val wording: OrderWording = OrderWording.DELIVERY,
 ) {
     val id: String get() = name
 
@@ -141,6 +148,7 @@ object OrderListItemSerializer : KSerializer<OrderListItem> {
 
         val placedDate = CommeraDateParser.parse(obj.lossyString("placed_on"))
         val isPaid = OrderPaymentKey.isPaid(payment.key)
+        val wording = OrderWording.of(obj.lossyBool("is_store_pickup"))
 
         return OrderListItem(
             name = name,
@@ -151,7 +159,7 @@ object OrderListItemSerializer : KSerializer<OrderListItem> {
             itemCount = obj.lossyInt("item_count", 0),
             isPaid = isPaid,
             paymentStateKey = payment.key,
-            paymentLabel = OrderPaymentKey.pillLabel(payment.key, payment.label),
+            paymentLabel = OrderPaymentKey.pillLabel(payment.key, payment.label, wording),
             fulfilmentStateKey = state.key,
             fulfilmentLabel = state.fulfilmentLabel,
             tabStatus = OrderTabFilter.resolve(state.key, payment.key),
@@ -159,6 +167,7 @@ object OrderListItemSerializer : KSerializer<OrderListItem> {
             itemSummary = obj.lossyNonEmptyString("item_summary"),
             imagePath = obj.lossyNonEmptyString("image"),
             deliveryNotes = obj.lossyStringList("deliveries"),
+            wording = wording,
         )
     }
 
@@ -261,13 +270,12 @@ data class OrderPackage(
 ) {
     val id: String get() = deliveryNote
 
-    val statusLabel: String
-        get() = when {
-            isHeld -> "On hold"
-            status == "in_progress" -> "Packing"
-            status == "delivered" -> "Delivered"
-            else -> "Shipped"
-        }
+    fun statusLabel(wording: OrderWording): String = when {
+        isHeld -> "On hold"
+        status == "in_progress" -> "Packing"
+        status == "delivered" -> wording.delivered
+        else -> wording.shipped
+    }
 
     val isShipped: Boolean get() = status != "in_progress"
 
@@ -313,6 +321,8 @@ object OrderPackageSerializer : KSerializer<OrderPackage> {
     }
 }
 
+data class OrderDiscount(val title: String, val amount: Double)
+
 @Serializable(with = OrderDetailSerializer::class)
 data class OrderDetail(
     val name: String,
@@ -337,6 +347,8 @@ data class OrderDetail(
     val packages: List<OrderPackage> = emptyList(),
     val canMarkPaid: Boolean = false,
     val canShip: Boolean = false,
+    val discounts: List<OrderDiscount> = emptyList(),
+    val wording: OrderWording = OrderWording.DELIVERY,
 ) {
     val id: String get() = name
     val amountDue: Double get() = max(0.0, grandTotal - paidAmount)
@@ -378,7 +390,14 @@ object OrderDetailSerializer : KSerializer<OrderDetail> {
             ?: CommeraDateParser.parse(obj.lossyString("placed_on"))
         val isPaid = OrderPaymentKey.isPaid(payment.key)
         val canRecordPayment = obj.lossyBool("can_record_payment")
-        val addressLines = (obj.lossyNonEmptyString("shipping_address") ?: "")
+        val wording = OrderWording.of(obj.lossyBool("is_store_pickup"))
+        val pickupStore = obj["pickup_store"] as? JsonObject
+        val address = if (wording == OrderWording.PICKUP) {
+            (listOf(pickupStore?.lossyNonEmptyString("title")) + pickupStore?.lossyStringList("lines").orEmpty()).filterNotNull().joinToString("\n")
+        } else {
+            obj.lossyNonEmptyString("shipping_address") ?: ""
+        }
+        val addressLines = address
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -399,13 +418,13 @@ object OrderDetailSerializer : KSerializer<OrderDetail> {
             email = obj.lossyNonEmptyString("email"),
             phone = obj.lossyNonEmptyString("phone"),
             placedDate = placedDate,
-            grandTotal = obj.lossyDouble("grand_total", 0.0),
+            grandTotal = obj.lossyDouble("payable_total", obj.lossyDouble("grand_total", 0.0)),
             paidAmount = obj.lossyDouble("paid_amount", 0.0),
             currency = obj.lossyNonEmptyString("currency") ?: "USD",
             isPaid = isPaid,
             isCod = obj.lossyBool("is_cod"),
             paymentStateKey = payment.key,
-            paymentLabel = OrderPaymentKey.pillLabel(payment.key, payment.label),
+            paymentLabel = OrderPaymentKey.pillLabel(payment.key, payment.label, wording),
             fulfilmentStateKey = state.key,
             fulfilmentLabel = state.fulfilmentLabel,
             tabStatus = OrderTabFilter.resolve(state.key, payment.key),
@@ -414,8 +433,15 @@ object OrderDetailSerializer : KSerializer<OrderDetail> {
             packages = packages,
             canMarkPaid = canRecordPayment && payment.key in unpaidKeys && state.key != "cancelled",
             canShip = obj.lossyBool("can_fulfil"),
+            discounts = discounts(obj, "order_discounts", "Discount") + discounts(obj, "shipping_discounts", "Shipping discount"),
+            wording = wording,
         )
     }
+
+    private fun discounts(order: JsonObject, key: String, title: String): List<OrderDiscount> =
+        (order[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map { row ->
+            OrderDiscount(listOfNotNull(title, row.lossyNonEmptyString("label")).joinToString(" · "), row.lossyDouble("amount", 0.0))
+        }
 
     override fun serialize(encoder: Encoder, value: OrderDetail) {
         error("Serialization not needed")

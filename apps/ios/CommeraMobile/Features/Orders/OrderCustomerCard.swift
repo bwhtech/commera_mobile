@@ -7,7 +7,7 @@ struct OrderCustomerCard: View {
 
     var body: some View {
         OrderPanel(spacing: 6) {
-            OrderAddressView(addressLines: order.shippingAddressLines)
+            OrderAddressView(wording: order.wording, addressLines: order.shippingAddressLines)
 
             if let email = order.email { contactLink(email, scheme: "mailto") }
             if let phone = order.phone { contactLink(phone, scheme: "tel") }

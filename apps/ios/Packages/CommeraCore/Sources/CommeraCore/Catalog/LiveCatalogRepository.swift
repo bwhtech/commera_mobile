@@ -14,11 +14,10 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
     }
 
     public func fetchListings() async throws -> [ProductListing] {
-        async let inventoryTask = client.request(.inventory(), as: AdminInventoryResponse.self)
-        async let pricingTask = client.request(.pricingRows(), as: AdminPricingRowsResponse.self)
+        async let inventoryTask = allInventory()
+        async let pricingTask = allPricing()
 
-        let inventory = try await inventoryTask
-        let pricing = try? await pricingTask
+        let (inventory, pricing) = try await (inventoryTask, pricingTask)
         return Self.composeListings(
             inventory: inventory.rows,
             pricing: pricing?.rows ?? [],
@@ -133,34 +132,68 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
         let target = mode.resultingStock(currentStock: sku.stock, quantity: quantity)
         let delta = target - sku.stock
         if mode == .add, quantity <= 0 { throw CatalogRepositoryError.invalidQuantity }
-        if delta < 0 { throw CatalogRepositoryError.stockDecreaseNotSupported }
 
-        if delta > 0 {
-            _ = try await client.post(
-                .receiveStock,
-                parameters: ["received_quantities": .object([sku.itemCode: .int(delta)])],
-                as: CommeraJSONValue.self
-            )
+        if mode == .setExact {
+            let latest = try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+            guard latest.stock == sku.stock else { throw CatalogRepositoryError.stockChanged(latest.stock) }
+            if delta == 0 { return latest }
         }
-        return try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+        if delta < 0 {
+            let count: CommeraJSONValue = .object(["item_code": .string(sku.itemCode), "quantity": .int(target), "expected_quantity": .int(sku.stock)])
+            _ = try await client.post(.setStock, parameters: ["counts": .array([count])], as: CommeraJSONValue.self)
+            return try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+        }
+
+        let booking = "receive \(sku.itemCode) \(delta) onto \(sku.stock)"
+        _ = try await client.post(
+            .receiveStock,
+            parameters: [
+                "received_quantities": .object([sku.itemCode: .int(delta)]),
+                "request_key": await UnconfirmedBookings.shared.requestKey(for: booking)
+            ],
+            as: CommeraJSONValue.self
+        )
+        let updated = try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
+        await UnconfirmedBookings.shared.confirm(booking)
+        return updated
     }
 
     public func receiveStock(listing: ProductListing, quantityPerSize: Int) async throws -> ProductListing {
         guard quantityPerSize > 0 else { throw CatalogRepositoryError.invalidQuantity }
         let quantities = Dictionary(uniqueKeysWithValues: listing.sizes.map { ($0.itemCode, CommeraJSONValue.int(quantityPerSize)) })
 
+        let booking = "receive \(listing.id) \(quantityPerSize) onto \(listing.sizes.map(\.stock))"
         _ = try await client.post(
             .receiveProductStock,
             parameters: [
                 "style_attribute_variant": .string(listing.id),
-                "received_quantities": .object(quantities)
+                "received_quantities": .object(quantities),
+                "request_key": await UnconfirmedBookings.shared.requestKey(for: booking)
             ],
             as: CommeraJSONValue.self
         )
-        return try await refreshedListing(listing)
+        let updated = try await refreshedListing(listing)
+        await UnconfirmedBookings.shared.confirm(booking)
+        return updated
     }
 
     // MARK: Helpers
+
+    private func allInventory() async throws -> AdminInventoryResponse {
+        let page = try await client.request(.inventory(), as: AdminInventoryResponse.self)
+        guard page.rows.count < page.total else { return page }
+        return try await client.request(.inventory(pageLength: page.total), as: AdminInventoryResponse.self)
+    }
+
+    private func allPricing() async throws -> AdminPricingRowsResponse? {
+        do {
+            let page = try await client.request(.pricingRows(), as: AdminPricingRowsResponse.self)
+            guard page.rows.count < page.total else { return page }
+            return try await client.request(.pricingRows(pageLength: page.total), as: AdminPricingRowsResponse.self)
+        } catch CommeraAPIError.serverErrors(403, _) {
+            return nil
+        }
+    }
 
     private func refreshedListing(_ listing: ProductListing) async throws -> ProductListing {
         let listings = try await fetchProductListings(productTemplate: listing.productTemplate)

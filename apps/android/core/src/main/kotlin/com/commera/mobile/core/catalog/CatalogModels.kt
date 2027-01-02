@@ -1,6 +1,7 @@
 package com.commera.mobile.core.catalog
 
 import com.commera.mobile.core.models.InventoryAvailability
+import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.core.support.lossyBool
 import com.commera.mobile.core.support.lossyDouble
 import com.commera.mobile.core.support.lossyInt
@@ -450,6 +451,8 @@ data class ProductListing(
 
     val price: Double get() = saleRate ?: defaultRate ?: 0.0
 
+    val priceText: String get() = if (price > 0) CurrencyFormatter.formatCompactPrice(price, currency) else "No price"
+
     val isOnSale: Boolean
         get() = saleRate != null && defaultRate != null && saleRate < defaultRate
 
@@ -596,8 +599,8 @@ sealed class CatalogRepositoryException(message: String) : Exception(message) {
 
     data object InvalidPrice : CatalogRepositoryException("Price must be greater than zero.")
     data object InvalidQuantity : CatalogRepositoryException("Enter a quantity greater than zero.")
-    data object StockDecreaseNotSupported :
-        CatalogRepositoryException("Lowering stock below current count requires desktop Stock Reconciliation.")
+    data class StockChanged(val stock: Int) :
+        CatalogRepositoryException("Stock changed to $stock while you were editing. Open the product again and check the count.")
 
     data class PublishBlocked(val blockers: List<String>) :
         CatalogRepositoryException(blockers.joinToString("\n").ifEmpty { "Listing cannot be published yet." })

@@ -3,9 +3,12 @@ package com.commera.mobile.ui.features.scanner
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
+import android.util.Size
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.compose.foundation.layout.imePadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -107,11 +110,11 @@ import com.commera.mobile.ui.state.LocalAppSession
 import com.commera.mobile.ui.theme.CommeraRadii
 import com.commera.mobile.ui.theme.CommeraSpacing
 import com.commera.mobile.ui.theme.CommeraThemeTokens
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.PlanarYUVLuminanceSource
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,7 +143,7 @@ class ScanInventoryState(initialBarcode: String? = null) {
         get() {
             val sku = currentSku ?: return false
             if (isSaving || needsRescan) return false
-            return if (mode == StockAdjustMode.ADD) quantity > 0 else quantity > sku.stock
+            return if (mode == StockAdjustMode.ADD) quantity > 0 else quantity != sku.stock
         }
 
     fun scan(value: String) {
@@ -442,21 +445,13 @@ private fun ScannerSkuCard(
                     value = state.quantity,
                     onValueChange = { state.quantity = it },
                     range = state.mode.minimumQuantity..99_999,
-                    decreaseFloor = if (state.mode == StockAdjustMode.ADD) 1 else sku.stock,
                     label = if (state.mode == StockAdjustMode.ADD) "Quantity to add" else "Stock on hand",
                 )
             }
 
             StockPreviewText(currentStock = sku.stock, mode = state.mode, quantity = state.quantity)
 
-            if (state.mode == StockAdjustMode.SET_EXACT && state.quantity < sku.stock) {
-                Text(
-                    text = CatalogRepositoryException.StockDecreaseNotSupported.userMessage,
-                    color = colors.bad,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.announced(),
-                )
-            } else if (state.saveError != null) {
+            if (state.saveError != null) {
                 Text(
                     text = state.saveError.orEmpty(),
                     color = colors.bad,
@@ -727,10 +722,13 @@ private fun CameraBarcodePreview(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val reader = remember { MultiFormatReader() }
+    val scanner = remember { BarcodeScanning.getClient() }
 
     DisposableEffect(Unit) {
-        onDispose { executor.shutdown() }
+        onDispose {
+            executor.shutdown()
+            scanner.close()
+        }
     }
 
     AndroidView(
@@ -746,13 +744,17 @@ private fun CameraBarcodePreview(
                             it.surfaceProvider = previewView.surfaceProvider
                         }
                         val analysis = ImageAnalysis.Builder()
+                            .setResolutionSelector(
+                                ResolutionSelector.Builder()
+                                    .setResolutionStrategy(
+                                        ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                                    )
+                                    .build(),
+                            )
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .build()
                         analysis.setAnalyzer(executor) { imageProxy ->
-                            decodeCameraFrame(imageProxy, reader)?.let { code ->
-                                ContextCompat.getMainExecutor(ctx).execute { onCodeDetected(code) }
-                            }
-                            imageProxy.close()
+                            scanner.read(imageProxy, onCodeDetected)
                         }
                         cameraProvider.unbindAll()
                         cameraProvider.bindToLifecycle(
@@ -772,35 +774,19 @@ private fun CameraBarcodePreview(
     )
 }
 
-private fun decodeCameraFrame(image: ImageProxy, reader: MultiFormatReader): String? {
-    val plane = image.planes.firstOrNull() ?: return null
-    val buffer = plane.buffer
-    val data = ByteArray(buffer.remaining())
-    buffer.get(data)
-    val source = PlanarYUVLuminanceSource(
-        data,
-        plane.rowStride,
-        image.height,
-        0,
-        0,
-        image.width,
-        image.height,
-        false,
-    )
-    return runCatching {
-        reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
-    }.getOrNull()?.takeIf { it.isNotEmpty() }
+@OptIn(ExperimentalGetImage::class)
+private fun BarcodeScanner.read(frame: ImageProxy, onCodeDetected: (String) -> Unit) {
+    val image = frame.image ?: return frame.close()
+    process(InputImage.fromMediaImage(image, frame.imageInfo.rotationDegrees))
+        .addOnSuccessListener { found -> found.firstCode()?.let(onCodeDetected) }
+        .addOnCompleteListener { frame.close() }
 }
 
 private suspend fun decodeBarcodeFromUri(context: android.content.Context, uri: Uri): String? =
     withContext(Dispatchers.IO) {
-        runCatching {
-            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: return@withContext null
-            val pixels = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            val source = RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
-            MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(source))).text
-        }.getOrNull()?.takeIf { it.isNotEmpty() }
+        BarcodeScanning.getClient().use { scanner ->
+            runCatching { Tasks.await(scanner.process(InputImage.fromFilePath(context, uri))).firstCode() }.getOrNull()
+        }
     }
+
+private fun List<Barcode>.firstCode(): String? = firstNotNullOfOrNull { it.rawValue?.ifEmpty { null } }

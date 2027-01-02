@@ -83,12 +83,12 @@ public struct OrderPackage: Decodable, Sendable, Equatable, Hashable, Identifiab
         )
     }
 
-    public var statusLabel: String {
+    public func statusLabel(_ wording: OrderWording) -> String {
         if isHeld { return "On hold" }
         switch status {
         case "in_progress": return "Packing"
-        case "delivered": return "Delivered"
-        default: return "Shipped"
+        case "delivered": return wording.delivered
+        default: return wording.shipped
         }
     }
 

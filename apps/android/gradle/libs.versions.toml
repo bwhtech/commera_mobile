@@ -7,7 +7,7 @@ serializationJson = "1.8.1"
 okhttp = "4.12.0"
 coil = "3.2.0"
 camerax = "1.4.2"
-zxing = "3.5.4"
+mlkitBarcode = "17.3.0"
 browser = "1.8.0"
 securityCrypto = "1.1.0"
 navigationCompose = "2.9.0"
@@ -56,7 +56,7 @@ camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "ca
 camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
-zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

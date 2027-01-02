@@ -33,6 +33,7 @@ import com.commera.mobile.R
 import com.commera.mobile.core.orders.DeliveryCollectionOption
 import com.commera.mobile.core.orders.OrderDetail
 import com.commera.mobile.core.orders.OrderPackage
+import com.commera.mobile.core.orders.OrderWording
 import com.commera.mobile.core.orders.OrderPaymentFilter
 import com.commera.mobile.core.orders.OrderSortOption
 import com.commera.mobile.core.orders.OrdersRepository
@@ -155,8 +156,9 @@ fun MarkPaidSheet(
                 title = "Confirm payment",
                 isLoading = isSubmitting,
                 onClick = {
+                    if (isSubmitting) return@PrimaryCapsuleButton
+                    isSubmitting = true
                     scope.launch {
-                        isSubmitting = true
                         errorMessage = null
                         try {
                             val updated = repository.markPaid(order.name, amount = null, method = method.wireValue)
@@ -164,7 +166,6 @@ fun MarkPaidSheet(
                             onDismiss()
                         } catch (e: Exception) {
                             errorMessage = formatOrderError(e)
-                        } finally {
                             isSubmitting = false
                         }
                     }
@@ -185,6 +186,7 @@ fun MarkDeliveredSheet(
 ) {
     val colors = CommeraThemeTokens.colors
     val scope = rememberCoroutineScope()
+    val isPickup = order.wording == OrderWording.PICKUP
     var collection by remember { mutableStateOf(DeliveryCollectionOption.CASH) }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -204,19 +206,19 @@ fun MarkDeliveredSheet(
             verticalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
         ) {
             MerchantSheetHeader(
-                title = "Mark Package ${pkg.packageNumber} delivered?",
+                title = "Mark Package ${pkg.packageNumber} ${order.wording.delivered.lowercase()}?",
                 onDismiss = { if (!isSubmitting) onDismiss() },
             )
 
             val dueText = CurrencyFormatter.format(order.amountDue, order.currency)
             Text(
-                text = "Did you collect $dueText on delivery for order ${order.displayNumber}?",
+                text = "Did you collect $dueText ${if (isPickup) "at pickup" else "on delivery"} for order ${order.displayNumber}?",
                 color = colors.ink,
                 style = MaterialTheme.typography.bodyLarge,
             )
 
             Text(
-                text = "Cash on delivery",
+                text = if (isPickup) "Pay at pickup" else "Cash on delivery",
                 color = colors.sub,
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.asHeading().padding(top = CommeraSpacing.sm),
@@ -238,11 +240,12 @@ fun MarkDeliveredSheet(
             }
 
             PrimaryCapsuleButton(
-                title = "Mark as delivered",
+                title = order.wording.markDelivered,
                 isLoading = isSubmitting,
                 onClick = {
+                    if (isSubmitting) return@PrimaryCapsuleButton
+                    isSubmitting = true
                     scope.launch {
-                        isSubmitting = true
                         errorMessage = null
                         try {
                             val updated = repository.markPackageDelivered(
@@ -255,7 +258,6 @@ fun MarkDeliveredSheet(
                             onDismiss()
                         } catch (e: Exception) {
                             errorMessage = formatOrderError(e)
-                        } finally {
                             isSubmitting = false
                         }
                     }

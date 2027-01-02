@@ -50,6 +50,26 @@ struct LiveAdminDecodingTests {
         #expect(page.count(for: .unpaid) == 0)
     }
 
+    @Test("An order owes its rounded total")
+    func owesRoundedTotal() throws {
+        func due(_ totals: String) throws -> Double {
+            try decoder.decode(OrderDetail.self, from: Data(#"{"name":"SO-1","paid_amount":500,\#(totals)}"#.utf8)).amountDue
+        }
+        #expect(try due(#""grand_total":1500.4,"payable_total":1500"#) == 1000)
+        #expect(try abs(due(#""grand_total":1500.4"#) - 1000.4) < 0.001)
+    }
+
+    @Test("Finished orders are never filed as still to ship", arguments: ["partially_returned", "gift_card_sent", "gift_card_disabled", "Closed"])
+    func finishedOrdersAreClosed(stateKey: String) {
+        #expect(OrderTabFilter.resolve(stateKey: stateKey, paymentKey: "paid") == .closed)
+    }
+
+    @Test("Pickup orders keep the store's own wording")
+    func pickupWording() {
+        #expect(AdminStateLabel(key: "to_fulfil", label: "To prepare").fulfilmentLabel == "To prepare")
+        #expect(AdminStateLabel(key: "to_fulfil", label: "To fulfil").fulfilmentLabel == "To ship")
+    }
+
     @Test("Decodes orders.get_order detail with address lines, items and package tracking")
     func decodesOrderDetail() throws {
         let order = try decoder.decode(CommeraEnvelope<OrderDetail>.self, from: LiveAdminJSON.getOrder).data
@@ -170,5 +190,22 @@ struct LiveAdminDecodingTests {
         #expect(Set(curve.sales).count > 1)
         #expect(curve.sales.max() ?? 0 <= 98)
         #expect(curve.axisLabels == ["Sep", "Oct", "Nov", "Dec"])
+    }
+
+    @Test("A pickup order says where it is collected, and every discount is listed")
+    func decodesPickupAndDiscounts() throws {
+        let order = try JSONDecoder().decode(OrderDetail.self, from: Data(#"""
+        {"name":"SO-1","is_store_pickup":true,"payment_state":{"key":"cod","label":"Cash on delivery"},
+         "pickup_store":{"title":"Bandra shop","lines":["12 Hill Road","Mumbai"]},"shipping_address":"Home",
+         "order_discounts":[{"label":"SAVE10","amount":150},{"label":null,"amount":20}],"shipping_discounts":[{"label":"FREESHIP","amount":50}]}
+        """#.utf8))
+        #expect(order.wording == .pickup)
+        #expect(order.paymentLabel == "Pay at pickup")
+        #expect(order.shippingAddressLines == ["Bandra shop", "12 Hill Road", "Mumbai"])
+        #expect(order.discounts == [
+            OrderDiscount(title: "Discount · SAVE10", amount: 150),
+            OrderDiscount(title: "Discount", amount: 20),
+            OrderDiscount(title: "Shipping discount · FREESHIP", amount: 50)
+        ])
     }
 }

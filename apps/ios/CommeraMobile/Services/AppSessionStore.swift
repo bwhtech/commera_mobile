@@ -269,6 +269,8 @@ final class AppSessionStore {
             metricsErrorMessage = errors.first?.message ?? "Store returned an error while loading metrics."
         } catch CommeraAPIError.offline {
             if homeMetrics == nil { metricsErrorMessage = CommeraAPIError.offline.userMessage }
+        } catch let error as CommeraAPIError {
+            metricsErrorMessage = error.userMessage
         } catch {
             guard !Task.isCancelled else { return }
             metricsErrorMessage = "Could not reach \(store.hostDisplay): \(error.localizedDescription)"

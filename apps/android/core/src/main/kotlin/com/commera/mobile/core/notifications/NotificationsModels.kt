@@ -70,8 +70,8 @@ class DefaultNotificationsRepository : NotificationsRepository {
         val latestOrderTask = async {
             runCatching {
                 ordersRepository.fetchOrders(
-                    OrderListQuery(tab = OrderTabFilter.ALL, sort = OrderSortOption.NEWEST, pageLength = 1),
-                ).orders.firstOrNull()
+                    OrderListQuery(tab = OrderTabFilter.ALL, sort = OrderSortOption.NEWEST, pageLength = 10),
+                ).orders.firstOrNull { it.tabStatus != OrderTabFilter.CLOSED }
             }
         }
         val lowSkuTask = async {

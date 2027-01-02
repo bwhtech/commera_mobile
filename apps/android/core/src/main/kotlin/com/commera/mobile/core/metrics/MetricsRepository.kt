@@ -118,12 +118,12 @@ class LiveMetricsRepository(
             fallbackLowStock: Int? = null,
         ): HomeMetricsPayload {
             val revenue = overview.stat("revenue")?.value ?: 0.0
-            val revenueDelta = overview.stat("revenue")?.delta ?: 0.0
+            val revenueDelta = overview.stat("revenue")?.delta
             val orders = overview.stat("orders")?.value ?: 0.0
-            val ordersDelta = overview.stat("orders")?.delta ?: 0.0
+            val ordersDelta = overview.stat("orders")?.delta
             val toShip = (overview.stat("to_fulfil")?.value ?: 0.0).roundToInt()
             val productsLive = overview.stat("products_live")?.value ?: 0.0
-            val productsLiveDelta = overview.stat("products_live")?.delta ?: 0.0
+            val productsLiveDelta = overview.stat("products_live")?.delta
             val lowStockCount = if (overview.runningLowTotal > 0) overview.runningLowTotal else (fallbackLowStock ?: 0)
 
             val currency = overview.currency.ifEmpty { store.currencyCode }
@@ -185,7 +185,7 @@ class LiveMetricsRepository(
                 metrics = metrics,
                 attention = AttentionCounts(
                     ordersToShip = orderCounts?.count(OrderTabFilter.TO_SHIP) ?: toShip,
-                    unpaidOrders = orderCounts?.count(OrderTabFilter.UNPAID) ?: overview.needsAttentionTotal,
+                    unpaidOrders = orderCounts?.count(OrderTabFilter.UNPAID) ?: 0,
                     lowStock = lowStockCount,
                 ),
                 topProducts = mappedTopProducts,
@@ -194,10 +194,10 @@ class LiveMetricsRepository(
         }
 
         fun makeRevenueCurve(report: AdminRevenueReport): RevenueCurve? {
-            if (!report.hasRevenue || report.months.size < 2) return null
+            if (report.months.size < 2) return null
 
-            val sales = scaled(report.months.map { it.revenue })
-            val orders = scaled(report.months.map { it.orders.toDouble() })
+            val sales = if (report.hasRevenue) scaled(report.months.map { it.revenue }) else emptyList()
+            val orders = if (report.hasRevenue) scaled(report.months.map { it.orders.toDouble() }) else emptyList()
 
             val labels = report.months.map { it.label }
             val last = labels.size - 1
@@ -215,7 +215,7 @@ class LiveMetricsRepository(
                 label = "Visits",
                 value = value,
                 formattedValue = CurrencyFormatter.formatInteger(value.roundToInt()),
-                deltaPercent = if (previous > 0) (value - previous) / previous * 100 else 0.0,
+                deltaPercent = if (previous > 0) (value - previous) / previous * 100 else null,
                 series = scaled(report.days.map { it.sessions.toDouble() }),
                 priorSeries = emptyList(),
                 days = report.days.map { MetricDay(it.label, CurrencyFormatter.formatInteger(it.sessions), it.sessions.toDouble()) },

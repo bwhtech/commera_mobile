@@ -26,6 +26,8 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
     public let packages: [OrderPackage]
     public let canMarkPaid: Bool
     public let canShip: Bool
+    public let discounts: [OrderDiscount]
+    public let wording: OrderWording
 
     public var id: String { name }
 
@@ -51,7 +53,9 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
         items: [OrderLineItem],
         packages: [OrderPackage],
         canMarkPaid: Bool,
-        canShip: Bool
+        canShip: Bool,
+        discounts: [OrderDiscount] = [],
+        wording: OrderWording = .delivery
     ) {
         self.name = name
         self.displayNumber = displayNumber ?? OrderNumberFormatter.displayNumber(for: name)
@@ -75,6 +79,8 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
         self.packages = packages
         self.canMarkPaid = canMarkPaid
         self.canShip = canShip
+        self.discounts = discounts
+        self.wording = wording
     }
 
     enum CodingKeys: String, CodingKey {
@@ -88,6 +94,7 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
         case state
         case currency
         case grandTotal = "grand_total"
+        case payableTotal = "payable_total"
         case isCOD = "is_cod"
         case paymentState = "payment_state"
         case paidAmount = "paid_amount"
@@ -96,6 +103,24 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
         case canFulfil = "can_fulfil"
         case items
         case packages
+        case isStorePickup = "is_store_pickup"
+        case pickupStore = "pickup_store"
+        case orderDiscounts = "order_discounts"
+        case shippingDiscounts = "shipping_discounts"
+    }
+
+    private struct PickupStore: Decodable {
+        let title: String?
+        let lines: [String]?
+    }
+
+    private struct DiscountRow: Decodable {
+        let label: String?
+        let amount: Double?
+
+        func discount(titled title: String) -> OrderDiscount {
+            OrderDiscount(title: [title, label].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "), amount: amount ?? 0)
+        }
     }
 
     public init(from decoder: Decoder) throws {
@@ -108,7 +133,14 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
             ?? CommeraDateParser.parse(container.lossyStringIfPresent(forKey: .placedOn))
         let isPaid = OrderPaymentKey.isPaid(payment.key)
         let canRecordPayment = container.lossyBool(forKey: .canRecordPayment)
-        let addressLines = (container.lossyNonEmptyString(forKey: .shippingAddress) ?? "")
+        let wording: OrderWording = container.lossyBool(forKey: .isStorePickup) ? .pickup : .delivery
+        let pickupStore = (try? container.decodeIfPresent(PickupStore.self, forKey: .pickupStore)) ?? nil
+        let address = wording == .pickup
+            ? ([pickupStore?.title].compactMap { $0 } + (pickupStore?.lines ?? [])).joined(separator: "\n")
+            : container.lossyNonEmptyString(forKey: .shippingAddress) ?? ""
+        let orderDiscounts = (try? container.decodeIfPresent([DiscountRow].self, forKey: .orderDiscounts)) ?? []
+        let shippingDiscounts = (try? container.decodeIfPresent([DiscountRow].self, forKey: .shippingDiscounts)) ?? []
+        let addressLines = address
             .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -119,13 +151,13 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
             email: container.lossyNonEmptyString(forKey: .email),
             phone: container.lossyNonEmptyString(forKey: .phone),
             placedDate: placedDate,
-            grandTotal: container.lossyDouble(forKey: .grandTotal),
+            grandTotal: container.lossyDoubleIfPresent(forKey: .payableTotal) ?? container.lossyDouble(forKey: .grandTotal),
             paidAmount: container.lossyDouble(forKey: .paidAmount),
             currency: container.lossyNonEmptyString(forKey: .currency) ?? "USD",
             isPaid: isPaid,
             isCOD: container.lossyBool(forKey: .isCOD),
             paymentStateKey: payment.key,
-            paymentLabel: OrderPaymentKey.pillLabel(key: payment.key, fallback: payment.label),
+            paymentLabel: OrderPaymentKey.pillLabel(key: payment.key, fallback: payment.label, wording: wording),
             fulfilmentStateKey: state.key,
             fulfilmentLabel: state.fulfilmentLabel,
             tabStatus: OrderTabFilter.resolve(stateKey: state.key, paymentKey: payment.key),
@@ -133,7 +165,9 @@ public struct OrderDetail: Decodable, Sendable, Equatable, Identifiable {
             items: (try? container.decodeIfPresent([OrderLineItem].self, forKey: .items)) ?? [],
             packages: (try? container.decodeIfPresent([OrderPackage].self, forKey: .packages)) ?? [],
             canMarkPaid: canRecordPayment && Self.unpaidKeys.contains(payment.key) && state.key != "cancelled",
-            canShip: container.lossyBool(forKey: .canFulfil)
+            canShip: container.lossyBool(forKey: .canFulfil),
+            discounts: orderDiscounts.map { $0.discount(titled: "Discount") } + shippingDiscounts.map { $0.discount(titled: "Shipping discount") },
+            wording: wording
         )
     }
 

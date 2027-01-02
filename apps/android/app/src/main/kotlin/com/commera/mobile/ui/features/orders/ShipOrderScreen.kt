@@ -56,6 +56,7 @@ import com.commera.mobile.R
 import com.commera.mobile.core.orders.OrderDetail
 import com.commera.mobile.core.orders.OrderLineItem
 import com.commera.mobile.core.orders.OrderShipmentPick
+import com.commera.mobile.core.orders.OrderWording
 import com.commera.mobile.core.orders.ShippingCarrier
 import com.commera.mobile.core.support.CurrencyFormatter
 import com.commera.mobile.ui.components.AuthenticatedProductImage
@@ -134,7 +135,7 @@ fun ShipOrderScreen(
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = colors.paper,
-        topBar = { OrderTopBar(title = loadedOrder?.let { "Ship ${it.displayNumber}" } ?: "Ship order", onBack = onBack) },
+        topBar = { OrderTopBar(title = loadedOrder?.let { "${it.wording.verb} ${it.displayNumber}" } ?: "Order details", onBack = onBack) },
         bottomBar = {
             if (loadedOrder != null) {
                 Surface(color = colors.paper, modifier = Modifier.fillMaxWidth()) {
@@ -148,10 +149,10 @@ fun ShipOrderScreen(
                             Text(text = err, color = colors.bad, style = MaterialTheme.typography.bodySmall, modifier = Modifier.announced())
                         }
                         val ctaTitle = when {
-                            shippedOrder != null -> "Shipped"
-                            selectedUnitCount == 0 -> "Select items to ship"
-                            selectedUnitCount < totalUnitCount -> "Ship $selectedUnitCount of $totalUnitCount items"
-                            else -> "Mark as shipped"
+                            shippedOrder != null -> loadedOrder.wording.shipped
+                            selectedUnitCount == 0 -> "Select items to ${loadedOrder.wording.verb.lowercase()}"
+                            selectedUnitCount < totalUnitCount -> "${loadedOrder.wording.verb} $selectedUnitCount of $totalUnitCount items"
+                            else -> loadedOrder.wording.markShipped
                         }
                         PrimaryCapsuleButton(
                             title = ctaTitle,
@@ -159,8 +160,9 @@ fun ShipOrderScreen(
                             isLoading = isSubmitting,
                             modifier = Modifier.testTag("markAsShippedButton"),
                             onClick = {
+                                if (isSubmitting) return@PrimaryCapsuleButton
+                                isSubmitting = true
                                 scope.launch {
-                                    isSubmitting = true
                                     errorMessage = null
                                     val picks = if (selectedUnitCount < totalUnitCount) {
                                         items.mapNotNull { item ->
@@ -189,7 +191,6 @@ fun ShipOrderScreen(
                                         }
                                     } catch (e: Exception) {
                                         errorMessage = formatOrderError(e)
-                                    } finally {
                                         isSubmitting = false
                                     }
                                 }
@@ -268,7 +269,7 @@ fun ShipOrderScreen(
                                     val noun = if (leftOver == 1) "item" else "items"
                                     MerchantHairlineDivider()
                                     Text(
-                                        text = "$leftOver $noun will ship later.",
+                                        text = "$leftOver $noun will ${if (loadedOrder.wording == OrderWording.PICKUP) "be prepared" else "ship"} later.",
                                         color = colors.sub,
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.padding(top = 6.dp),
@@ -277,99 +278,101 @@ fun ShipOrderScreen(
                             }
                         }
 
-                        MerchantSection {
-                            Column {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 56.dp)
-                                        .clickable(role = Role.DropdownList) { isCarrierMenuOpen = true },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "Carrier",
-                                        color = colors.ink,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Box {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Text(text = carrier.title, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_commera_chevron_down),
-                                                contentDescription = null,
-                                                tint = colors.ink,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = isCarrierMenuOpen,
-                                            onDismissRequest = { isCarrierMenuOpen = false },
-                                        ) {
-                                            ShippingCarrier.entries.forEach { option ->
-                                                DropdownMenuItem(
-                                                    text = { Text(option.title) },
-                                                    onClick = {
-                                                        carrier = option
-                                                        isCarrierMenuOpen = false
-                                                    },
+                        if (loadedOrder.wording == OrderWording.DELIVERY) {
+                            MerchantSection {
+                                Column {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 56.dp)
+                                            .clickable(role = Role.DropdownList) { isCarrierMenuOpen = true },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Carrier",
+                                            color = colors.ink,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Box {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(text = carrier.title, color = colors.ink, style = MaterialTheme.typography.bodyLarge)
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_commera_chevron_down),
+                                                    contentDescription = null,
+                                                    tint = colors.ink,
+                                                    modifier = Modifier.size(16.dp),
                                                 )
+                                            }
+                                            DropdownMenu(
+                                                expanded = isCarrierMenuOpen,
+                                                onDismissRequest = { isCarrierMenuOpen = false },
+                                            ) {
+                                                ShippingCarrier.entries.forEach { option ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(option.title) },
+                                                        onClick = {
+                                                            carrier = option
+                                                            isCarrierMenuOpen = false
+                                                        },
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                MerchantHairlineDivider()
+                                    MerchantHairlineDivider()
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 56.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
-                                ) {
-                                    Text(
-                                        text = "Tracking",
-                                        color = colors.ink,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                    Box(
+                                    Row(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .background(colors.light, RoundedCornerShape(CommeraRadii.control))
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.CenterStart,
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 56.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.md),
                                     ) {
-                                        if (trackingNumber.isEmpty()) {
-                                            Text(
-                                                text = "Optional",
-                                                color = colors.sub,
-                                                style = MaterialTheme.typography.bodyLarge,
+                                        Text(
+                                            text = "Tracking",
+                                            color = colors.ink,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .background(colors.light, RoundedCornerShape(CommeraRadii.control))
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            contentAlignment = Alignment.CenterStart,
+                                        ) {
+                                            if (trackingNumber.isEmpty()) {
+                                                Text(
+                                                    text = "Optional",
+                                                    color = colors.sub,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                )
+                                            }
+                                            BasicTextField(
+                                                value = trackingNumber,
+                                                onValueChange = { trackingNumber = it },
+                                                singleLine = true,
+                                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                                    color = colors.ink,
+                                                ),
+                                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                                                cursorBrush = SolidColor(colors.brand),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .semantics { contentDescription = "Tracking number" }
+                                                    .testTag("trackingNumberField"),
                                             )
                                         }
-                                        BasicTextField(
-                                            value = trackingNumber,
-                                            onValueChange = { trackingNumber = it },
-                                            singleLine = true,
-                                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                                color = colors.ink,
-                                            ),
-                                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                                            cursorBrush = SolidColor(colors.brand),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .semantics { contentDescription = "Tracking number" }
-                                                .testTag("trackingNumberField"),
-                                        )
                                     }
                                 }
                             }
                         }
 
-                        OrderShipToSection(addressLines = loadedOrder.shippingAddressLines)
+                        OrderShipToSection(loadedOrder)
                     }
                     loadErrorMessage != null -> {
                         StateNotice("Couldn't load order", loadErrorMessage.orEmpty(), "Try again") {

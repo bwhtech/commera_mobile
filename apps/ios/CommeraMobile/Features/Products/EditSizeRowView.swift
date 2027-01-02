@@ -31,7 +31,7 @@ struct EditSizeRowView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            StockStepperView(value: $quantity, decreaseFloor: size.stock, label: "\(size.sizeLabel ?? "In stock") stock")
+            StockStepperView(value: $quantity, label: "\(size.sizeLabel ?? "In stock") stock")
         }
         .padding(.vertical, 10)
         .background {

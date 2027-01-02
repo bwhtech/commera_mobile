@@ -277,7 +277,11 @@ public actor DemoOrdersRepository: OrdersRepositoryProtocol {
             ("Ava Johnson", 16, 35, .toShip, [3, 9]),
             ("Isaac Garcia", 13, 15, .closed, [7]),
             ("Hana Kim", 11, 32, .toShip, [0]),
-            ("Leah Scott", 10, 9, .closed, [14])
+            ("Leah Scott", 10, 9, .closed, [14]),
+            ("Priya Nair", 9, 50, .shipped, [5, 11]),
+            ("Daniel Kim", 9, 24, .shipped, [0]),
+            ("Grace Turner", 8, 41, .shipped, [7, 7]),
+            ("Omar Haddad", 8, 5, .shipped, [13])
         ]
         let skus = DemoCatalogSeed.makeSKUs()
         let today = calendar.startOfDay(for: referenceDate)

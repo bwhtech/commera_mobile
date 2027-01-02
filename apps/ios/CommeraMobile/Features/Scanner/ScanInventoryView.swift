@@ -40,7 +40,6 @@ struct ScanInventoryView: View {
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Scan inventory")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             if viewModel.currentSKU != nil {
                 PrimaryCapsuleButton(
@@ -133,18 +132,13 @@ struct ScanInventoryView: View {
                 StockStepperView(
                     value: $viewModel.quantity,
                     range: viewModel.mode.minimumQuantity ... 99_999,
-                    decreaseFloor: viewModel.mode == .add ? 1 : sku.stock,
                     label: viewModel.mode == .add ? "Quantity to add" : "Stock on hand"
                 )
             }
 
             StockPreviewText(currentStock: sku.stock, mode: viewModel.mode, quantity: viewModel.quantity)
 
-            if viewModel.mode == .setExact && viewModel.quantity < sku.stock {
-                Text(CatalogRepositoryError.stockDecreaseNotSupported.userMessage)
-                    .font(.subheadline)
-                    .foregroundStyle(CommeraTheme.Colors.bad)
-            } else if let errorMessage = viewModel.saveError {
+            if let errorMessage = viewModel.saveError {
                 Label(errorMessage, image: .commeraIconTriangleAlert)
                     .font(.subheadline)
                     .foregroundStyle(CommeraTheme.Colors.bad)

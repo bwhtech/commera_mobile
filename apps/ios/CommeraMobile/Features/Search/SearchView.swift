@@ -42,23 +42,21 @@ struct SearchView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        List {
+            orderResults
+            productResults
+            destinationResults
+            notice
+        }
+        .plainList()
+        .scrollDismissesKeyboard(.immediately)
+        .glassHeader {
             filterTabs
                 .padding(.vertical, CommeraTheme.Spacing.xs)
-
-            List {
-                orderResults
-                productResults
-                destinationResults
-                notice
-            }
-            .plainList()
-            .scrollDismissesKeyboard(.immediately)
         }
         .background(CommeraTheme.Colors.paper)
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(CommeraTheme.Colors.paper, for: .navigationBar)
         .searchable(
             text: $query,
             isPresented: $isSearching,
@@ -262,16 +260,16 @@ struct SearchView: View {
     private func searchOrders() async {
         guard route.searchesOrders else { return }
         isLoadingOrders = true
-        if !orders.isEmpty {
+        if !trimmedQuery.isEmpty {
             do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
         }
         var request = orderFilters
         request.search = trimmedQuery
-        request.pageLength = resultLimit
+        request.pageLength = request.payment == .all ? resultLimit : OrderListQuery.largestPage
         do {
             let found = try await sessionStore.makeOrdersRepository().fetchOrders(request).orders
             guard !Task.isCancelled else { return }
-            orders = found
+            orders = Array(found.prefix(resultLimit))
             haveOrdersFailed = false
         } catch {
             guard !Task.isCancelled else { return }

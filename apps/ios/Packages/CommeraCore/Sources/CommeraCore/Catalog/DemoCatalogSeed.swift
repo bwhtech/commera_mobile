@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Android demo catalogue: 12 products, 13 colour/option listings and 20 sellable sizes.
+/// The Android demo catalogue: 13 products, 14 colour/option listings and 21 sellable sizes.
 /// `imagePath` names a photo in the app's `DemoPhotos`.
 public enum DemoCatalogSeed {
     public static let currency = "USD"
@@ -9,7 +9,7 @@ public enum DemoCatalogSeed {
     /// Listings in prototype order.
     public static func makeListings() -> [ProductListing] {
         typealias Unit = (size: String?, stock: Int, code: String)
-        typealias Group = (label: String?, swatch: String?, price: Double, active: Bool, photo: String, units: [Unit])
+        typealias Group = (label: String?, swatch: String?, price: Double, active: Bool, photo: String?, units: [Unit])
         typealias Product = (name: String, groups: [Group])
 
         let products: [Product] = [
@@ -49,6 +49,9 @@ public enum DemoCatalogSeed {
             ]),
             ("Steel Bottle", [
                 ("Sage", "#5f8a6b", 32, false, "bottle", [("500 ml", 21, "8901003180"), ("750 ml", 17, "8901003181")])
+            ]),
+            ("The Product-Minded Engineer", [
+                (nil, nil, 18, true, nil, [(nil, 10, "X002H650WL")])
             ])
         ]
 

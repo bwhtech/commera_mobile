@@ -34,6 +34,7 @@ struct MenuView: View {
 
                 heading("Store dashboard")
                 VStack(spacing: 0) {
+                    row("Add product", icon: .commeraIconPackagePlus) { onOpenDestination(.addProduct) }
                     row("Customers", icon: .commeraIconCustomers) { onOpenDestination(.customers) }
                     row("Discounts", icon: .commeraIconDiscounts) { onOpenDestination(.discounts) }
                     row("Full analytics", icon: .commeraIconAnalytics) { onOpenDestination(.analytics) }
@@ -102,7 +103,7 @@ struct MenuView: View {
                     Text(sessionStore.activeStore?.storeName ?? "Commera")
                         .font(.headline)
                         .foregroundStyle(CommeraTheme.Colors.ink)
-                    Text("Store details")
+                    Text("Switch store")
                         .font(.subheadline)
                         .foregroundStyle(CommeraTheme.Colors.sub)
                 }

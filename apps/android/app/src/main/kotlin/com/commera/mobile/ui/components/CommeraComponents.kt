@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -68,8 +69,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -471,7 +475,6 @@ fun StockStepper(
     label: String,
     modifier: Modifier = Modifier,
     range: IntRange = 0..99_999,
-    decreaseFloor: Int = range.first,
 ) {
     val colors = CommeraThemeTokens.colors
     val haptics = LocalHapticFeedback.current
@@ -479,7 +482,7 @@ fun StockStepper(
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         onValueChange((value + by).coerceIn(range))
     }
-    val decEnabled = value > decreaseFloor
+    val decEnabled = value > range.first
     val incEnabled = value < range.last
 
     Row(
@@ -602,6 +605,41 @@ fun QuickActionsBox(
     }
 }
 
+/** Swiping the row left past a third of its width runs [action], then the row slides back. */
+@Composable
+fun SwipeAction(action: QuickAction?, content: @Composable () -> Unit) {
+    if (action == null) return content()
+    val colors = CommeraThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
+    val currentAction by rememberUpdatedState(action)
+    val state = rememberSwipeToDismissBoxState(
+        confirmValueChange = {
+            if (it == SwipeToDismissBoxValue.EndToStart) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                currentAction.onClick()
+            }
+            false
+        },
+        positionalThreshold = { it / 3 },
+    )
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Row(
+                modifier = Modifier.fillMaxSize().background(colors.hot).padding(horizontal = CommeraSpacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(CommeraSpacing.sm, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(action.iconRes), null, Modifier.size(20.dp), tint = colors.paper)
+                Text(action.title, color = colors.paper, style = MaterialTheme.typography.titleSmall)
+            }
+        },
+    ) {
+        Box(Modifier.background(colors.paper)) { content() }
+    }
+}
+
 @Composable
 fun MenuRow(
     title: String,
@@ -692,16 +730,6 @@ fun StateNotice(
             TextButton(onClick = onSecondary) { Text(secondaryTitle, color = colors.ink) }
         }
     }
-}
-
-@Composable
-fun ScrollEdge(
-    state: ScrollableState,
-    color: Color,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(modifier.fadesUnderHeader(state, color), content = content)
 }
 
 fun Modifier.fadesUnderHeader(state: ScrollableState, color: Color) = drawWithContent {

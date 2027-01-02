@@ -71,7 +71,7 @@ final class ProductsViewModel {
     }
 
     /// Sets or adds stock for one size, then refreshes listings and the low-stock queue.
-    /// Throws so the stock sheet can show the error inline (e.g. `.stockDecreaseNotSupported`).
+    /// Throws so the stock sheet can show the error inline.
     func adjustStock(sku: FlatInventorySKU, mode: StockAdjustMode, quantity: Int) async throws {
         guard let repository else { return }
         if isShowingSaved { throw CommeraAPIError.offline }

@@ -99,19 +99,15 @@ final class EditProductViewModel {
     }
 
     /// Saves price, publish state and stock changes in order. Each step updates the saved baseline, so a
-    /// failure (for example `.stockDecreaseNotSupported`) keeps only the unsaved edits pending.
+    /// failure keeps only the unsaved edits pending.
     func save() async {
-        guard let repository, var current = listing else { return }
+        guard !isSaving, let repository, var current = listing else { return }
         guard hasChanges else {
             toastMessage = ToastMessage(text: "No changes to save", isSuccess: false)
             return
         }
-        guard draftPrice > 0 else {
+        guard draftPrice > 0 || !hasPriceChange else {
             errorMessage = CatalogRepositoryError.invalidPrice.userMessage
-            return
-        }
-        guard current.sizes.allSatisfy({ self[draftStockFor: $0.itemCode] >= $0.stock }) else {
-            errorMessage = CatalogRepositoryError.stockDecreaseNotSupported.userMessage
             return
         }
 

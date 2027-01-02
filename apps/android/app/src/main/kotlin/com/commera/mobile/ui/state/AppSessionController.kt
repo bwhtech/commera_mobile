@@ -548,6 +548,8 @@ class AppSessionController(
             throw e
         } catch (_: CommeraApiException.Offline) {
             if (homeMetrics == null) metricsErrorMessage = CommeraApiException.Offline.userMessage
+        } catch (e: CommeraApiException) {
+            metricsErrorMessage = e.userMessage
         } catch (e: Exception) {
             metricsErrorMessage = "Could not reach ${store.hostDisplay}: ${e.message ?: "Network error"}"
         } finally {

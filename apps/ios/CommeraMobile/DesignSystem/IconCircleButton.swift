@@ -17,7 +17,7 @@ struct IconCircleButton: View {
                 .frame(width: 22, height: 22)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .frame(width: 40, height: 40)
-                .background(CommeraTheme.Colors.light, in: .circle)
+                .glassButton(in: .circle)
                 .overlay(alignment: .topTrailing) {
                     if dotDescription != nil {
                         Circle()

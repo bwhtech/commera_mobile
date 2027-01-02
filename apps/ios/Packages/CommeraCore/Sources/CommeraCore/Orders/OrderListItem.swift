@@ -27,6 +27,7 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
     public let imagePath: String?
     public let swatchHex: String?
     public let deliveryNotes: [String]
+    public let wording: OrderWording
 
     public init(
         name: String,
@@ -50,7 +51,8 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         itemSummary: String? = nil,
         imagePath: String? = nil,
         swatchHex: String? = nil,
-        deliveryNotes: [String] = []
+        deliveryNotes: [String] = [],
+        wording: OrderWording = .delivery
     ) {
         self.id = name
         self.name = name
@@ -75,6 +77,7 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         self.imagePath = imagePath
         self.swatchHex = swatchHex
         self.deliveryNotes = deliveryNotes
+        self.wording = wording
     }
 
     enum CodingKeys: String, CodingKey {
@@ -91,6 +94,7 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         case deliveries
         case itemSummary = "item_summary"
         case image
+        case isStorePickup = "is_store_pickup"
     }
 
     public init(from decoder: Decoder) throws {
@@ -101,6 +105,7 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
         let payment = (try? container.decodeIfPresent(AdminStateLabel.self, forKey: .paymentState))
             ?? AdminStateLabel(key: "pending", label: "Payment pending")
         let placedDate = CommeraDateParser.parse(container.lossyStringIfPresent(forKey: .placedOn))
+        let wording: OrderWording = container.lossyBool(forKey: .isStorePickup) ? .pickup : .delivery
         let isPaid = OrderPaymentKey.isPaid(payment.key)
 
         self.init(
@@ -112,14 +117,15 @@ public struct OrderListItem: Decodable, Sendable, Equatable, Hashable, Identifia
             itemCount: container.lossyInt(forKey: .itemCount),
             isPaid: isPaid,
             paymentStateKey: payment.key,
-            paymentLabel: OrderPaymentKey.pillLabel(key: payment.key, fallback: payment.label),
+            paymentLabel: OrderPaymentKey.pillLabel(key: payment.key, fallback: payment.label, wording: wording),
             fulfilmentStateKey: state.key,
             fulfilmentLabel: state.fulfilmentLabel,
             tabStatus: OrderTabFilter.resolve(stateKey: state.key, paymentKey: payment.key),
             paymentMethod: container.lossyNonEmptyString(forKey: .paymentMethod),
             itemSummary: container.lossyNonEmptyString(forKey: .itemSummary),
             imagePath: container.lossyNonEmptyString(forKey: .image),
-            deliveryNotes: container.lossyStringArray(forKey: .deliveries)
+            deliveryNotes: container.lossyStringArray(forKey: .deliveries),
+            wording: wording
         )
     }
 
