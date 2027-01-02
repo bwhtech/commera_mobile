@@ -5,10 +5,7 @@ import SwiftUI
 struct StockStepperView: View {
     @Binding var value: Int
     var range: ClosedRange<Int> = 0 ... 99_999
-    var decreaseFloor = 0
     var label = "Quantity"
-
-    private var floor: Int { max(range.lowerBound, decreaseFloor) }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -16,7 +13,7 @@ struct StockStepperView: View {
                 .labelStyle(.iconOnly)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
-                .disabled(value <= floor)
+                .disabled(value <= range.lowerBound)
 
             TextField(label, value: $value, format: .number)
                 .keyboardType(.numberPad)
@@ -53,7 +50,7 @@ struct StockStepperView: View {
     }
 
     private func decrement() {
-        guard value > floor else { return }
+        guard value > range.lowerBound else { return }
         value -= 1
     }
 

@@ -28,12 +28,12 @@ enum OrderDetailAction: Equatable {
         }
     }
 
-    var title: String {
+    func title(for order: OrderDetail) -> String {
         switch self {
         case .confirm: "Confirm order"
         case .markPaid: "Mark as paid"
-        case .ship: "Ship order"
-        case .markDelivered: "Mark as delivered"
+        case .ship: "\(order.wording.verb) \(order.packages.isEmpty ? "order" : "remaining")"
+        case .markDelivered: order.wording.markDelivered
         case .done: "Done"
         }
     }

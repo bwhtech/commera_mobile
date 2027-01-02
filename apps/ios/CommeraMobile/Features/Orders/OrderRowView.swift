@@ -34,7 +34,7 @@ struct OrderRowView: View {
     @ViewBuilder
     private var nextStepButton: some View {
         if order.isReadyToShip {
-            Button("Ship order", systemImage: "shippingbox") {
+            Button("\(order.wording.verb) order", systemImage: "shippingbox") {
                 onOpen(.ship(orderID: order.name))
             }
         }
@@ -44,7 +44,7 @@ struct OrderRowView: View {
             }
         }
         if order.tabStatus == .shipped {
-            Button("Mark as delivered", systemImage: "checkmark.circle") {
+            Button(order.wording.markDelivered, systemImage: "checkmark.circle") {
                 onOpen(.detail(orderID: order.name))
             }
         }

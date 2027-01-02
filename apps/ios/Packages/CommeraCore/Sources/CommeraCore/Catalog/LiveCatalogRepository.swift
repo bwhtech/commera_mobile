@@ -132,12 +132,16 @@ public struct LiveCatalogRepository: CatalogRepositoryProtocol {
         let target = mode.resultingStock(currentStock: sku.stock, quantity: quantity)
         let delta = target - sku.stock
         if mode == .add, quantity <= 0 { throw CatalogRepositoryError.invalidQuantity }
-        if delta < 0 { throw CatalogRepositoryError.stockDecreaseNotSupported }
 
         if mode == .setExact {
             let latest = try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
             guard latest.stock == sku.stock else { throw CatalogRepositoryError.stockChanged(latest.stock) }
             if delta == 0 { return latest }
+        }
+        if delta < 0 {
+            let count: CommeraJSONValue = .object(["item_code": .string(sku.itemCode), "quantity": .int(target), "expected_quantity": .int(sku.stock)])
+            _ = try await client.post(.setStock, parameters: ["counts": .array([count])], as: CommeraJSONValue.self)
+            return try await refreshedSKU(itemCode: sku.itemCode, variant: sku.variantName, productTemplate: sku.productTemplate)
         }
 
         let booking = "receive \(sku.itemCode) \(delta) onto \(sku.stock)"

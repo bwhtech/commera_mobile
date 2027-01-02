@@ -6,6 +6,7 @@ import SwiftUI
 /// details, and the exact items included in this package.
 struct OrderPackageCard: View {
     let package: OrderPackage
+    var wording = OrderWording.delivery
     let orderItems: [OrderLineItem]
     let currency: String
     var fallbackToAllItems = false
@@ -25,7 +26,7 @@ struct OrderPackageCard: View {
 
                 Spacer(minLength: CommeraTheme.Spacing.sm)
 
-                StatusPillView(text: package.statusLabel, tone: statusTone)
+                StatusPillView(text: package.statusLabel(wording), tone: statusTone)
             }
 
             if let metaLine = trackingSummary {
@@ -81,7 +82,7 @@ struct OrderPackageCard: View {
                                 .frame(width: 17, height: 17)
                                 .accessibilityHidden(true)
                         }
-                        Text("Mark as delivered")
+                        Text(wording.markDelivered)
                             .font(.subheadline.weight(.semibold))
                     }
                     .foregroundStyle(CommeraTheme.Colors.hot)
@@ -140,10 +141,10 @@ struct OrderPackageCard: View {
         }
         if parts.isEmpty {
             if let deliveredAt = package.deliveredAt {
-                return String(localized: "Delivered \(deliveredAt.formatted(date: .abbreviated, time: .shortened))")
+                return "\(wording.delivered) \(deliveredAt.formatted(date: .abbreviated, time: .shortened))"
             }
             if let fulfilledAt = package.fulfilledAt {
-                return String(localized: "Shipped \(fulfilledAt.formatted(date: .abbreviated, time: .shortened))")
+                return "\(wording.shipped) \(fulfilledAt.formatted(date: .abbreviated, time: .shortened))"
             }
             return nil
         }

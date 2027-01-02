@@ -10,9 +10,9 @@ struct DemoCatalogRepositoryTests {
         let listings = try await repository.fetchListings()
         let skus = try await repository.fetchInventorySKUs()
 
-        #expect(Set(listings.map(\.productTemplate)).count == 12)
-        #expect(listings.count == 13)
-        #expect(skus.count == 20)
+        #expect(Set(listings.map(\.productTemplate)).count == 13)
+        #expect(listings.count == 14)
+        #expect(skus.count == 21)
 
         let brass = try #require(listings.first { $0.optionLabel == "Brass" })
         #expect(brass.id == "SAV-DOME-PENDANT-BRASS")
@@ -41,7 +41,7 @@ struct DemoCatalogRepositoryTests {
     @Test("Product tab filters match prototype counts")
     func tabFilters() async throws {
         let listings = try await DemoCatalogRepository().fetchListings()
-        #expect(listings.count { ProductTabFilter.active.matches($0) } == 12)
+        #expect(listings.count { ProductTabFilter.active.matches($0) } == 13)
         #expect(listings.count { ProductTabFilter.draft.matches($0) } == 1)
         #expect(listings.count { ProductTabFilter.lowStock.matches($0) } == 5)
         #expect(listings.filter { $0.matches(query: "8901003130") }.map(\.id) == ["SAV-EVERYDAY-MUG-WHITE"])

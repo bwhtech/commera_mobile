@@ -10,10 +10,11 @@ struct AttentionSectionView: View {
     @Environment(AppSessionStore.self) private var sessionStore
     @State private var toShip: [OrderListItem] = []
     @State private var unpaid: [OrderListItem] = []
-    @State private var lowStock: [FlatInventorySKU] = []
+    @State private var lowStock: [FlatInventorySKU]?
 
     var body: some View {
         let counts = payload.attention
+        let lowStockCount = lowStock?.count ?? counts.lowStock
         VStack(alignment: .leading, spacing: 0) {
             if counts.ordersToShip > 0 {
                 orderRow(
@@ -33,16 +34,16 @@ struct AttentionSectionView: View {
                     filter: .unpaid
                 )
             }
-            if counts.lowStock > 0 {
+            if lowStockCount > 0 {
                 AttentionRowView(
-                    title: counts.lowStock == 1 ? "1 item low on stock" : "\(counts.lowStock) items low on stock",
-                    names: lowStock.prefix(1).map(\.productTitle),
-                    total: counts.lowStock,
-                    previews: lowStock.map { AttentionPreview(id: $0.id, imagePath: $0.imagePath, swatchHex: $0.swatchHex) },
+                    title: lowStockCount == 1 ? "1 item low on stock" : "\(lowStockCount) items low on stock",
+                    names: (lowStock ?? []).prefix(1).map(\.productTitle),
+                    total: lowStockCount,
+                    previews: lowStockPreviews.map { AttentionPreview(id: $0.id, imagePath: $0.imagePath, swatchHex: $0.swatchHex) },
                     action: onOpenLowStock
                 )
             }
-            if counts.ordersToShip + counts.unpaidOrders + counts.lowStock == 0 {
+            if counts.ordersToShip + counts.unpaidOrders + lowStockCount == 0 {
                 Text("All caught up. New orders and low stock will show here.")
                     .foregroundStyle(CommeraTheme.Colors.sub)
                     .padding(.vertical, CommeraTheme.Spacing.md)
@@ -57,6 +58,11 @@ struct AttentionSectionView: View {
                 await loadPreviews(orders: sessionStore.makeOrdersRepository(), catalog: sessionStore.makeCatalogRepository())
             }
         }
+    }
+
+    private var lowStockPreviews: [FlatInventorySKU] {
+        var seen: Set<String> = []
+        return Array((lowStock ?? []).filter { seen.insert($0.variantName).inserted }.prefix(3))
     }
 
     private func orderRow(title: String, orders: [OrderListItem], total: Int, fill: Color, filter: OrderTabFilter) -> some View {
@@ -79,10 +85,7 @@ struct AttentionSectionView: View {
         guard !Task.isCancelled else { return }
         toShip = newToShip ?? toShip
         unpaid = newUnpaid ?? unpaid
-        if let newLowStock {
-            var seen: Set<String> = []
-            lowStock = Array(newLowStock.filter { seen.insert($0.variantName).inserted }.prefix(3))
-        }
+        lowStock = newLowStock ?? lowStock
     }
 }
 

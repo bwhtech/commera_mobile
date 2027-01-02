@@ -42,7 +42,7 @@ struct ShipOrderView: View {
         .scrollPosition($scrollPosition)
         .scrollDismissesKeyboard(.interactively)
         .background(CommeraTheme.Colors.paper)
-        .navigationTitle(order.map { "Ship \($0.displayNumber)" } ?? "Ship order")
+        .navigationTitle(order.map { "\($0.wording.verb) \($0.displayNumber)" } ?? "Order details")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: reloadToken) {
             await loadOrderIfNeeded()
@@ -75,11 +75,13 @@ struct ShipOrderView: View {
 
                 OrderHairlineDivider()
 
-                shippingDetailsCard
+                if order.wording == .delivery {
+                    shippingDetailsCard
 
-                OrderHairlineDivider()
+                    OrderHairlineDivider()
+                }
 
-                OrderShipToCard(addressLines: order.shippingAddressLines)
+                OrderShipToCard(wording: order.wording, addressLines: order.shippingAddressLines)
             }
         } else if let loadErrorMessage {
             OrdersLoadErrorView(message: loadErrorMessage) {
@@ -141,7 +143,7 @@ struct ShipOrderView: View {
             if selectedCount > 0 && selectedCount < totalCount {
                 let leftOver = totalCount - selectedCount
                 OrderHairlineDivider()
-                Text("^[\(leftOver) item](inflect: true) will ship later.")
+                Text("^[\(leftOver) item](inflect: true) will \(order.wording == .pickup ? "be prepared" : "ship") later.")
                     .font(.footnote)
                     .foregroundStyle(CommeraTheme.Colors.sub)
                     .padding(.top, 6)
@@ -256,16 +258,16 @@ struct ShipOrderView: View {
     }
 
     private func primaryButtonTitle(for order: OrderDetail) -> String {
-        if shippedOrder != nil { return String(localized: "Shipped") }
+        if shippedOrder != nil { return order.wording.shipped }
         let selected = selectedUnitCount(for: order)
         let total = totalRemainingUnits(for: order)
         if selected == 0 {
-            return String(localized: "Select items to ship")
+            return "Select items to \(order.wording.verb.lowercased())"
         }
         if selected < total {
-            return String(localized: "Ship \(selected) of \(total) items")
+            return "\(order.wording.verb) \(selected) of \(total) items"
         }
-        return String(localized: "Mark as shipped")
+        return order.wording.markShipped
     }
 
     private func canShip(_ order: OrderDetail) -> Bool {

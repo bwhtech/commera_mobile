@@ -110,6 +110,9 @@ extension CommeraEndpoint {
     /// `POST inventory.receive_stock { received_quantities: { item_code: qty } }` — positive receipts only.
     public static let receiveStock = CommeraEndpoint(methodPath: "inventory.receive_stock", httpMethod: "POST")
 
+    /// `POST inventory.set_stock { counts: [{ item_code, quantity, expected_quantity }] }` — stores updated after 17 December 2026.
+    public static let setStock = CommeraEndpoint(methodPath: "inventory.set_stock", httpMethod: "POST")
+
     // MARK: Analytics
 
     /// `GET analytics.get_revenue_report` — daily revenue/orders for the last `days` (7 or 30).

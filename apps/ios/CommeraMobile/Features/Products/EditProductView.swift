@@ -286,7 +286,6 @@ struct EditProductView: View {
                     Spacer()
                     StockStepperView(
                         value: stockBinding(for: size),
-                        decreaseFloor: size.stock,
                         label: "Stock on hand"
                     )
                 }
@@ -305,10 +304,6 @@ struct EditProductView: View {
                     .frame(minHeight: 44)
                 }
             }
-
-            Text("Stock can only be increased here.")
-                .font(.footnote)
-                .foregroundStyle(CommeraTheme.Colors.sub)
         }
     }
 

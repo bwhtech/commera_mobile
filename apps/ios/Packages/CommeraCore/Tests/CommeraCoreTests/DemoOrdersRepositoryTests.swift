@@ -10,23 +10,23 @@ struct DemoOrdersRepositoryTests {
         return components.date ?? .now
     }()
 
-    @Test("Seeds the 12 prototype orders with prototype totals and tab counts")
+    @Test("Seeds the demo orders with prototype totals and tab counts")
     func seedsPrototypeOrders() async throws {
         let repository = DemoOrdersRepository(referenceDate: referenceDate)
         let page = try await repository.fetchOrders(OrderListQuery())
 
-        #expect(page.orders.count == 12)
-        #expect(page.total == 12)
+        #expect(page.orders.count == 16)
+        #expect(page.total == 16)
         #expect(page.orders.first?.displayNumber == "#1048")
         #expect(page.orders.first?.customerName == "Olivia Bennett")
         #expect(page.orders.first?.grandTotal == 293)
         #expect(page.orders.first?.dayGroupLabel == "Today")
         #expect(page.orders.first?.timeLabel == "9:38 AM")
-        #expect(page.orders.last?.displayNumber == "#1037")
+        #expect(page.orders.last?.displayNumber == "#1033")
         #expect(page.orders.last?.dayGroupLabel == "Yesterday")
         #expect(page.count(for: .toShip) == 6)
         #expect(page.count(for: .unpaid) == 2)
-        #expect(page.count(for: .shipped) == 2)
+        #expect(page.count(for: .shipped) == 6)
         #expect(page.count(for: .closed) == 2)
     }
 
@@ -39,7 +39,7 @@ struct DemoOrdersRepositoryTests {
         #expect(unpaid.orders.allSatisfy { !$0.isPaid })
 
         let paidOnly = try await repository.fetchOrders(OrderListQuery(payment: .paid))
-        #expect(paidOnly.orders.count == 10)
+        #expect(paidOnly.orders.count == 14)
 
         let search = try await repository.fetchOrders(OrderListQuery(search: "everyday mug"))
         #expect(search.orders.map(\.displayNumber) == ["#1048", "#1040"])
@@ -53,13 +53,13 @@ struct DemoOrdersRepositoryTests {
         let repository = DemoOrdersRepository(referenceDate: referenceDate)
 
         let oldest = try await repository.fetchOrders(OrderListQuery(sort: .oldest))
-        #expect(oldest.orders.first?.displayNumber == "#1037")
+        #expect(oldest.orders.first?.displayNumber == "#1033")
 
         let highest = try await repository.fetchOrders(OrderListQuery(sort: .highestTotal))
         let totals = highest.orders.map(\.grandTotal)
         #expect(totals == totals.sorted(by: >))
-        #expect(highest.orders.first?.displayNumber == "#1043")
-        #expect(highest.orders.first?.grandTotal == 1290)
+        #expect(highest.orders.first?.displayNumber == "#1036")
+        #expect(highest.orders.first?.grandTotal == 1358)
     }
 
     @Test("Mark as paid moves an unpaid order to To ship")

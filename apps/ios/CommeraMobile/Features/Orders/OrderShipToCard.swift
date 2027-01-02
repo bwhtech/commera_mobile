@@ -1,27 +1,30 @@
+import CommeraCore
 import SwiftUI
 
 /// `Ship to` card for the shipping screen.
 struct OrderShipToCard: View {
+    var wording = OrderWording.delivery
     let addressLines: [String]
 
     var body: some View {
         OrderPanel {
-            OrderAddressView(addressLines: addressLines)
+            OrderAddressView(wording: wording, addressLines: addressLines)
         }
     }
 }
 
 struct OrderAddressView: View {
+    var wording = OrderWording.delivery
     let addressLines: [String]
 
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Ship to")
+                Text(wording.address)
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
 
-                Text(addressLines.isEmpty ? "No shipping address" : addressLines.joined(separator: "\n"))
+                Text(addressLines.isEmpty ? wording == .pickup ? "No pickup address" : "No shipping address" : addressLines.joined(separator: "\n"))
                     .foregroundStyle(addressLines.isEmpty ? CommeraTheme.Colors.sub : CommeraTheme.Colors.ink)
                     .textSelection(.enabled)
             }
@@ -31,7 +34,7 @@ struct OrderAddressView: View {
             Spacer(minLength: CommeraTheme.Spacing.sm)
 
             if !addressLines.isEmpty {
-                CopyButton(title: "Copy shipping address", text: addressLines.joined(separator: "\n"))
+                CopyButton(title: "Copy address", text: addressLines.joined(separator: "\n"))
             }
         }
     }

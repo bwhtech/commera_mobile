@@ -58,7 +58,7 @@ final class ScanInventoryViewModel {
 
     var canSave: Bool {
         guard let currentSKU, !isSaving, !needsRescan else { return false }
-        return mode == .add ? quantity > 0 : quantity > currentSKU.stock
+        return mode == .add ? quantity > 0 : quantity != currentSKU.stock
     }
 
     func submit(using repository: any CatalogRepositoryProtocol) async {
@@ -69,7 +69,6 @@ final class ScanInventoryViewModel {
         defer { isSaving = false }
 
         do {
-            // Commera accepts positive receipts. Check the baseline before converting an exact count.
             if mode == .setExact {
                 guard let latest = try await repository.lookupSKU(barcode: code), latest.itemCode == sku.itemCode else {
                     currentSKU = nil

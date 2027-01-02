@@ -94,9 +94,10 @@ struct LiveRepositoriesTests {
         #expect(posts[0].body["amount"]?.doubleValue == 1299.5)
     }
 
-    @Test("Stock adjustments post positive receipts and refuse decreases")
+    @Test("Stock adjustments post receipts, and lower counts with the count they replace")
     func adjustsStock() async throws {
         let client = RecordingAPIClient(responses: [
+            "inventory.set_stock": Data(#"{"data":{}}"#.utf8),
             "inventory.receive_stock": Data(#"{"data":{"stock_entries":["MAT-STE-1"]}}"#.utf8),
             "catalog.get_product": LiveAdminJSON.getProduct
         ])
@@ -118,9 +119,9 @@ struct LiveRepositoriesTests {
         let posts = await client.posts
         #expect(posts.first?.body["received_quantities"] == ["DUTCH-OVEN-TOMATO-26": 7])
 
-        await #expect(throws: CatalogRepositoryError.stockDecreaseNotSupported) {
-            _ = try await repository.adjustStock(sku: sku, mode: .setExact, quantity: 1)
-        }
+        _ = try await repository.adjustStock(sku: sku, mode: .setExact, quantity: 1)
+        let count: CommeraJSONValue = ["item_code": "DUTCH-OVEN-TOMATO-26", "quantity": 1, "expected_quantity": 3]
+        #expect(await client.posts.last?.body["counts"] == .array([count]))
     }
 
     @Test("A retry after a lost reply reuses the request key, and the next booking gets a new one")

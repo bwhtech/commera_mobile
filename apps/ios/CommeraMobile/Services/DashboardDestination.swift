@@ -13,6 +13,12 @@ struct DashboardDestination: Hashable, Identifiable {
         path: "/flow"
     )
 
+    static let addProduct = DashboardDestination(
+        id: "add-product",
+        title: "Products",
+        path: "/commera/products"
+    )
+
     static let customers = DashboardDestination(
         id: "customers",
         title: "Customers",

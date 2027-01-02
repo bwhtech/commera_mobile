@@ -26,7 +26,7 @@ struct StockPreviewText: View {
         case .setExact:
             let difference = quantity - currentStock
             if difference == 0 {
-                return Text("\(emphasis("\(currentStock) in stock")). Stock can only be increased here.")
+                return Text("\(emphasis("\(currentStock) in stock"))")
             }
             let signed = difference > 0 ? "+\(difference)" : "\(difference)"
             return Text("Change: \(emphasis(signed)) → \(emphasis("\(quantity) in stock"))")

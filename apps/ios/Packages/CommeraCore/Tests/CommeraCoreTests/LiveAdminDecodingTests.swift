@@ -191,4 +191,21 @@ struct LiveAdminDecodingTests {
         #expect(curve.sales.max() ?? 0 <= 98)
         #expect(curve.axisLabels == ["Sep", "Oct", "Nov", "Dec"])
     }
+
+    @Test("A pickup order says where it is collected, and every discount is listed")
+    func decodesPickupAndDiscounts() throws {
+        let order = try JSONDecoder().decode(OrderDetail.self, from: Data(#"""
+        {"name":"SO-1","is_store_pickup":true,"payment_state":{"key":"cod","label":"Cash on delivery"},
+         "pickup_store":{"title":"Bandra shop","lines":["12 Hill Road","Mumbai"]},"shipping_address":"Home",
+         "order_discounts":[{"label":"SAVE10","amount":150},{"label":null,"amount":20}],"shipping_discounts":[{"label":"FREESHIP","amount":50}]}
+        """#.utf8))
+        #expect(order.wording == .pickup)
+        #expect(order.paymentLabel == "Pay at pickup")
+        #expect(order.shippingAddressLines == ["Bandra shop", "12 Hill Road", "Mumbai"])
+        #expect(order.discounts == [
+            OrderDiscount(title: "Discount · SAVE10", amount: 150),
+            OrderDiscount(title: "Discount", amount: 20),
+            OrderDiscount(title: "Shipping discount · FREESHIP", amount: 50)
+        ])
+    }
 }

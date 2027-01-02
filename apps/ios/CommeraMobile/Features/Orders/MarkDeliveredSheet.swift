@@ -16,13 +16,13 @@ struct MarkDeliveredSheet: View {
     @State private var didSucceed = false
 
     var body: some View {
-        OrderSheetScaffold(title: "Mark Package \(package.packageNumber) delivered?") {
-            Text("Did you collect \(order.amountDue, format: .storeCurrency(order.currency)) on delivery for order \(order.displayNumber)?")
+        OrderSheetScaffold(title: "Mark Package \(package.packageNumber) \(order.wording.delivered.lowercased())?") {
+            Text("Did you collect \(order.amountDue, format: .storeCurrency(order.currency)) \(order.wording == .pickup ? "at pickup" : "on delivery") for order \(order.displayNumber)?")
                 .font(.body)
                 .foregroundStyle(CommeraTheme.Colors.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Cash on delivery")
+            Text(order.wording == .pickup ? "Pay at pickup" : "Cash on delivery")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(CommeraTheme.Colors.sub)
                 .padding(.top, CommeraTheme.Spacing.lg)
@@ -42,7 +42,7 @@ struct MarkDeliveredSheet: View {
                     .padding(.top, CommeraTheme.Spacing.sm)
             }
 
-            PrimaryCapsuleButton(title: "Mark as delivered", isLoading: isSubmitting) {
+            PrimaryCapsuleButton(title: order.wording.markDelivered, isLoading: isSubmitting) {
                 Task { await confirmDelivered() }
             }
             .padding(.top, CommeraTheme.Spacing.lg)

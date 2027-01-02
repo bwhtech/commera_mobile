@@ -47,8 +47,8 @@ struct OrderSummaryView: View {
             || ["shipped", "fulfilled"].contains(order.fulfilmentStateKey)
             || isAllPacked && order.packages.allSatisfy { $0.isShipped && !$0.isHeld }
         let payment = Step(label: order.paymentLabel, isDone: order.isPaid, isPayment: true)
-        let shipping = Step(label: isShipped ? "Shipped" : order.fulfilmentLabel, isDone: isShipped)
-        let delivery = Step(label: isDelivered ? "Delivered" : "To deliver", isDone: isDelivered)
+        let shipping = Step(label: isShipped ? order.wording.shipped : order.fulfilmentLabel, isDone: isShipped)
+        let delivery = Step(label: isDelivered ? order.wording.delivered : order.wording.toDeliver, isDone: isDelivered)
         return order.isCOD ? [shipping, delivery, payment] : [payment, shipping, delivery]
     }
 
